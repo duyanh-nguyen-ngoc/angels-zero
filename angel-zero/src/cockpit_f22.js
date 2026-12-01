@@ -147,6 +147,11 @@ export function createCockpitF22(THREE, env) {
   let gimbal = null, gearHandle = null, gearKnobMat = null, ready = false;
   const throttles = [];
 
+  // Streams the cockpit GLB on demand (index.html calls loadCockpit() once the airframe has booted).
+  let loadStarted = false;
+  function loadCockpit() {
+    if (loadStarted) return;
+    loadStarted = true;
   new GLTFLoader().load(COCKPIT_GLB, gltf => {
     const root = gltf.scene;
     let uvPerM = 1;
@@ -186,6 +191,7 @@ export function createCockpitF22(THREE, env) {
     ready = true;
     mfdDirty = true;
   }, undefined, err => console.error('[ANGELS_ZERO] F-22 cockpit GLB failed', err));
+  }
 
   /* =================================================================
      4. LIVE DISPLAY PAINTING (6 FULL-COLOR SCREENS)
@@ -396,6 +402,7 @@ export function createCockpitF22(THREE, env) {
   }
 
   function update(dt, now, eyeWorld, jetQuat) {
+    if (!loadStarted) loadCockpit();           // safety net: index.html normally triggers it right after boot
     if (glareT > 0) {
       glareT = Math.max(0, glareT - dt);
       matShroud.emissiveIntensity = glareK * 1.4 * (glareT / 0.08);
@@ -464,7 +471,7 @@ export function createCockpitF22(THREE, env) {
   }
 
   return {
-    rig, setActive, update, missionClock, setNVG, setFreeLook, setPower,
+    rig, setActive, update, missionClock, setNVG, setFreeLook, setPower, loadCockpit,
     get power() { return power; },
     flash(kind) {
       matShroud.emissive.setHex(kind === 'GUN' ? 0xffd9a0 : 0xfff4e0);

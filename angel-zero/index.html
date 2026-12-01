@@ -855,7 +855,7 @@ import { createWetDeck } from './src/wetdeck.js?v=s9ex';
 import { createBlastFX } from './src/blastfx.js?v=s12nan1';
 import { createHUD } from './src/hud.js?v=s13perf1';
 import { createCockpit3D } from './src/cockpit3d.js?v=s12imm1';
-import { createCockpitF22 } from './src/cockpit_f22.js?v=s12imm1';
+import { createCockpitF22 } from './src/cockpit_f22.js?v=s14boot1';
 import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=s14duel1';
 import { createEjection } from './src/eject.js?v=s9ex';
 import { createAudio } from './src/audio.js?v=s14duel1';
@@ -876,7 +876,7 @@ import { createFreeLook } from './src/freelook.js?v=s11cam1';
 import { createCanopyGlass } from './src/canopyglass.js?v=s12nan1';
 import { DIFFICULTY_PRESETS, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from './src/difficulty.js?v=s9ex';
 import { SPW, SQUADRON, MODES, ROLES, ROLE_LABELS, loadSPW, saveSPW, loadLivery, saveLivery, loadMode, saveMode, loadRoles, saveRoles } from './src/loadout.js?v=s9ex';
-import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=s14duel1';
+import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=s14boot1';
 import { RADIO_LINES, RADIO_BY_EVENT, RADIO_SPEAKERS, RADIO_HERO, RADIO_EVENTS } from './src/radioScript.js?v=s9ex';
 import { createTelemetry, EV, EV_MAX } from './src/telemetry.js?v=s9ex';
 import { createRadioQueue } from './src/radioQueue.js?v=s9ex';
@@ -918,11 +918,22 @@ function failBoot(msg) {
   if (statusEl) { statusEl.classList.add('failed'); statusEl.classList.remove('done'); }
   setLoadProgress(bootPct, 'LOAD FAILED', msg);
 }
+// Secondary downloads (SFX clips, F-22A cockpit GLB, gorge / strait terrain packs) start only
+// once the primary airframe has booted, so they never compete with it for bandwidth.
+let postBootStarted = false;
+function startPostBootPrefetch() {
+  if (postBootStarted) return;
+  postBootStarted = true;
+  startAudioPreload();
+  if (cockpit && cockpit.loadCockpit) cockpit.loadCockpit();
+  setTimeout(() => { world.prepare({ heightFn: 'gorge' }).catch(() => {}); world.prepare({ heightFn: 'strait' }).catch(() => {}); }, 1500);
+}
 function finishBoot() {
   bootMs = Math.round(performance.now() - bootT0);
   setLoadProgress(100, 'READY', bootMs + ' ms');
   if (statusEl) { statusEl.classList.add('done'); setTimeout(() => statusEl.remove(), 240); }
   if (DEBUG) console.log('[ANGELS_ZERO] boot ' + bootMs + 'ms aircraft=' + AC.id);
+  startPostBootPrefetch();
 }
 // Hangar selection: persisted values, optionally overridden by ?spw= / ?livery= without saving.
 let selectedSPW = DEBUG && Q.has('spw') && SPW[Q.get('spw')] ? Q.get('spw') : loadSPW();
@@ -1053,7 +1064,6 @@ const [terrainPackArch, metaGorge, metaStrait] = await Promise.all([
   loadTerrainMeta('gorge', 'assets/terrain', TERRAIN_PACK_TAG), loadTerrainMeta('strait', 'assets/terrain', TERRAIN_PACK_TAG)   // v3.1 DEM landmarks
 ]);
 const world = createWorld(THREE, { scene, createNoise2D, fbm, mulberry32, pack: terrainPackArch, packTag: TERRAIN_PACK_TAG, metas: { gorge: metaGorge, strait: metaStrait } });
-setTimeout(() => { world.prepare({ heightFn: 'gorge' }).catch(() => {}); world.prepare({ heightFn: 'strait' }).catch(() => {}); }, 1200);
 if (DEBUG) console.log('[ANGELS_ZERO] terrain pack archipelago', terrainPackArch.loadMs, 'ms');
 const freeFlight = createFreeFlight(THREE, scene, envTex);
 if (DEBUG) console.log('[ANGELS_ZERO] world built in', Math.round(performance.now() - _wt0), 'ms; obstacles', world.obstacleCount());
@@ -4853,11 +4863,11 @@ function drawCrtWave(now) {
   crtCtx.stroke(); crtCtx.globalAlpha = 1;
 }
 // Recorded SFX (assets/sfx/): fetch + decode now so they are ready at LAUNCH; failures fall back to procedural DSP.
-audio.preload('assets/sfx/', (done, total) => {
-  sfxDone = done; sfxTotal = total;
-  if (!document.getElementById('status') || bootPct < 58) return;
-  setLoadProgress(72 + 13 * (total ? done / total : 0), 'SFX', done + ' / ' + total + ' CLIPS');
-}).then(st => console.log('[ANGELS_ZERO] sfx', JSON.stringify(st)));
+function startAudioPreload() {
+  audio.preload('assets/sfx/', (done, total) => {
+    sfxDone = done; sfxTotal = total;
+  }).then(st => console.log('[ANGELS_ZERO] sfx', JSON.stringify(st)));
+}
 // Unlock / resume the AudioContext inside every user gesture (browsers keep it
 // suspended until one); the LAUNCH click still creates it as well.
 for (const ev of ['pointerdown', 'mousedown', 'keydown', 'touchstart']) addEventListener(ev, () => { audio.init(); audio.resume(); if (appMode !== 'PLAY') audio.silenceFlight(0.01); preloadRadioOnce(); }, { capture: true, passive: true });
