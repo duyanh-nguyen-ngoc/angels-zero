@@ -3,6 +3,12 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.24', title: 'COCKPIT COMBAT AUDIO & RIVAL BFM OVERHAUL', bullets: [
+    'Sealed canopy audio now opens up under afterburner, high G and buffet (1.15-2.4 kHz) with stronger slipstream, engine presence and cannon crack, so first-person dogfights feel immediate without losing the muffled cockpit character.',
+    'Near-missing rounds now snap past the canopy with a short supersonic whip, rate-limited so a 50-round/s burst never turns into an audio pile-up.',
+    'CRIMSON-1 flies a full tactical BFM repertoire: head-on offset merges, rolling scissors gun defense, high and low yo-yos, lag-roll displacement and real post-stall pitch reversals.',
+    'Close rival merge passes now raise a Doppler whoosh and flyby pulse, and rival difficulty scales turn rate, reaction time and gun dispersion.'
+  ] },
   { version: 'v1.2.23', title: 'FAST STARTUP, SELF-HOSTED ENGINE & GPU FALLBACK', bullets: [
     'Startup payload cut by roughly 70%: 87 cockpit/warning samples re-encoded from WAV to 44.1 kHz MP3 (14.64 MB to 2.49 MB) and the F-15C airframe rebuilt with Meshopt geometry compression plus 1K WebP textures (11.10 MB to 2.82 MB), preserving every nozzle, hinge and weapon-store node.',
     'Three.js r160 and the exact addons the game uses now ship inside the game folder instead of a CDN, so cold boots never wait on an external host.',

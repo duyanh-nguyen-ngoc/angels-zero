@@ -87,43 +87,92 @@ export function createAceBFM(THREE, env) {
     }
     if (env.debug) console.log('[ANGELS_ZERO] ace cm kind=' + kind + ' seduced=' + !!seduce);
   }
+
+  // Module-scope state setter — no closure allocation on the BFM hot path.
+  function enterState(B, state, dur) {
+    B.st = state; B.t = 0; B.dur = dur || 0; B.phase = '';
+    if (env.debug) console.log('[ANGELS_ZERO] ace bfm=' + state);
+  }
   // Returns true when a BFM state overrode the normal combat AI for this frame.
+  // Priority: defensive jink > post-stall > offensive displacement > energy
+  // tactics > merge lead > pair bracket > plain pursuit.
   function aceBFM(e, dt, toP, dist, playerActive, desired, out) {
     if (!(e.aceFlight || e.ace || e.isAce) || !playerActive) return false;
-    if (!e.bfm) e.bfm = { st: 'ENGAGE', t: 0, phase: '', flip: 1, flipT: 0, pairT: 0, role: 'LEAD' };
+    if (!e.bfm) e.bfm = { st: 'ENGAGE', t: 0, phase: '', flip: 1, flipT: 0, pairT: 0, role: 'LEAD',
+      cd: 0, commit: 0, bank: 0, vert: 0, roll: 0, dur: 0 };
     const B = e.bfm;
     B.t += dt; B.flipT -= dt;
+    B.cd = Math.max(0, (B.cd || 0) - dt);
+    B.commit = Math.max(0, (B.commit || 0) - dt);
     pFwd.set(0, 0, -1).applyQuaternion(S.quaternion);
     _bfmLos.copy(toP).normalize();
-    _bfmAim.copy(_bfmLos).negate();                       // ace -> player unit vector
+    _bfmAim.copy(_bfmLos).negate();                       // player -> ace unit vector
     const playerOn = pFwd.dot(_bfmAim) > SCIS_PLAYER_COS;  // player nose at the ace
+    const gunLine = pFwd.dot(_bfmAim) > 0.92;              // tight guns solution
     const behind = e.fwd.dot(_bfmLos) < 0;
     const aceOn = e.fwd.dot(_bfmLos) > Math.cos(60 * D2R);
+    const aoff = Math.acos(clamp(e.fwd.dot(_bfmLos), -1, 1));
     _bfmRel.copy(S.velocity).sub(e.vel);
     const closure = -_bfmRel.dot(_bfmLos);
-    const Ea = aceEnergy(e), Ep = aceEnergy(S), dE = Ea - Ep;
+    const dE = aceEnergy(e) - aceEnergy(S);
+    const gCap = Math.min(10.2, e.gMax || 9.2);
     let changed = false;
-    // State priority: scissors > Cobra > high yo-yo > normal engagement.
-    if (B.st === 'BREAK_SCISSORS' && B.t > 5) { B.st = 'ENGAGE'; changed = true; }
-    if (behind && dist < SCIS_R && playerOn && B.st !== 'BREAK_SCISSORS') { B.st = 'BREAK_SCISSORS'; B.t = 0; B.flip = rand() < 0.5 ? -1 : 1; B.flipT = SCIS_FLIP_T[0] + rand() * (SCIS_FLIP_T[1] - SCIS_FLIP_T[0]); changed = true; }
-    if (B.st === 'BREAK_SCISSORS') {
-      if (B.flipT <= 0) { B.flip = -B.flip; B.flipT = SCIS_FLIP_T[0] + rand() * (SCIS_FLIP_T[1] - SCIS_FLIP_T[0]); }
+    const enter = (state, dur) => {
+      B.st = state; B.t = 0; B.dur = dur || 0; B.phase = ''; changed = true;
+      if (env.debug) console.log('[ANGELS_ZERO] ace bfm=' + state);
+    };
+
+    /* ---- state timeouts / commitment ------------------------------------- */
+    if (B.st === 'PRE_MERGE_LEAD' && (dist < 1350 || B.t > 4)) enterState(B,'ENGAGE');
+    if (B.st === 'BREAK_JINK' && (B.t > 4.5 || (B.t > 1.2 && dist > 1800 && !playerOn))) { enterState(B,'ENGAGE'); B.cd = 1.2; }
+    if (B.st === 'LOW_YOYO' && (B.t >= B.dur || e.speed <= 215 || dist > 3000)) { enterState(B,'ENGAGE'); B.cd = 2.5; }
+    if (B.st === 'LAG_ROLL' && B.t >= 1.4) { enterState(B,'ENGAGE'); B.cd = 1.8; }
+    if (B.st === 'BREAK_SCISSORS' && B.t > 5) enterState(B,'ENGAGE');
+    if ((B.st === 'COBRA' || B.st === 'KULBIT') && B.t > (B.dur || 2.4)) enterState(B,'ENGAGE');
+
+    /* ---- defensive: rolling scissors / out-of-plane guns defense --------- */
+    const jinkNow = dist < 1450 && (playerOn || (e.duel && dist < 1100 && gunLine));
+    if (jinkNow && B.st !== 'BREAK_JINK' && B.commit <= 0) {
+      B.flip = rand() < 0.5 ? -1 : 1; B.flipT = 0.95 + rand() * 0.4;
+      B.bank = B.flip * (115 + rand() * 20) * D2R; B.vert = B.flip > 0 ? 0.45 : -0.35;
+      B.commit = 1.2; enterState(B,'BREAK_JINK', 4.5);
+    }
+    if (B.st === 'BREAK_JINK') {
+      B.commit = Math.max(B.commit, 0.01);
+      if (B.flipT <= 0) {
+        B.flip = -B.flip; B.flipT = 0.95 + rand() * 0.4;
+        B.bank = B.flip * (115 + rand() * 20) * D2R; B.vert = B.flip > 0 ? 0.45 : -0.35;
+      }
       _bfmUp.set(0, 1, 0);
       _bfmRight.crossVectors(e.fwd, _bfmUp).normalize();
-      desired.copy(e.fwd).addScaledVector(_bfmRight, B.flip * 0.9).addScaledVector(_bfmUp, 0.35 * B.flip).normalize();
-      out.maxG = SCIS_G; out.useAB = false; out.desSpeed = SCIS_V;
-      out.bankOverride = B.flip * 135 * D2R;
-      if (e.speed < COBRA_V && (e.psmCD || 0) <= 0 && closure > 40 && dist < 900) {
+      desired.copy(e.fwd).addScaledVector(_bfmRight, B.flip * 0.95).addScaledVector(_bfmUp, B.vert).normalize();
+      out.maxG = Math.min(10.2, Math.max(9.5, gCap)); out.useAB = true; out.desSpeed = SCIS_V;
+      out.bankOverride = B.bank;
+      if (e.speed < COBRA_V && (e.psmCD || 0) <= 0 && closure > 40 && dist < 850) {
         e.psm = { kind: 'COBRA', t: 0, dur: 2.2 }; e.psmCD = PSM_CD; e.speed *= 0.55;
-        B.st = 'COBRA'; B.t = 0; changed = true;
+        enterState(B,'COBRA', 2.4);
+        return true;
       }
       return true;
     }
-    if (B.st === 'COBRA') { if (B.t > 2.4) { B.st = 'ENGAGE'; B.t = 0; } desired.copy(e.fwd); out.maxG = 4; out.desSpeed = SCIS_V; return true; }
+    if (B.st === 'COBRA' || B.st === 'KULBIT') {
+      desired.copy(e.fwd);
+      out.maxG = 4; out.desSpeed = SCIS_V; out.bankOverride = null;
+      return true;
+    }
+
+    /* ---- post-stall follow-up from the jink (player overshooting) --------- */
+    if (B.st !== 'BREAK_JINK' && e.speed < COBRA_V && (e.psmCD || 0) <= 0 && closure > 40 && dist < 850 && behind && B.cd <= 0) {
+      e.psm = { kind: 'COBRA', t: 0, dur: 2.2 }; e.psmCD = PSM_CD; e.speed *= 0.55;
+      enterState(B,'COBRA', 2.4);
+      return true;
+    }
+
+    /* ---- committed energy / displacement states -------------------------- */
     if (B.st === 'HIGH_YOYO') {
-      if (B.phase === 'CLIMB' && B.t >= YOYO_T) { B.phase = 'ROLL'; B.t = 0; changed = true; }
-      else if (B.phase === 'ROLL' && B.t >= 0.6) { B.phase = 'DIVE'; B.t = 0; changed = true; }
-      else if (B.phase === 'DIVE' && B.t >= 2.0) { B.st = 'ENGAGE'; B.t = 0; changed = true; }
+      if (B.phase === 'CLIMB' && B.t >= 1.8) { B.phase = 'ROLL'; B.t = 0; changed = true; }
+      else if (B.phase === 'ROLL' && B.t >= 0.5) { B.phase = 'DIVE'; B.t = 0; changed = true; }
+      else if (B.phase === 'DIVE' && B.t >= 1.8) { enterState(B,'ENGAGE'); B.cd = 1.5; }
       if (changed && env.debug) console.log('[ANGELS_ZERO] ace yoyo ph=' + B.phase);
       _bfmUp.set(0, 1, 0);
       _bfmRight.crossVectors(e.fwd, _bfmUp).normalize();
@@ -134,17 +183,65 @@ export function createAceBFM(THREE, env) {
         _bfmLead.copy(toP).addScaledVector(S.velocity, tof);
         desired.copy(_bfmLead).sub(e.pos).normalize().addScaledVector(_bfmUp, -0.3).normalize();
       }
-      out.maxG = Math.min(8.5, e.gMax); out.useAB = B.phase !== 'DIVE';
+      out.maxG = gCap; out.useAB = B.phase !== 'DIVE';
       return true;
     }
-    // Enter a high yo-yo when offensive and about to overshoot with an energy edge.
-    const aoff = Math.acos(clamp(e.fwd.dot(_bfmLos), -1, 1));
-    if (aceOn && dist < 1500 && (closure > YOYO_CLOSE || aoff > YOYO_AOFF) && dE >= YOYO_E_MARGIN && B.t > 2) {
-      B.st = 'HIGH_YOYO'; B.phase = 'CLIMB'; B.t = 0; changed = true;
-      if (env.debug) console.log('[ANGELS_ZERO] ace yoyo ph=CLIMB');
+    if (B.st === 'LOW_YOYO') {
+      _bfmUp.set(0, 1, 0);
+      const tof = dist / Math.max(e.speed + 300, 1);
+      _bfmLead.copy(toP).addScaledVector(S.velocity, tof);
+      desired.copy(_bfmLead).sub(e.pos).normalize().addScaledVector(_bfmUp, -0.45).normalize();
+      out.maxG = gCap; out.useAB = true; out.desSpeed = 215;
+      return true;
+    }
+    if (B.st === 'LAG_ROLL') {
+      B.roll = wrapPi((B.roll || 0) + (2 * Math.PI / 1.4) * dt);        // full displacement roll
+      _bfmUp.set(0, 1, 0);
+      desired.copy(e.fwd).addScaledVector(_bfmUp, 0.55 * Math.sin(B.roll)).normalize();
+      out.maxG = gCap * 0.85; out.useAB = false; out.desSpeed = e.cruise;
+      out.bankOverride = B.roll;
+      return true;
+    }
+    if (B.st === 'BREAK_SCISSORS') {
+      if (B.flipT <= 0) { B.flip = -B.flip; B.flipT = SCIS_FLIP_T[0] + rand() * (SCIS_FLIP_T[1] - SCIS_FLIP_T[0]); }
+      _bfmUp.set(0, 1, 0);
+      _bfmRight.crossVectors(e.fwd, _bfmUp).normalize();
+      desired.copy(e.fwd).addScaledVector(_bfmRight, B.flip * 0.9).addScaledVector(_bfmUp, 0.35 * B.flip).normalize();
+      out.maxG = SCIS_G; out.useAB = false; out.desSpeed = SCIS_V;
+      out.bankOverride = B.flip * 135 * D2R;
+      return true;
+    }
+
+    /* ---- entries from plain pursuit -------------------------------------- */
+    // Offensive displacement roll: stay on the 3/9 line, bleed closure.
+    if (aceOn && dist < 750 && closure > 65 && !behind && B.st === 'ENGAGE' && B.cd <= 0) {
+      B.roll = 0; enterState(B,'LAG_ROLL', 1.4);
       return false;
     }
-    // Pair bracket / drag-and-bag while two aces are alive.
+    // High yo-yo: overshoot prevention with an energy edge (frame 1 now applies).
+    if (aceOn && dist < 1500 && (closure > YOYO_CLOSE || aoff > YOYO_AOFF) && dE >= YOYO_E_MARGIN && B.t > 2) {
+      B.phase = 'CLIMB'; enterState(B,'HIGH_YOYO', 0);
+      if (env.debug) console.log('[ANGELS_ZERO] ace yoyo ph=CLIMB');
+      return true;
+    }
+    // Low yo-yo: corner-speed gain when slow, off-angle and inside the turn circle.
+    if (B.st === 'ENGAGE' && aoff > 28 * D2R && dist > 550 && dist < 2400 && e.speed < 245 && e.pos.y > 550 && B.cd <= 0) {
+      enterState(B,'LOW_YOYO', 1.6 + rand() * 0.6);
+      return false;
+    }
+    // Head-on offset + snap turn across the merge.
+    if (B.st === 'ENGAGE' && dist > 1800 && dist < 5500 && closure > 240 && !behind) {
+      B.flip = rand() < 0.5 ? -1 : 1; enterState(B,'PRE_MERGE_LEAD', 4);
+      return false;
+    }
+    // Classic scissors as the last defensive resort.
+    if (behind && dist < SCIS_R && playerOn) {
+      B.flip = rand() < 0.5 ? -1 : 1; B.flipT = SCIS_FLIP_T[0] + rand() * (SCIS_FLIP_T[1] - SCIS_FLIP_T[0]);
+      enterState(B,'BREAK_SCISSORS', 5);
+      return false;
+    }
+
+    /* ---- pair bracket / drag-and-bag while two aces are alive ------------ */
     if (C.acePair && C.acePair.length === 2) {
       const mateIdx = C.acePair[0] === e.id ? C.acePair[1] : C.acePair[1] === e.id ? C.acePair[0] : -1;
       const mate = mateIdx >= 0 ? enemies[mateIdx] : null;

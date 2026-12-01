@@ -633,14 +633,14 @@ export function createAudio(opts = {}) {
     const q = Math.pow(cl((kts - 110) / 520), 1.6);              // dynamic pressure feel
     const slipHz = 220 + 930 * cl((kts - 150) / 500);
     const sealed = p.canopySealed !== false;
-    const view = p.cockpit ? (sealed ? 0.42 : 0.85) : 1.15;     // hushed in sealed cockpit, open when canopy up
+    const view = p.cockpit ? (sealed ? 0.62 : 0.88) : 1.15;     // hushed in sealed cockpit, open when canopy up
     // Supersonic cockpit quiet: wind / airflow gains drop smoothly above Mach 1.05.
     // Folded into the computed targets below (never re-multiply a live AudioParam).
     const quiet = 1 - 0.35 * Math.max(0, Math.min(1, p.superK || 0)) * (p.cockpit ? 1 : 0);
     const slipGain = run * 0.2 * q * view * quiet;
     const buffK = run * Math.max(sm(gl, 3.2, 7.5), sm(ak, 11, 24)) * sm(kts, 100, 220);
     const buffHz = 140 + 220 * buffK, buffGain = 0.26 * buffK * (0.85 + 0.25 * q) * (p.cockpit ? 1.1 : 0.9) * quiet;
-    const lp = p.cockpit ? (sealed ? 720 : 12000) : 16000;
+    const lp = p.cockpit ? (sealed ? Math.round(1550 + 650 * buffK) : 12000) : 16000;
     for (const s of N.slip) set(s.bp.frequency, slipHz, WT);
     set(N.slipGain.gain, slipGain, WT);
     set(N.windBuffBP.frequency, buffHz, WT); set(N.windBuffGain.gain, buffGain, WT);
@@ -871,6 +871,28 @@ export function createAudio(opts = {}) {
     g.setValueAtTime(0.18 * vol, t + Math.max(0.1, burstT));
     g.linearRampToValueAtTime(0, t + Math.max(0.1, burstT) + 0.06);
     N.egunCount = (N.egunCount || 0) + 1;
+  }
+  // Supersonic round snapping past the canopy: one short cracked whip per near miss.
+  // A 0.09 s cooldown keeps 50 rps enemy bursts from stacking dozens of nodes.
+  function gunSnap(k = 0.6, cockpit = true) {
+    if (!ready || !N.whiteBuf || !N.body) return;
+    const t = ctx.currentTime;
+    if (N.lastSnapAt && t - N.lastSnapAt < 0.09) return;
+    N.lastSnapAt = t;
+    const kk = Math.min(1, Math.max(0.1, k)), dur = 0.045 + 0.02 * kk;   // 45-65 ms
+    const src = ctx.createBufferSource(); src.buffer = N.whiteBuf;
+    const bp = filt('bandpass', 3800, 6);
+    bp.frequency.setValueAtTime(3800, t);
+    bp.frequency.exponentialRampToValueAtTime(900, t + dur);
+    const g = gain(0);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.5 * kk, t + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(bp).connect(g);
+    if (cockpit) { const lp = filt('lowpass', 3000, 0.7); g.connect(lp).connect(N.body); }
+    else g.connect(N.body);
+    src.start(t, Math.random()); src.stop(t + dur + 0.01);
+    N.snapCount = (N.snapCount || 0) + 1;
   }
   function gunhit() {
     if (!ready || !N.gunHitG) return;
@@ -2016,11 +2038,11 @@ export function createAudio(opts = {}) {
     const f0 = 650 * Math.pow(3400 / 650, Math.min(1, Math.max(0, (rpmL - RPM_IDLE) / (RPM_MIL - RPM_IDLE))));
     E.f0 = Math.min(12000, f0);
     // Per-frame gain Automation only (no node creations, no ramps stacking).
-    const choirK = 0.6 * Math.pow(rpmL, 1.5) * (1 - 0.35 * abK) * (p.cockpit && sealed ? 0.55 : 1);
-    const exhGain = (0.08 + 0.42 * rpmL * rpmL + 0.55 * abK) * (p.cockpit && sealed ? 0.62 : 1);
+    const choirK = 0.6 * Math.pow(rpmL, 1.5) * (1 - 0.35 * abK) * (p.cockpit && sealed ? 0.72 : 1);
+    const exhGain = (0.08 + 0.42 * rpmL * rpmL + 0.55 * abK) * (p.cockpit && sealed ? 0.76 : 1);
     const driveAmt = 0.6 + 1.1 * abK;
     const flutterHz = 16 + 14 * rpmL + 4 * abK;
-    set(E.shearG.gain, 0.12 * Math.pow(Math.min(1, (p.speed || 0) / 400), 2) * (p.cockpit ? 0 : 1));
+    set(E.shearG.gain, 0.12 * Math.pow(Math.min(1, (p.speed || 0) / 400), 2) * (p.cockpit ? 0.42 : 1));
     const ecsOn = p.avionicsOn === false ? 0 : 1;
     set(E.ecsG.gain, (p.cockpit && sealed ? 0.038 : 0.025) * ecsOn + 0.015 * Math.min(1, (p.speed || 0) / 300) * runLive);
     set(E.crackG.gain, 0.12 * Math.pow(abK, 1.4) * runLive);
@@ -2040,11 +2062,11 @@ export function createAudio(opts = {}) {
     for (const c of E.choir) c.bus && set(c.bus.gain, choirK * (c.e ? 0.97 : 1) * runLive, 0.12);
     if (N.f15Whine) {
       set(N.f15Whine.playbackRate, 0.72 + 0.68 * rpmL, 0.1);
-      set(N.f15WhineG.gain, runLive ? (p.cockpit ? (sealed ? 0.036 : 0.08) : 0.12) * (0.35 + 0.65 * rpmL) * (1 - 0.35 * abK) : 0, 0.12);
+      set(N.f15WhineG.gain, runLive ? (p.cockpit ? (sealed ? 0.068 : 0.08) : 0.12) * (0.35 + 0.65 * rpmL) * (1 - 0.35 * abK) : 0, 0.12);
     }
     if (N.f15Exh) {
       set(N.f15Exh.playbackRate, 0.78 + 0.55 * rpmL, 0.1);
-      set(N.f15ExhG.gain, runLive ? (p.cockpit ? (sealed ? 0.077 : 0.14) : 0.28) * (0.2 + 0.8 * rpmL * rpmL) : 0, 0.12);
+      set(N.f15ExhG.gain, runLive ? (p.cockpit ? (sealed ? 0.13 : 0.14) : 0.28) * (0.2 + 0.8 * rpmL * rpmL) : 0, 0.12);
     }
     if (N.f15AbIn) {
       set(N.f15AbIn.playbackRate, 0.92 + 0.2 * abK, 0.1);
@@ -2124,20 +2146,25 @@ export function createAudio(opts = {}) {
     const gl = p.gLoad || 1, aoa = p.aoa || 0, gs = p.gStrain || 0;
     const kts = p.kts || 0;
     const lugK = live * Math.max(sm(aoa, 10, 22), 0.6 * sm(gl, 3.2, 9));
-    set(cockpitLP.frequency, p.cockpit ? (sealed ? 480 : 14000) : 18000, p.cockpit && sealed ? 0.24 : 0.15);
-    ensureSampleVoices();
-    updateEngine(p, ab, live);
     // Airframe metal groan + creak: 3.2 G -> 9 G.
     const groanK = live * sm(gl, 3.2, 9.0);
+    // Wing buffet / wind rush: AoA > 9 deg or very high speed.
+    // + dorsal speedbrake wind buffet, gear-out wind roar and runway tyre rumble.
+    const buffK = live * Math.max(sm(aoa, 9, 20), 0.45 * sm(kts, 520, 680), 0.5 * sm(gl, 3.2, 8),
+      0.55 * (p.airbrake || 0) * sm(kts, 140, 420), 0.28 * (p.gear || 0) * sm(kts, 120, 300), 0.32 * sm((p.rolling || 0) * 1.944, 4, 90));
+    // Sealed cockpit muffles the outside world, but combat opens it up: 1150 Hz at
+    // rest, up to 2400 Hz under afterburner / high G / buffet (chase stays at 18 kHz).
+    const abK = N.E ? N.E.abK : 0;
+    const lpTarget = 1150 + 650 * abK + 600 * Math.max(groanK, buffK);
+    N.cockpitLPTarget = p.cockpit ? (sealed ? lpTarget : 14000) : 18000;
+    set(cockpitLP.frequency, N.cockpitLPTarget, p.cockpit && sealed ? 0.24 : 0.15);
+    ensureSampleVoices();
+    updateEngine(p, ab, live);
     set(N.groanGain.gain, 0.32 * groanK, 0.12); set(N.groanBP.frequency, 160 + 120 * groanK, 0.2);
     set(N.groanLFO.frequency, 0.35 + 0.6 * groanK, 0.3);
     N.res.forEach((r, i) => set(r.g.gain, groanK * (0.05 - i * 0.012) * (0.75 + 0.25 * Math.sin(ctx.currentTime * (1.3 + i) + i)), 0.08));
     // Turbine lug: 70-130 Hz rumble that deepens as the intakes fight the airflow.
     set(N.lug.frequency, 130 - 60 * lugK, 0.15); set(N.lugGain.gain, 0.22 * lugK, 0.12);
-    // Wing buffet / wind rush: AoA > 9 deg or very high speed.
-    // + dorsal speedbrake wind buffet, gear-out wind roar and runway tyre rumble.
-    const buffK = live * Math.max(sm(aoa, 9, 20), 0.45 * sm(kts, 520, 680), 0.5 * sm(gl, 3.2, 8),
-      0.55 * (p.airbrake || 0) * sm(kts, 140, 420), 0.28 * (p.gear || 0) * sm(kts, 120, 300), 0.32 * sm((p.rolling || 0) * 1.944, 4, 90));
     set(N.buffSweep.frequency, 220 + 460 * buffK, 0.1); set(N.buffGain2.gain, 0.42 * buffK, 0.1);
     if (N.buff) { set(N.buffGain.gain, 0.25 * buffK, 0.12); set(N.buff.playbackRate, 0.9 + 0.3 * buffK, 0.2); }
     set(N.buffFGain.gain, 0.25 * buffK * (0.7 + 0.3 * Math.random()), 0.05);
@@ -2274,10 +2301,11 @@ export function createAudio(opts = {}) {
     if (firing && !N.wasFiring) gunTriggerOn();
     if (!firing && N.wasFiring) gunTriggerOff();
     N.wasFiring = firing;
-    // Sealed cockpit: crack muffled to 980 Hz, fuselage thump boosted +10 dB at 120 Hz. Chase: open 5.5 kHz air crackle.
-    set(N.gunCrackLP.frequency, p.cockpit ? (sealed ? 980 : 2800) : 5500, 0.08);
+    // Sealed cockpit: crack opened to 1450 Hz so rounds bite through the canopy,
+    // fuselage thump boosted +10 dB at 120 Hz. Chase: open 5.5 kHz air crackle.
+    set(N.gunCrackLP.frequency, p.cockpit ? (sealed ? 1450 : 2800) : 5500, 0.08);
     set(N.gunThumpPeak.gain, p.cockpit ? (sealed ? 10 : 6) : 0, 0.08);
-    set(N.gunCrackGain.gain, p.cockpit ? (sealed ? 0.34 : 0.45) : 0.6, 0.08);
+    set(N.gunCrackGain.gain, p.cockpit ? (sealed ? 0.42 : 0.45) : 0.6, 0.08);
 
     // SCAN: steady low growl. ACQ: brighter growl pulsed at ~8 Hz. LOCK: continuous 950 Hz tone.
     const acqOn = p.seeker === 'ACQ' && (ctx.currentTime * 8) % 1 < 0.55;
@@ -2338,7 +2366,7 @@ export function createAudio(opts = {}) {
   }
 
   return {
-    init, resume, suspend, update, updateMusic, bgmCut, bgmDip, bgmStaticEnd, attachYouTubeMusic, setSpray, setFlagCharge, setDroneHum, enemyGun, gunhit, explosion, sonicBoom, flybyWhoosh, fireBell, extinguisher, relightCrank, relightBoom, compressorStall, missileLaunch, samLaunch, hit, bombRelease, bombDetonation, flare, chaff, designate, lockDrop, nvg, rwrChirp, ecm, thunder, glocChime, overheat, flameout, masterCaution, mfdClick, aceWarning, cableScreech, catapult, slowMo, styleChime, missileWhoosh, steamHiss, flareClack, gearMotor, gearLock, tireScreech, switchClick, spoolStart, concuss, setMusic, setRadio, setBgmPause, bumpBgmDwell, setBgmForce, switchTo, selectTrack, skip, setAuto, onBgmChange, get bgmTracks() { return getBgmTracks(); }, radioSquelch, preloadRadio, playRadio, stopRadio, txOpen, txTail, txClose, preload, generateReactiveLine, textLineSecs, callsigns: CALLSIGNS, get reactive() { return rxStats; },
+    init, resume, suspend, update, updateMusic, bgmCut, bgmDip, bgmStaticEnd, attachYouTubeMusic, setSpray, setFlagCharge, setDroneHum, enemyGun, gunSnap, gunhit, explosion, sonicBoom, flybyWhoosh, fireBell, extinguisher, relightCrank, relightBoom, compressorStall, missileLaunch, samLaunch, hit, bombRelease, bombDetonation, flare, chaff, designate, lockDrop, nvg, rwrChirp, ecm, thunder, glocChime, overheat, flameout, masterCaution, mfdClick, aceWarning, cableScreech, catapult, slowMo, styleChime, missileWhoosh, steamHiss, flareClack, gearMotor, gearLock, tireScreech, switchClick, spoolStart, concuss, setMusic, setRadio, setBgmPause, bumpBgmDwell, setBgmForce, switchTo, selectTrack, skip, setAuto, onBgmChange, get bgmTracks() { return getBgmTracks(); }, radioSquelch, preloadRadio, playRadio, stopRadio, txOpen, txTail, txClose, preload, generateReactiveLine, textLineSecs, callsigns: CALLSIGNS, get reactive() { return rxStats; },
     get radioAnalyser() { return N.rAnalyser || null; }, get radioFreq() { return N.rFreq || null; }, get radioTime() { return N.rTime || null; },
     get radioCh() { return RADIO_CH; },
     get radioDsp() { return { pttOpen: !!N.pttOpen, pttTail: !!N.pttTail, static: !!N.rStatic, hp: N.rHP ? N.rHP.frequency.value : 0,
@@ -2378,7 +2406,7 @@ export function createAudio(opts = {}) {
     silenceFlight, get flightSilent() { return !!N.flightSilent; },
     get engineGains() { return N.E ? { out: +N.E.out.gain.value.toFixed(4), choir: +N.E.choir[0].bus.gain.value.toFixed(4), crack: +N.E.crackG.gain.value.toFixed(4), params: N.silenceParams ? N.silenceParams.length : -1 } : null; },
     tyreChirp, noseThump, shuttleClank,
-    get feelCounts() { return { tyre: tyreCount, nose: noseCount, clank: clankCount }; },    get engine() { return N.engineDbg || null; },
+    get feelCounts() { return { tyre: tyreCount, nose: noseCount, clank: clankCount }; },    get snapCount() { return N.snapCount || 0; }, get cockpitLP() { return cockpitLP ? cockpitLP.frequency.value : 0; }, get cockpitLPTarget() { return N.cockpitLPTarget || 0; }, get engine() { return N.engineDbg || null; },
     vws: { say: vwsSay }, get vwsLast() { return { ...vwsLast }; }, get sfx() { return { ...sfxState }; },
     incomingMissile(clock) {
       if (!ready || (N.inAt && ctx.currentTime - N.inAt < 3.0)) return false;

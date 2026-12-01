@@ -9,7 +9,7 @@
 
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createDroneSwarm } from './drones.js?v=s9ew';
-import { createAceBFM } from './ace_bfm.js?v=s9ew';
+import { createAceBFM } from './ace_bfm.js?v=s14duel1';
 import { DIFFICULTY_PRESETS } from './difficulty.js?v=s9c2';
 import { SPW } from './loadout.js?v=s9c2';
 import { missionConfig } from './missions.js?v=s10can3';
@@ -140,7 +140,11 @@ export function createCombat(THREE, env) {
   const DIFF = {};
   function applyDifficulty(id) {
     const p = DIFFICULTY_PRESETS[id] || DIFFICULTY_PRESETS.NORMAL;
-    Object.assign(DIFF, p, { seekerHalf: p.seekerHalfDeg * D2R, aam4Half: p.aam4HalfDeg * D2R });
+    // Rival-ace handling: turn envelope multiplier, reaction delay and gun spread.
+    const tune = p.id === 'ROOKIE' ? { aceMult: 0.85, aceReact: 0.45, aceSpread: 0.65 }
+      : p.id === 'ACE' ? { aceMult: 1.12, aceReact: 0.08, aceSpread: 0.22 }
+        : { aceMult: 1, aceReact: 0.22, aceSpread: 0.35 };
+    Object.assign(DIFF, p, tune, { seekerHalf: p.seekerHalfDeg * D2R, aam4Half: p.aam4HalfDeg * D2R });
     director.max = p.maxEnemyMissiles; director.stagger = p.launchStagger;
     C.chaffMax = p.chaffMax; C.chaff = p.chaffMax;
     C.difficulty = p.id;
@@ -820,7 +824,7 @@ const droneStats = droneSwarm.stats;
     e.flaresLeft = rand() < 0.5 ? 1 : 2; e.flareCD = 0; e.trailAcc = 0; e.rollPhase = 0; e.avoiding = false;
     Object.assign(e, { wingL: WING_HP, wingR: WING_HP, wingOffL: false, wingOffR: false, engHits: 0, engineFire: false, speedCap: 1,
       crippled: null, crippleT: 0, rollVel: 0, dipV: 0, zoneLog: null,
-      aceFlight: false, decoys: 0, chaffN: 0, decoyCD: 0, ambush: false, ambushT: 0 });
+      aceFlight: false, duel: false, bfm: null, snapCD: 0, decoys: 0, chaffN: 0, decoyCD: 0, ambush: false, ambushT: 0 });
   }
 
   /* ------------------------------------------------ mission phases + Ace */
@@ -848,14 +852,14 @@ const droneStats = droneSwarm.stats;
     e.hp = e.hpMax = ACE.hp; e.wingL = e.wingR = ACE.wing; e.flaresLeft = ACE.flares;
     e.cruise = ACE.cruise * KT; e.abSpeed = ACE.ab * KT; e.speed = e.cruise;
     e.mslCD = 5 + rand() * 3; e.burstCD = 1.5; e.aceTaunt = false;
-    e.rollRate = 175 * D2R; e.gMax = 8.5;                         // skilled human F-15 pilot, never superhuman
+    e.rollRate = 175 * D2R * (DIFF.aceMult || 1); e.gMax = Math.min(10.2, 8.5 * (DIFF.aceMult || 1));   // skilled rival, difficulty-scaled
     C.ace = { label: ACE.label, name: ACE.name, type: ACE.type, hp: e.hp, hpMax: e.hpMax, alive: true };
     tintFleet();
   }
   function clearAce(e) {
     if (e.bomber) { e.bomber = false; e.bombed = false; e.label = 'BANDIT ' + String(e.id + 1).padStart(2, '0'); e.type = TYPES[e.id % 6]; e.hpMax = 100; e.scale = 1; }
     if (e.aceFlight) { e.aceFlight = false; e.label = 'BANDIT ' + String(e.id + 1).padStart(2, '0'); e.type = TYPES[e.id % 6]; e.hpMax = 100; e.scale = 1; }
-    if (!e.ace) return; e.ace = false; e.label = 'BANDIT ' + String(e.id + 1).padStart(2, '0'); e.type = TYPES[e.id % 6]; e.hpMax = 100; tintFleet();
+    if (!e.ace) return; e.ace = false; e.duel = false; e.bfm = null; e.label = 'BANDIT ' + String(e.id + 1).padStart(2, '0'); e.type = TYPES[e.id % 6]; e.hpMax = 100; tintFleet();
   }
   function makeBomber(e, n) {
     e.bomber = true; e.bombed = false; e.type = BOMBER.type; e.label = 'STRIKE ' + n; e.scale = BOMBER.scale;
@@ -1079,9 +1083,12 @@ const droneStats = droneSwarm.stats;
       e.speed = e.cruise; e.vel.copy(e.fwd).multiplyScalar(e.speed); e.prev.copy(e.pos);
       e.tac = e.mode = 'ENGAGE'; e.mslCD = 4 + rand() * 3; e.bLock = 0;
       e.aceFlight = true; e.label = calls[i]; e.type = 'ACE';
-      // ACE_DUEL: a skilled rival, not a damage sponge -- ordinary fighter airframe HP.
+      // Skilled rival, not a bullet sponge: real fighter HP, ace-level turn envelope.
       e.hpMax = e.hp = gunsOnly() ? ACE_DUEL_HP : Math.round(100 * ACE_FLIGHT_HP);
-      e.duel = gunsOnly(); e.duelCD = 0;
+      e.cruise = ACE.cruise * KT; e.abSpeed = ACE.ab * KT; e.speed = e.cruise;
+      e.rollRate = 205 * D2R * (DIFF.aceMult || 1);
+      e.gMax = Math.min(10.2, 9.2 * (DIFF.aceMult || 1));
+      e.duel = gunsOnly(); e.duelCD = 0; e.bfm = null;
       e.burstT = 0; e.gunCD = 1.0; e.gunAcc = 0;
       e.decoys = ACE_DECOY_N; e.chaffN = ACE_DECOY_N; e.decoyCD = 0;
       e.psmCD = 0; e.psm = null; e.psmPitch = 0;                     // CRIMSON post-stall reversal state
@@ -1282,9 +1289,11 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
   }
 
   const _eLnPos = new THREE.Vector3();                      // bandit launch point scratch (launch() copies it)
+  const _flybyEvent = { dist: 0, k: 0, side: 0 };           // reused flyby notification (no per-frame allocation)
   function updateEnemy(e, dt, playerActive) {
     if (e.ambush) { e.ambushT -= dt; if (e.ambushT <= 0 || e.pos.distanceTo(S.position) < 2000) e.ambush = false; }
     if (e.buzzCD > 0) e.buzzCD -= dt;
+    e.snapCD = Math.max(0, (e.snapCD || 0) - dt);
     e.prev.copy(e.pos);
     // Limp-home pursuers fly to the wounded wingman instead of the player.
     const tp = (e.wingTarget && e.wingTarget.alive) ? e.wingTarget.pos : S.position;
@@ -1292,6 +1301,17 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     const toP = _t.copy(tp).sub(e.pos);
     const dist = toP.length();
     if (playerActive) ai.minSep = Math.min(ai.minSep, dist);
+    // Rival jet merge: a close high-closure pass raises a Doppler whoosh + flyby pulse.
+    if (playerActive && !e.noBreak && dist < 220 && e.buzzCD <= 0) {
+      const cvx = e.vel.x - S.velocity.x, cvy = e.vel.y - S.velocity.y, cvz = e.vel.z - S.velocity.z;
+      if (Math.hypot(cvx, cvy, cvz) > 110) {
+        e.buzzCD = 1.6;
+        if (env.onFlyby) {
+          _flybyEvent.dist = dist; _flybyEvent.k = clamp(1 - dist / 220, 0.25, 1); _flybyEvent.side = 0;
+          env.onFlyby(_flybyEvent);
+        }
+      }
+    }
     e.flareCD = Math.max(0, e.flareCD - dt);
     // Smart ace countermeasures: only inside the 0.6-2.2 s TTI window, one roll per missile.
     if (e.aceFlight) {
@@ -1333,13 +1353,18 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     // Energy recovery: too slow to fight -> unload, shallow dive, burner (a missile inside 900 m still forces a break).
     if (e.tac === 'RECOVER' && e.tacT <= 0) { e.tac = 'PATROL'; e.reactT = null; }
     const recovering = e.tac === 'RECOVER';
-    if (!recovering && (e.tac === 'ENGAGE' || defending) && e.speed < RECOVER_V && e.merge <= 0) {
+    // Crimson never unloads straight in front of the guns: only a genuinely slow,
+    // disengaged ace is allowed into RECOVER.
+    _pFwd.set(0, 0, -1).applyQuaternion(S.quaternion);
+    const playerOnNow = -_pFwd.dot(toP) / Math.max(dist, 1);
+    const aceMayRecover = !(e.aceFlight || e.duel) || (e.speed < 185 * KT && (dist > 1800 || playerOnNow < 0));
+    if (!recovering && (e.tac === 'ENGAGE' || defending) && e.speed < RECOVER_V && e.merge <= 0 && aceMayRecover) {
       e.tac = 'RECOVER'; e.tacT = 2.5 + rand() * 1.5; e.reactT = null; ai.recovers = (ai.recovers || 0) + 1;
     }
     if (e.tac === 'RECOVER' && !(tm && tmD < 900)) {
       if (tm && e.flaresLeft > 0 && e.flareCD <= 0 && tmD < 1200) banditFlares(e);
     } else if (threat) {
-      if (e.reactT === null) e.reactT = e.ace ? 0.12 + rand() * 0.12 : 0.35 + rand() * 0.4;   // human reaction delay (Ace ~0.2 s)
+      if (e.reactT === null) e.reactT = (e.aceFlight || e.ace) ? (DIFF.aceReact || 0.22) + rand() * 0.04 : 0.35 + rand() * 0.4;   // difficulty-scaled rival reaction
       else if (e.reactT > 0) { e.reactT -= dt; if (e.reactT <= 0) startDefence(e, tm, tmD); }
       else if (!defending || e.tacT <= 0) startDefence(e, tm, tmD);      // keep defending while the threat lasts
       else if (tm && e.flaresLeft > 0 && e.flareCD <= 0 && tmD < 1200) banditFlares(e);
@@ -1350,25 +1375,9 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
       e.reactT = null;
     }
     if (e.tac === 'EXTEND_CLIMB' && e.tacT <= 0) e.tac = 'PATROL';
-    // ACE_DUEL rival: reads the player's gun line (no lock / missile to react to) and
-    // answers with a max-G break or a vertical loop, then comes straight back in.
-    if (e.duel) {
-      e.duelCD = Math.max(0, e.duelCD - dt);
-      if (e.tac === 'DUEL_LOOP' && e.tacT <= 0) e.tac = 'ENGAGE';
-      if (playerActive && e.duelCD <= 0 && e.tac !== 'RECOVER' && e.tac !== 'DUEL_LOOP' && e.tac !== 'EVADE_BREAK') {
-        _pFwd.set(0, 0, -1).applyQuaternion(S.quaternion);
-        const nose = -_pFwd.dot(toP) / Math.max(dist, 1);          // player's nose on the bandit (1 = dead centre)
-        if (dist < DUEL_THREAT_R && nose > DUEL_THREAT_COS) {
-          if (e.speed > DUEL_LOOP_V && rand() < 0.5) { e.tac = 'DUEL_LOOP'; e.tacT = 3.0 + rand() * 0.9; }
-          else {
-            e.tac = 'EVADE_BREAK'; e.tacT = 1.6 + rand() * 0.8; e.evadeDir = rand() < 0.5 ? -1 : 1;
-            if (e.threatPos) e.threatPos.copy(S.position);
-          }
-          e.duelCD = e.tacT + 0.5 + rand() * 0.9; e.reactT = null; ai.duelDefences = (ai.duelDefences || 0) + 1;
-          if (env.debug) console.log('[ANGELS_ZERO] duel defence ' + e.tac + ' d=' + dist.toFixed(0) + ' kt=' + (e.speed / KT).toFixed(0));
-        }
-      }
-    }
+    // 1v1 duel tactics are owned exclusively by aceBFM() below — no competing
+    // DUEL_LOOP / EVADE_BREAK state machine here.
+    if (e.duel) e.duelCD = Math.max(0, e.duelCD - dt);
     // AI disengage: player in the low-altitude clutter / base safe zone -> break off and orbit high.
     if (C.playerSafe && (e.tac === 'PATROL' || e.tac === 'ENGAGE' || e.tac === 'EXTEND_CLIMB')) {
       e.tac = 'DISENGAGE_ORBIT'; e.bLock = 0; e.burst = 0; e.reactT = null; ai.disengages = (ai.disengages || 0) + 1;
@@ -1422,10 +1431,6 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
         desired.copy(lead).sub(e.pos);
         maxG = 7; useAB = dist > 1500 || desired.y > 0.25 * desired.length();
       }
-    } else if (e.tac === 'DUEL_LOOP') {
-      // Vertical loop: wings level, pull through the vertical on the lift vector.
-      desired.copy(up0).addScaledVector(e.fwd, 0.15);
-      maxG = 8.5; useAB = true; bankOverride = 0;
     } else if (e.tac === 'EVADE_BREAK') {
       // Break perpendicular to the threat line, slightly nose-low, lift vector at 85 deg.
       const los = _s.copy(e.threatPos ? e.threatPos : S.position);
@@ -1536,7 +1541,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
       maxG = Math.max(maxG, 7.5); bankOverride = 0;              // wings level, pull
     } else {
       if (margin < AVOID_BAND * 1.3) desired.y = Math.max(desired.y, 0.04 + 0.25 * (1 - margin / (AVOID_BAND * 1.3)));
-      if (e.pos.y > 2600) desired.y = Math.min(desired.y, -0.2);
+      if (e.pos.y > (e.duel || e.aceFlight ? 5500 : 2600)) desired.y = Math.min(desired.y, -0.2);
       desired.normalize();
     }
 
@@ -1544,9 +1549,9 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     const v = Math.max(e.speed, 80);
     const qK = clamp((v / SLOW_V) ** 2, 0.35, 1), rollK = clamp(v / SLOW_V, 0.5, 1);
     const aceTurn = e.aceFlight ? ACE_FLIGHT_TURN : 1;
-    maxG = Math.min(maxG, e.gMax * aceTurn * qK);
-    if (e.aceFlight && e.tac === 'EVADE_BREAK') maxG = Math.min(11, maxG * 1.25);  // hard break, still under 11 G
-    const rollMax = e.rollRate * aceTurn * rollK, rollAcc = (e.ace ? ACE_ROLL_ACC : ROLL_ACC) * aceTurn * rollK;
+    maxG = Math.min(10.2, maxG, e.gMax * aceTurn * qK);
+    if (e.aceFlight && e.tac === 'EVADE_BREAK') maxG = Math.min(10.2, maxG * 1.25);  // hard break, capped at 10.2 G
+    const rollMax = Math.min(230 * D2R, e.rollRate * aceTurn * rollK), rollAcc = (e.ace ? ACE_ROLL_ACC : ROLL_ACC) * aceTurn * rollK;
 
     // ---- bank-to-turn dynamics
     const cosA = clamp(e.fwd.dot(desired), -1, 1), ang = Math.acos(cosA);
@@ -1616,7 +1621,10 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
       e.psm.t += dt;
       const f = Math.min(1, e.psm.t / e.psm.dur);
       e.psmPitch = e.psm.kind === 'COBRA' ? 1.45 * Math.sin(Math.PI * f) : 2 * Math.PI * f;
-      e.speed *= 1 - 0.28 * dt; e.vel.multiplyScalar(1 - 0.28 * dt);
+      // Real post-stall vertical pitch: the flight path yanks upward through the
+      // first half of a Cobra, so a close pursuer actually flies past the tail.
+      if (e.psm.kind === 'COBRA' && f < 0.5) { e.fwd.y = Math.min(0.85, e.fwd.y + 0.35 * dt); e.fwd.normalize(); }
+      e.speed *= 1 - 0.42 * dt; e.vel.multiplyScalar(1 - 0.42 * dt);
       if (e.psm.t >= e.psm.dur) { e.psm = null; e.psmPitch = 0; }
     } else e.psmPitch = 0;
 
@@ -1746,7 +1754,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
           tof = _eLead.distanceTo(e.pos) / ACE_BULLET_V;
           _eLead.copy(S.velocity).multiplyScalar(tof).add(S.position);
           _eDir.subVectors(_eLead, e.pos).normalize();
-          const sp = 0.35 * D2R;
+          const sp = (DIFF.aceSpread || 0.35) * D2R;
           _eDir.x += (rand() - 0.5) * sp; _eDir.y += (rand() - 0.5) * sp; _eDir.z += (rand() - 0.5) * sp;
           _eDir.normalize();
           _eMuz.copy(e.pos).addScaledVector(e.fwd, 6);
@@ -1757,7 +1765,10 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
           if (along > 0 && along < ACE_GUN_R * ACE_BULLET_V) {
             _toPn.copy(_eVel).multiplyScalar(along / v2).sub(_t);
             const perp = _toPn.length();
-            if (perp < 40 && env.onSfx) env.onSfx('gunNear', e.pos, clamp(1 - perp / 40, 0, 1));
+            if (perp < 45 && e.snapCD <= 0) {
+              e.snapCD = 0.09;                                   // one snap per 90 ms, not per round
+              if (env.onSfx) env.onSfx('gunNear', e.pos, clamp(1 - perp / 45, 0.25, 1));
+            }
             if (perp < ACE_HIT_R) {
               damagePlayer(ACE_GUN_DMG);
               C.aceHits = (C.aceHits || 0) + 1;
@@ -6407,6 +6418,8 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
           jamming: +(C.jamming || 0).toFixed(2), sectorLow: !!C.sectorLow },
         aceFlight: { done: aceFlightDone, alive: enemies.filter(e => e.aceFlight && e.alive).length,
           labels: enemies.filter(e => e.aceFlight && e.alive).map(e => e.label).join(',') },
+        bfm: (() => { const a = enemies.find(x => x.aceFlight && x.alive); return a ? { st: a.bfm ? a.bfm.st : 'ENGAGE', t: Math.round((a.bfm ? a.bfm.t : 0) * 10) / 10,
+          maxG: +Math.min(10.2, a.gMax).toFixed(2), roll: Math.round(a.rollRate / D2R), ace: !!a.ace, duel: !!a.duel } : null; })(),
         director: { max: director.max, stagger: director.stagger, inFlight: director.inFlight, peak: director.peak,
           launches: director.launches, denied: director.denied, cooldown: +director.cooldown.toFixed(2) },
         alive: enemies.filter(e => e.alive).length, wrecks: enemies.filter(e => e.wreck).length, modes: enemies.map(e => e.alive ? TAC_CODE[e.tac] || '?' : '-').join(''),
