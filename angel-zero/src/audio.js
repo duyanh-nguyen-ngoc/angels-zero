@@ -90,56 +90,56 @@ export function createAudio(opts = {}) {
   // (the F100 engine is fully synthesized -- no turbine file is requested)
   const SFX = {
     buffet: 'airframe_buffet.mp3', breath: 'gloc_breathing_heartbeat.mp3', chime: 'gloc_warning_chime.mp3',
-    f15Whine: 'f15/f15_whine.wav', f15Exh: 'f15/f15_exhaust.wav',
-    f15AbOut: 'f15/f15_ab_out.wav', f15AbIn: 'f15/f15_ab_in.wav',
-    f15Airbrake: 'f15/f15_airbrake.wav', f15StallBuffet: 'f15/f15_stall_buffet.wav',
-    f15BettyOverG: 'f15/f15_betty_overg.wav', f15BettyBingo: 'f15/f15_betty_bingo.wav',
-    f15BettyWarn: 'f15/f15_betty_warning.wav', f15WarnTone: 'f15/f15_warning_tone.wav',
-    f15HighAoa: 'f15/f15_high_aoa.wav', f15Ows85: 'f15/f15_ows_85.wav', f15Ows96: 'f15/f15_ows_96.wav',
-    f15Gun: 'f15/f15_m61a1.wav', f15AimLaunch: 'f15/f15_aim_launch.wav',
-    f15Flare: 'f15/f15_flare.wav', f15GearTransit: 'f15/f15_gear_transit.wav',
-    f15GearLock: 'f15/f15_gear_lock.wav', f15TyreSqueal: 'f15/f15_tyre_squeal.wav',
-    f15Incoming: 'f15/f15_incoming.wav',
-    f15In01: 'f15/f15_in_01.wav',
-    f15In02: 'f15/f15_in_02.wav',
-    f15In03: 'f15/f15_in_03.wav',
-    f15In04: 'f15/f15_in_04.wav',
-    f15In05: 'f15/f15_in_05.wav',
-    f15In06: 'f15/f15_in_06.wav',
-    f15In07: 'f15/f15_in_07.wav',
-    f15In08: 'f15/f15_in_08.wav',
-    f15In09: 'f15/f15_in_09.wav',
-    f15In10: 'f15/f15_in_10.wav',
-    f15In11: 'f15/f15_in_11.wav',
-    f15In12: 'f15/f15_in_12.wav',
-    f15JfsStart: 'f15/f15_jfs_start.wav', f15JfsRun: 'f15/f15_jfs_run.wav', f15JfsStop: 'f15/f15_jfs_stop.wav',
-    f15GpuStart: 'f15/f15_gpu_start.wav', f15GpuRun: 'f15/f15_gpu_run.wav', f15GpuComp: 'f15/f15_gpu_comp.wav',
-    f15CanopyTrans: 'f15/f15_canopy_trans.wav', f15CanopyClose: 'f15/f15_canopy_close.wav',
-    f15Tone115: 'f15/f15_tone_115.wav', f15Tone900Cont: 'f15/f15_tone_900_cont.wav', f15Tone900Int: 'f15/f15_tone_900_int.wav',
-    f15BettyFuelLow: 'f15/f15_betty_fuel_low.wav', f15GearAoa: 'f15/f15_gear_aoa.wav', f15Ows92: 'f15/f15_ows_92.wav',
-    f15StallChop: 'f15/f15_stall_chop.wav', f15StallCont: 'f15/f15_stall_cont.wav',
-    f15Efflux: 'f15/f15_efflux.wav', f15Intake: 'f15/f15_intake.wav', f15Wind: 'f15/f15_wind.wav',
-    f15Flaps: 'f15/f15_flaps.wav', f15GroundRattle: 'f15/f15_ground_rattle.wav', f15TyreSlip: 'f15/f15_tyre_slip.wav',
-    f15AimExplode: 'f15/f15_aim_explode.wav', f15AirExplode: 'f15/f15_air_explode.wav',
-    f15Strike: 'f15/f15_strike.wav', f15FlareOut: 'f15/f15_flare_out.wav',
+    f15Whine: 'f15/f15_whine.mp3', f15Exh: 'f15/f15_exhaust.mp3',
+    f15AbOut: 'f15/f15_ab_out.mp3', f15AbIn: 'f15/f15_ab_in.mp3',
+    f15Airbrake: 'f15/f15_airbrake.mp3', f15StallBuffet: 'f15/f15_stall_buffet.mp3',
+    f15BettyOverG: 'f15/f15_betty_overg.mp3', f15BettyBingo: 'f15/f15_betty_bingo.mp3',
+    f15BettyWarn: 'f15/f15_betty_warning.mp3', f15WarnTone: 'f15/f15_warning_tone.mp3',
+    f15HighAoa: 'f15/f15_high_aoa.mp3', f15Ows85: 'f15/f15_ows_85.mp3', f15Ows96: 'f15/f15_ows_96.mp3',
+    f15Gun: 'f15/f15_m61a1.mp3', f15AimLaunch: 'f15/f15_aim_launch.mp3',
+    f15Flare: 'f15/f15_flare.mp3', f15GearTransit: 'f15/f15_gear_transit.mp3',
+    f15GearLock: 'f15/f15_gear_lock.mp3', f15TyreSqueal: 'f15/f15_tyre_squeal.mp3',
+    f15Incoming: 'f15/f15_incoming.mp3',
+    f15In01: 'f15/f15_in_01.mp3',
+    f15In02: 'f15/f15_in_02.mp3',
+    f15In03: 'f15/f15_in_03.mp3',
+    f15In04: 'f15/f15_in_04.mp3',
+    f15In05: 'f15/f15_in_05.mp3',
+    f15In06: 'f15/f15_in_06.mp3',
+    f15In07: 'f15/f15_in_07.mp3',
+    f15In08: 'f15/f15_in_08.mp3',
+    f15In09: 'f15/f15_in_09.mp3',
+    f15In10: 'f15/f15_in_10.mp3',
+    f15In11: 'f15/f15_in_11.mp3',
+    f15In12: 'f15/f15_in_12.mp3',
+    f15JfsStart: 'f15/f15_jfs_start.mp3', f15JfsRun: 'f15/f15_jfs_run.mp3', f15JfsStop: 'f15/f15_jfs_stop.mp3',
+    f15GpuStart: 'f15/f15_gpu_start.mp3', f15GpuRun: 'f15/f15_gpu_run.mp3', f15GpuComp: 'f15/f15_gpu_comp.mp3',
+    f15CanopyTrans: 'f15/f15_canopy_trans.mp3', f15CanopyClose: 'f15/f15_canopy_close.mp3',
+    f15Tone115: 'f15/f15_tone_115.mp3', f15Tone900Cont: 'f15/f15_tone_900_cont.mp3', f15Tone900Int: 'f15/f15_tone_900_int.mp3',
+    f15BettyFuelLow: 'f15/f15_betty_fuel_low.mp3', f15GearAoa: 'f15/f15_gear_aoa.mp3', f15Ows92: 'f15/f15_ows_92.mp3',
+    f15StallChop: 'f15/f15_stall_chop.mp3', f15StallCont: 'f15/f15_stall_cont.mp3',
+    f15Efflux: 'f15/f15_efflux.mp3', f15Intake: 'f15/f15_intake.mp3', f15Wind: 'f15/f15_wind.mp3',
+    f15Flaps: 'f15/f15_flaps.mp3', f15GroundRattle: 'f15/f15_ground_rattle.mp3', f15TyreSlip: 'f15/f15_tyre_slip.mp3',
+    f15AimExplode: 'f15/f15_aim_explode.mp3', f15AirExplode: 'f15/f15_air_explode.mp3',
+    f15Strike: 'f15/f15_strike.mp3', f15FlareOut: 'f15/f15_flare_out.mp3',
   };
   if (isF22) {
     Object.assign(SFX, {
-      f15Whine: 'f22/f22_whine.wav', f15Exh: 'f22/f22_exhaust.wav',
-      f15AbOut: 'f22/f22_ab_out.wav', f15AbIn: 'f22/f22_ab_in.wav',
-      f15Efflux: 'f22/f22_efflux.wav', f15Intake: 'f22/f22_intake.wav',
-      f15Wind: 'f22/f22_wind.wav',
-      f15JfsStart: 'f22/f22_apu_start.wav', f15JfsRun: 'f22/f22_apu_run.wav', f15JfsStop: 'f22/f22_apu_stop.wav',
-      f15CanopyClose: 'f22/f22_canopy_close.wav', f15Flaps: 'f22/f22_flaps.wav',
-      f15GearTransit: 'f22/f22_gear_transit.wav', f15GearLock: 'f22/f22_gear_lock.wav',
-      f15GroundRattle: 'f22/f22_gear_roll.wav', f15TyreSqueal: 'f22/f22_tyre_squeal.wav',
-      f15Gun: 'f22/f22_m61a2.wav', f15AimLaunch: 'f22/f22_aim_launch.wav',
-      f15AimExplode: 'f22/f22_aim_explode.wav', f15Flare: 'f22/f22_chaff_flare.wav',
-      f15BettyOverG: 'f22/f22_overg.wav', f15BettyBingo: 'f22/f22_bingo.wav',
-      f15BettyFuelLow: 'f22/f22_fuel_low.wav', f22PullUp: 'f22/f22_pullup.wav',
-      f15Incoming: 'f22/f22_rwr_launch.wav', f15WarnTone: 'f22/f22_rwr_spike.wav',
-      f15Tone115: 'f22/f22_rwr_contact.wav',
-      f15StallChop: 'f22/f22_stall.wav', f15StallCont: 'f22/f22_stall2.wav',
+      f15Whine: 'f22/f22_whine.mp3', f15Exh: 'f22/f22_exhaust.mp3',
+      f15AbOut: 'f22/f22_ab_out.mp3', f15AbIn: 'f22/f22_ab_in.mp3',
+      f15Efflux: 'f22/f22_efflux.mp3', f15Intake: 'f22/f22_intake.mp3',
+      f15Wind: 'f22/f22_wind.mp3',
+      f15JfsStart: 'f22/f22_apu_start.mp3', f15JfsRun: 'f22/f22_apu_run.mp3', f15JfsStop: 'f22/f22_apu_stop.mp3',
+      f15CanopyClose: 'f22/f22_canopy_close.mp3', f15Flaps: 'f22/f22_flaps.mp3',
+      f15GearTransit: 'f22/f22_gear_transit.mp3', f15GearLock: 'f22/f22_gear_lock.mp3',
+      f15GroundRattle: 'f22/f22_gear_roll.mp3', f15TyreSqueal: 'f22/f22_tyre_squeal.mp3',
+      f15Gun: 'f22/f22_m61a2.mp3', f15AimLaunch: 'f22/f22_aim_launch.mp3',
+      f15AimExplode: 'f22/f22_aim_explode.mp3', f15Flare: 'f22/f22_chaff_flare.mp3',
+      f15BettyOverG: 'f22/f22_overg.mp3', f15BettyBingo: 'f22/f22_bingo.mp3',
+      f15BettyFuelLow: 'f22/f22_fuel_low.mp3', f22PullUp: 'f22/f22_pullup.mp3',
+      f15Incoming: 'f22/f22_rwr_launch.mp3', f15WarnTone: 'f22/f22_rwr_spike.mp3',
+      f15Tone115: 'f22/f22_rwr_contact.mp3',
+      f15StallChop: 'f22/f22_stall.mp3', f15StallCont: 'f22/f22_stall2.mp3',
     });
   }
   const samples = {}, sfxState = {};
@@ -171,13 +171,14 @@ export function createAudio(opts = {}) {
     }
     async function drain() {
       while (queue.length) {
-        const batch = queue.splice(0, 6);
+        const batch = queue.splice(0, 4);
         await Promise.all(batch.map(loadOne));
         done += batch.length;
         report(done);
+        await new Promise(r => setTimeout(r, 0));   // yield: never starve GLTFLoader / UI
       }
     }
-    return Promise.all([drain(), drain()]).then(() => { report(total); return sfxState; });
+    return drain().then(() => { report(total); return sfxState; });
   }
 
   // Procedural PTT one-shots rendered once into AudioBuffers (no per-event DSP allocation).

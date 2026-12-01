@@ -7,7 +7,7 @@
 // Software-GL shader compilation on CI can block the page's main thread for over
 // a minute on a cold load, so the suite does ONE full page load and drives every
 // scenario from there via debug helpers (__az.setMission / toMenu / launchSortie).
-// three.js r160 is fulfilled from repo-root smoke_vendor/ so CI never hits unpkg.
+// three.js r160 and its addons are served from angel-zero/vendor/three/ — no CDN.
 
 import http from 'node:http';
 import fs from 'node:fs';
@@ -15,7 +15,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');   // angel-zero/
-const VENDOR = path.resolve(ROOT, '..', 'smoke_vendor');                          // repo root
 const PORT = Number(process.env.SMOKE_PORT) || 8791;
 const BASE = `http://127.0.0.1:${PORT}/index.html`;
 // Release consistency: the chip shown in-game must match PATCH_NOTES[0].version.
@@ -40,8 +39,8 @@ try {
   console.error('[SMOKE] ' + (err && err.message ? err.message : err));
   process.exit(1);
 }
-if (!fs.existsSync(path.join(VENDOR, 'build', 'three.module.js'))) {
-  console.error('[SMOKE] Vendored three.js missing at ' + VENDOR);
+if (!fs.existsSync(path.join(ROOT, 'vendor', 'three', 'build', 'three.module.js'))) {
+  console.error('[SMOKE] Vendored three.js missing at ' + path.join(ROOT, 'vendor', 'three'));
   process.exit(1);
 }
 
@@ -408,13 +407,6 @@ try {
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   await context.route('**/*', route => {
     const u = route.request().url();
-    // Vendored three.js r160 — never hit unpkg from CI.
-    const prefix = 'https://unpkg.com/three@0.160.0/';
-    if (u.startsWith(prefix)) {
-      const file = path.join(VENDOR, u.slice(prefix.length));
-      if (fs.existsSync(file)) return route.fulfill({ status: 200, contentType: 'text/javascript; charset=utf-8', body: fs.readFileSync(file) });
-      return route.abort();
-    }
     // Third-party stuff must never hang CI: fonts, YouTube, free-flight tiles.
     if (/fonts\.googleapis|fonts\.gstatic|youtube|ytimg|googlevideo|tiles\.openfreemap|elevation-tiles|arcgisonline/i.test(u)) return route.abort();
     // Any other external request is aborted immediately (no long CDN stalls).

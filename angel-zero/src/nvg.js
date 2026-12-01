@@ -26,6 +26,7 @@ export function createNVG(THREE, renderer, post) {
   //   sRGB exactly once. The 2D HUD canvas sits above WebGL, so it never blurs.
   let composer = null, renderPass = null, distortPass = null, bloom = null, gradePass = null, gPass = null;
   let cinematic = true, distortAllowed = true;      // GRAPHICS LOW turns screen-space distortion off
+  let postEnabled = true;                           // GRAPHICS LOW / software GL: bypass composer entirely
   const distortScene = new THREE.Scene();
   const distortRT = new THREE.WebGLRenderTarget(Math.max(1, size.x >> 1), Math.max(1, size.y >> 1), {
     format: THREE.RGBAFormat, type: THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true
@@ -396,7 +397,7 @@ export function createNVG(THREE, renderer, post) {
   // Renders the frame: through the HDR bloom composer in normal vision, through the tubes with NVG.
   function render(scene, camera, t, cockpit) {
     if (!active) {
-      if (!composer) { renderer.render(scene, camera); return; }
+      if (!composer || !postEnabled) { renderer.render(scene, camera); return; }
       let hasDistort = false;
       if (cinematic && distortAllowed && distortPass && distortScene.children.length > 0) {
         for (let i = 0; i < distortScene.children.length; i++) {
@@ -468,6 +469,8 @@ export function createNVG(THREE, renderer, post) {
     setGain(k) { compMat.uniforms.uGain.value = k; },
     setSkyRays,
     setDistortion(on) { distortAllowed = !!on; if (!distortAllowed && distortPass) distortPass.enabled = false; },
+    setPostEnabled(on) { postEnabled = !!on; },
+    get postEnabled() { return postEnabled; },
     setRayQuality(samples) { rayState.samples = samples | 0; rayState.allowed = samples > 0; if (!rayState.allowed) rayPass.enabled = false; },
     get rayQuality() { return rayState.allowed ? rayState.samples : 0; },
     get raysOn() { return rayPass.enabled; },

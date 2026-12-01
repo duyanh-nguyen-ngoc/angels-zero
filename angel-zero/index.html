@@ -60,6 +60,11 @@
   #statusBarFill { width:0%; height:100%; background:#52ff9c; box-shadow:0 0 12px rgba(82,255,156,.65); transition:width 120ms linear; }
   #status.failed #statusBarFill { background:#ff2e43; box-shadow:0 0 12px rgba(255,46,67,.7); }
   #status.failed #statusTitle { color:#ff2e43; }
+  #statusSub { margin-top:5px; font-size:10px; line-height:1.45; letter-spacing:.6px; white-space:normal; opacity:.86; }
+  .sw-gpu-notice { position:fixed; z-index:21; left:50%; top:76px; transform:translateX(-50%); pointer-events:none;
+    color:#ffcc33; font:600 11px 'Share Tech Mono','Consolas',monospace; letter-spacing:2px;
+    text-shadow:0 1px 4px #000, 0 0 10px rgba(255,204,51,.45); }
+  .sw-gpu-notice[hidden] { display:none; }
   #lbOverlay[hidden] { display:none !important; }
   #ffAttrib { position:fixed; right:14px; bottom:10px; z-index:12; pointer-events:none; font:600 10px 'Share Tech Mono',monospace; letter-spacing:.4px;
     color:rgba(210,240,230,0.72); text-shadow:0 1px 3px #000, 0 0 8px #000; }
@@ -511,8 +516,8 @@
 <script type="importmap">
 {
   "imports": {
-    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    "three": "./vendor/three/build/three.module.js",
+    "three/addons/": "./vendor/three/examples/jsm/"
   }
 }
 </script>
@@ -533,9 +538,11 @@
   <div id="ffAttrib" hidden>Map data © OpenStreetMap contributors · Imagery © Esri · Elevation AWS Terrarium</div>
   <div id="status">
     <div id="statusTitle">LOADING AIRCRAFT // 0%</div>
+    <div id="statusSub"></div>
     <div id="statusStage">AIRFRAME</div>
     <div id="statusBar"><div id="statusBarFill"></div></div>
   </div>
+  <div id="swGpuNotice" class="sw-gpu-notice" hidden>[ SOFTWARE GPU DETECTED — LOW GRAPHICS ACTIVE ]</div>
   <div id="menu" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
     <div class="panel">
       <div class="top-bar">
@@ -846,12 +853,12 @@ import { createAmbient } from './src/ambient.js?v=s12fix1';
 import { createStormFX } from './src/stormfx.js?v=s9ex';
 import { createWetDeck } from './src/wetdeck.js?v=s9ex';
 import { createBlastFX } from './src/blastfx.js?v=s12nan1';
-import { createHUD } from './src/hud.js?v=s12imm1';
+import { createHUD } from './src/hud.js?v=s13perf1';
 import { createCockpit3D } from './src/cockpit3d.js?v=s12imm1';
 import { createCockpitF22 } from './src/cockpit_f22.js?v=s12imm1';
-import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=s12nan1';
+import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=s13perf1';
 import { createEjection } from './src/eject.js?v=s9ex';
-import { createAudio } from './src/audio.js?v=s12imm1';
+import { createAudio } from './src/audio.js?v=s13perf1';
 import { createYouTubeMusic } from './src/ytmusic.js?v=s10fly7';
 import { createRadio } from './src/radio.js?v=s9ex';
 import { createProfile, LIVERIES, liveryById, BW_KEY } from './src/profile.js?v=s9ex';
@@ -859,7 +866,7 @@ import { createLivery } from './src/livery.js?v=s11gfx1';
 import { createGear, GEAR_H, GEAR_PTS, GEAR_UNITS, setGearPoints } from './src/gear.js?v=s9ex';
 import { createAtmosphere, PRESETS } from './src/atmosphere.js?v=s11wat1';
 import { createCanopyFX } from './src/canopy.js?v=s9ex';
-import { createNVG } from './src/nvg.js?v=s11gfx1';
+import { createNVG } from './src/nvg.js?v=s13perf1';
 import { createWorld, WORLD, CORE } from './src/world.js?v=s10can7';
 import { mulberry32, createNoise2D, fbm } from './src/noise.js?v=s10ter2';
 import { loadTerrainPack, loadTerrainMeta } from './src/terrainpack.js?v=s10ter8';
@@ -869,7 +876,7 @@ import { createFreeLook } from './src/freelook.js?v=s11cam1';
 import { createCanopyGlass } from './src/canopyglass.js?v=s12nan1';
 import { DIFFICULTY_PRESETS, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from './src/difficulty.js?v=s9ex';
 import { SPW, SQUADRON, MODES, ROLES, ROLE_LABELS, loadSPW, saveSPW, loadLivery, saveLivery, loadMode, saveMode, loadRoles, saveRoles } from './src/loadout.js?v=s9ex';
-import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=s12nan1';
+import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=s13perf1';
 import { RADIO_LINES, RADIO_BY_EVENT, RADIO_SPEAKERS, RADIO_HERO, RADIO_EVENTS } from './src/radioScript.js?v=s9ex';
 import { createTelemetry, EV, EV_MAX } from './src/telemetry.js?v=s9ex';
 import { createRadioQueue } from './src/radioQueue.js?v=s9ex';
@@ -950,10 +957,28 @@ function cycleMission(dir = 1) {
    0. RENDERER / SCENE / CAMERA / LIGHTS
    ============================================================================ */
 const glCanvas = document.getElementById('gl');
-const renderer = new THREE.WebGLRenderer({
-  canvas: glCanvas, antialias: true, powerPreference: 'high-performance',
-  logarithmicDepthBuffer: true, preserveDrawingBuffer: DEBUG
-});
+let renderer = null;
+try {
+  renderer = new THREE.WebGLRenderer({
+    canvas: glCanvas, antialias: true, powerPreference: 'high-performance',
+    logarithmicDepthBuffer: true, preserveDrawingBuffer: DEBUG
+  });
+} catch (err) {
+  // No WebGL context (disabled / blocklisted GPU): fail visibly instead of hanging at 0%.
+  const t = document.getElementById('statusTitle'), s = document.getElementById('statusSub'), sh = document.getElementById('status');
+  if (t) t.textContent = 'WEBGL UNAVAILABLE';
+  if (s) s.textContent = 'Enable GPU Hardware Acceleration in browser settings and reload.';
+  if (sh) { sh.classList.remove('done'); sh.classList.add('failed'); }
+  // Pause module evaluation forever — no uncaught exception, no further boot work.
+  await new Promise(() => {});
+}
+// Software rasterisers (SwiftShader / llvmpipe / Mesa offscreen) cannot afford the
+// HDR composer or the multi-state shader warm-up: detect once and degrade early.
+const glCtx = renderer.getContext();
+const dbgInfo = glCtx && glCtx.getExtension('WEBGL_debug_renderer_info');
+const gpuName = dbgInfo ? String(glCtx.getParameter(dbgInfo.UNMASKED_RENDERER_WEBGL) || '') : '';
+const IS_SW_GPU = /swiftshader|llvmpipe|software|basic render driver|mesa offscreen/i.test(gpuName);
+if (DEBUG) console.log('[ANGELS_ZERO] gpu', gpuName || 'unknown', 'software=' + IS_SW_GPU);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));  // DPR cap (<=1.5): no over-allocated HDR/composer buffers on 125-150% scaling
 renderer.setSize(innerWidth, innerHeight, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1616,7 +1641,7 @@ function applyWarmState(fp, nv) {
   blast.warm(true);                                    // detonation pools (fire / smoke / sparks / debris / foam)
 }
 function warmupGPUAsync() {
-  if (NO_WARM) { gpuWarm.done = true; gpuWarm.pending = Promise.resolve(); return gpuWarm.pending; }
+  if (NO_WARM || IS_SW_GPU) { gpuWarm.done = true; gpuWarm.pending = Promise.resolve(); return gpuWarm.pending; }
   if (gpuWarm.done || gpuWarm.pending || !renderer.compileAsync) return gpuWarm.pending;
   const cm0 = camMode, nv0 = nvg.active, t0 = performance.now(), jobs = [];
   for (const [fp, nv] of WARM_STATES) {
@@ -1633,7 +1658,7 @@ function warmupGPUAsync() {
   return gpuWarm.pending;
 }
 function warmupGPUSync() {
-  if (NO_WARM) { gpuWarm.done = true; gpuWarm.pending = Promise.resolve(); return; }
+  if (NO_WARM || IS_SW_GPU) { gpuWarm.done = true; gpuWarm.pending = Promise.resolve(); return; }
   if (gpuWarm.done) return;
   const cm0 = camMode, nv0 = nvg.active, t0 = performance.now();
   for (const [fp, nv] of WARM_STATES) { applyWarmState(fp, nv); nvg.render(scene, camera, simTime, fp); }
@@ -4227,7 +4252,7 @@ function updateCameraAndVisuals(dt, now) {
     // 3D cockpit rig at the eye point; it owns the camera (head-turn lag, G slump, vibration).
     cockpit.update(dt, now, _cv.eye.copy(EYE).applyQuaternion(q).add(state.position), q);
   } else if (camMode === 'NOSE') {
-    // Ace Combat-style HUD-only nose camera: unobstructed forward view bolted to nose.
+    // HUD-only nose camera: unobstructed forward view bolted to the nose.
     const fl = freeLook.view;
     _cv.eye.set(0, 0.15, -10.8).applyQuaternion(q).add(state.position);
     camera.position.copy(_cv.eye);
@@ -4830,7 +4855,7 @@ function drawCrtWave(now) {
 // Recorded SFX (assets/sfx/): fetch + decode now so they are ready at LAUNCH; failures fall back to procedural DSP.
 audio.preload('assets/sfx/', (done, total) => {
   sfxDone = done; sfxTotal = total;
-  if (!document.getElementById('status')) return;
+  if (!document.getElementById('status') || bootPct < 58) return;
   setLoadProgress(72 + 13 * (total ? done / total : 0), 'SFX', done + ' / ' + total + ' CLIPS');
 }).then(st => console.log('[ANGELS_ZERO] sfx', JSON.stringify(st)));
 // Unlock / resume the AudioContext inside every user gesture (browsers keep it
@@ -5111,6 +5136,9 @@ const GFX_DPR_CAP = GFX_MOBILE ? 1.25 : 1.5, GFX_SCALES = [1.0, 0.85, 0.72];
 const gfx = { mode: 'AUTO', level: 0, ring: new Float32Array(60), idx: 0, n: 0, sum: 0, cool: 0, steps: 0, scale: 1, dpr: 1 };
 try { const sv = localStorage.getItem(GFX_KEY); if (GFX_MODES.includes(sv)) gfx.mode = sv; } catch (e) { /* ignore */ }
 if (DEBUG && Q.has('gfx') && GFX_MODES.includes(String(Q.get('gfx')).toUpperCase())) gfx.mode = String(Q.get('gfx')).toUpperCase();
+// Software GL defaults to LOW; an explicit ?gfx=HIGH is the only override.
+if (IS_SW_GPU && String(Q.get('gfx') || '').toUpperCase() !== 'HIGH') gfx.mode = 'LOW';
+if (IS_SW_GPU) { const n = document.getElementById('swGpuNotice'); if (n) n.hidden = false; }
 function applyGfx() {
   const low = gfx.mode === 'LOW', lv = gfx.mode === 'AUTO' ? gfx.level : 0;
   gfx.scale = low ? 1 : GFX_SCALES[Math.min(lv, 2)];
@@ -5118,6 +5146,7 @@ function applyGfx() {
   if (Math.abs(renderer.getPixelRatio() - gfx.dpr) > 1e-3) { renderer.setPixelRatio(gfx.dpr); renderer.setSize(innerWidth, innerHeight, false); nvg.setSize(); }
   nvg.setRayQuality(low ? 0 : (lv >= 2 ? 18 : 32));
   nvg.setDistortion(!low);
+  nvg.setPostEnabled(!low);                 // LOW bypasses the whole EffectComposer chain
   oceanReflAllowed = !low && lv < 3;
   const b = document.getElementById('gfxBtn');
   if (b) b.textContent = `[ GRAPHICS: ${gfx.mode} ]`;
@@ -5661,11 +5690,34 @@ exteriorCanopyMat.onBeforeCompile = sh => {
       gl_FragColor.a = mix(gl_FragColor.a, 0.92, fr); }`);
 };
 airframeMats.add(exteriorCanopyMat);
+// Meshopt quantization leaves some attributes as normalized int arrays, which
+// three's mergeGeometries() refuses to mix with Float32 ones. Bake them to floats
+// once at load so every downstream merge (wingmen, bandit fleet) sees one type.
+function normalizeGLBAttributes(root) {
+  root.traverse(o => {
+    if (!o.isMesh || !o.geometry) return;
+    const g = o.geometry;
+    for (const k of ['position', 'normal', 'uv']) {
+      const a = g.attributes[k];
+      if (!a || a.array instanceof Float32Array) continue;
+      const arr = new Float32Array(a.count * a.itemSize);
+      for (let i = 0; i < a.count; i++) {
+        const j = i * a.itemSize;
+        arr[j] = a.getX(i);
+        if (a.itemSize > 1) arr[j + 1] = a.getY(i);
+        if (a.itemSize > 2) arr[j + 2] = a.getZ(i);
+        if (a.itemSize > 3) arr[j + 3] = a.getW(i);
+      }
+      g.setAttribute(k, new THREE.BufferAttribute(arr, a.itemSize));
+    }
+  });
+}
 const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder);                 // CVN GLB uses EXT_meshopt_compression
 loader.load(AC.glb, async gltf => {
   setLoadProgress(58, AC.id === 'F22A' ? 'COCKPIT' : 'AIRFRAME', AC.id === 'F22A' ? 'F-22A GLASS COCKPIT' : 'BANDIT FLEET');
   model = gltf.scene;
+  normalizeGLBAttributes(model);
   const removed = [], names = [];
   model.traverse(o => {
     names.push(o.name || '(unnamed)');
@@ -5773,24 +5825,31 @@ loader.load(AC.glb, async gltf => {
     vfx.attachPlume(p);
   }
   jet.add(model);
-  // The bandit fleet is always the F-15 airframe: another player aircraft loads it separately.
+  // The bandit fleet is always the F-15 airframe. When flying the F-22A it streams in
+  // after the cockpit is ready (background promise, same pattern as carrierLoadPromise):
+  // combatSys starts with the player model and swaps the pooled instances on arrival.
   let fleetModel = model, fleetNozzles = nozzleLocal;
+  let fleetLoadPromise = Promise.resolve();
   if (AC.id !== 'F15C') {
-    try {
-      fleetModel = (await loader.loadAsync('assets/angels_zero_jet.glb', ev => {
-        if (ev && ev.lengthComputable && ev.total > 0) setLoadProgress(58 + 14 * ev.loaded / ev.total, 'AIRFRAME', 'BANDIT  ' + mbText(ev.loaded) + ' / ' + mbText(ev.total));
-      })).scene;
+    fleetLoadPromise = loader.loadAsync('assets/angels_zero_jet.glb').then(gltf => {
+      const fm = gltf.scene;
+      normalizeGLBAttributes(fm);
       const drop = [];
-      fleetModel.traverse(o => {
+      fm.traverse(o => {
         if (!o.isMesh) return;
         const mn = (Array.isArray(o.material) ? o.material : [o.material]).map(m => m && m.name || '').join(' ');
         if (PLACEHOLDER_NAME.test(o.name) || PLACEHOLDER_MAT.test(mn)) drop.push(o);
         else if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
       });
       for (const o of drop) o.parent.remove(o);
-      fleetModel.updateMatrixWorld(true);
-      fleetNozzles = ['Nozzle_L', 'Nozzle_R'].map(n => fleetModel.getObjectByName(n)).filter(Boolean).map(o => o.getWorldPosition(new THREE.Vector3()));
-    } catch (e) { console.error('[ANGELS_ZERO] fleet airframe failed to load', e); fleetModel = model; fleetNozzles = nozzleLocal; }
+      fm.updateMatrixWorld(true);
+      const fz = ['Nozzle_L', 'Nozzle_R'].map(n => fm.getObjectByName(n)).filter(Boolean).map(o => o.getWorldPosition(new THREE.Vector3()));
+      // Never dispose fleet materials while renderer.compileAsync() is still polling them.
+      return Promise.resolve(gpuWarm.pending).then(() => {
+        combatSys.replaceFleet(fm, fz);
+        if (DEBUG) console.log('[ANGELS_ZERO] bandit fleet GLB mounted in background');
+      });
+    }).catch(e => console.error('[ANGELS_ZERO] fleet airframe failed to load', e));
   }
   combatSys.init(model, nozzleLocal, fleetModel, fleetNozzles);
   applyCarrierDebugPose();
@@ -6579,6 +6638,7 @@ function stepSim(dt) {
 }
 function animate() {
   requestAnimationFrame(animate);
+  if (!modelReady) { lastTime = performance.now(); return; }   // boot: no 3D renders while GLB / SFX decode (starves software GL)
   const now = performance.now();
   const dt = Math.min((now - lastTime) / 1000, 0.05);          // real time: UI / HUD / input / audio
   const realDt = dt;

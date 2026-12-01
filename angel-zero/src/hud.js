@@ -1,4 +1,4 @@
-// ANGELS ZERO — clean Ace Combat 8 style Hi-DPI 2D tactical HUD.
+// ANGELS ZERO - clean arcade-flight style Hi-DPI 2D tactical HUD.
 // Luminous emerald phosphor (#58ff9a, 1.35 px strokes, 6 px bloom), Rajdhani
 // condensed type, crimson (#ff2e43) on MISSILE ALERT / PULL UP / STALL.
 // 3rd person: uncluttered -o- reticle with velocity parallax flanked by pointed

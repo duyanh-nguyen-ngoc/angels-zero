@@ -3,6 +3,13 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.23', title: 'FAST STARTUP, SELF-HOSTED ENGINE & GPU FALLBACK', bullets: [
+    'Startup payload cut by roughly 70%: 87 cockpit/warning samples re-encoded from WAV to 44.1 kHz MP3 (14.64 MB to 2.49 MB) and the F-15C airframe rebuilt with Meshopt geometry compression plus 1K WebP textures (11.10 MB to 2.82 MB), preserving every nozzle, hinge and weapon-store node.',
+    'Three.js r160 and the exact addons the game uses now ship inside the game folder instead of a CDN, so cold boots never wait on an external host.',
+    'Software rasterisers (SwiftShader / llvmpipe / Mesa offscreen) default to LOW graphics, skip shader warm-up and bypass the HDR composer; an explicit HIGH setting still overrides.',
+    'WebGL creation failure now shows a clear WEBGL UNAVAILABLE panel with the hardware-acceleration hint instead of hanging on the loading bar.',
+    'On the other aircraft the bandit fleet GLB streams in after the cockpit is ready, so menu and sortie startup are no longer blocked by it.'
+  ] },
   { version: 'v1.2.22', title: 'BLACK-SCREEN FLICKER FIX', bullets: [
     'Fixed full-screen black HDR bloom flickers on Windows GPUs by eliminating negative-base GLSL pow(x, 2.0) NaNs across the canopy glass, Mach cone, ocean jet-wash, blast, and wake shaders.'
   ] },

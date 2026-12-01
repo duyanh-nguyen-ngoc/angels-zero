@@ -5780,6 +5780,25 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     ready = true;
   }
 
+  // The F-15 bandit airframe can arrive after boot (F-22A startup streams it in the
+  // background). Swap the already-pooled instanced fleet in place — no scene rebuild,
+  // no new per-frame allocations, and live enemy wing states stay intact.
+  function replaceFleet(model, nozzleLocal) {
+    if (!ready || !model) return false;
+    for (const f of fleet) { scene.remove(f.inst); f.inst.geometry.dispose(); f.inst.material.dispose(); }
+    fleet.length = 0;
+    for (const side of ['L', 'R']) {
+      const parts = wingParts[side];
+      // Do not dispose: an airborne severed wing may still reference this geometry.
+      parts.length = 0; delete parts.center;
+    }
+    for (const m of [glowMesh, flameOuter, flameCore]) if (m) { scene.remove(m); m.material.dispose(); }
+    glowMesh = flameOuter = flameCore = null;
+    buildFleet(model, nozzleLocal || []);
+    tintFleet(); writeFleet();
+    return true;
+  }
+
   // Runway pit stop (index.html, after the 4 s rearm / repair): stores, gun, flares,
   // airframe and engines restored; the combo chain, locks and score are left alone.
   function pitStop() {
@@ -6096,7 +6115,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
 
   return {
     fillWakeShips, forEachShipRoot,
-    init, update, resetPlayer, pitStop, fireMissile, designateInSight, designate, explosion, splash, say, flyBTT,
+    init, replaceFleet, update, resetPlayer, pitStop, fireMissile, designateInSight, designate, explosion, splash, say, flyBTT,
     setDifficulty(id) { applyDifficulty(id); director.reset(); return C.difficulty; },
     setSPW,
     setMode(id) { C.mode = id === 'FURBALL' ? 'FURBALL' : 'MISSION'; C.furballKills = 0; furT = 0; return C.mode; },
