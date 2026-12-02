@@ -22,6 +22,23 @@ const patchSrc = fs.readFileSync(path.join(ROOT, 'src', 'patchnotes.js'), 'utf8'
 const versionMatch = patchSrc.match(/version:\s*'(v\d+\.\d+\.\d+)'/);
 const RELEASE_VERSION = versionMatch ? versionMatch[1] : '';
 
+// UTF-8 hygiene: catch the classic "Â· / â€” / â†’" double-decode artifacts in
+// shipped source before the browser ever loads it (PLAN.md/archives are excluded).
+const MOJIBAKE = /[\u00C2\u00C3\u00E2][\u0080-\u00FF\u2013\u2014\u2018\u2019\u201C\u201D\u2020\u2021\u2022\u2030\u02C6\u02DC\u20AC]/;
+function checkEncoding() {
+  const src = path.join(ROOT, 'src');
+  const files = [path.join(ROOT, 'index.html')].concat(
+    fs.readdirSync(src).filter(f => f.endsWith('.js')).map(f => path.join(src, f)));
+  const bad = [];
+  for (const file of files) {
+    const text = fs.readFileSync(file, 'utf8'), m = MOJIBAKE.exec(text);
+    if (m) bad.push(path.basename(file) + ' @' + (text.slice(0, m.index).split('\n').length) + ': ' + JSON.stringify(m[0]));
+  }
+  if (bad.length) { console.error('[SMOKE] UTF-8 mojibake: ' + bad.slice(0, 5).join(' | ')); process.exit(1); }
+  console.log(`[SMOKE] UTF-8 check: ${files.length} source files clean`);
+}
+checkEncoding();
+
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8',
@@ -39,7 +56,7 @@ try {
   console.error('[SMOKE] ' + (err && err.message ? err.message : err));
   process.exit(1);
 }
-if (!fs.existsSync(path.join(ROOT, 'vendor', 'three', 'build', 'three.module.js'))) {
+if (!fs.existsSync(path.join(ROOT, 'vendor', 'three', 'build', 'three.module.min.js'))) {
   console.error('[SMOKE] Vendored three.js missing at ' + path.join(ROOT, 'vendor', 'three'));
   process.exit(1);
 }
@@ -80,11 +97,24 @@ const finite = v => typeof v === 'number' && Number.isFinite(v);
 let browser = null, page = null;
 let consoleMessages = [], pageErrors = [], badResponses = [], badRequests = [];
 let warpLogLine = '';
+let bootRequests = [], airframeDoneAt = 0;
 const failures = [];
 
-function resetCollectors() { consoleMessages = []; pageErrors = []; badResponses = []; badRequests = []; }
+function resetCollectors() {
+  consoleMessages = []; pageErrors = []; badResponses = []; badRequests = [];
+  bootRequests = []; airframeDoneAt = 0;
+}
 
 function attachCollectors(p) {
+  // Cold-boot request order: heavy terrain packs, SFX and the F-22A cockpit GLB
+  // must not start until the primary airframe has finished downloading.
+  p.on('request', r => bootRequests.push({ url: r.url(), t: Date.now() }));
+  p.on('requestfinished', r => {
+    if (/angels_zero_(f22|jet)\.glb/.test(r.url())) {
+      const t = Date.now();
+      airframeDoneAt = airframeDoneAt ? Math.min(airframeDoneAt, t) : t;
+    }
+  });
   p.on('pageerror', e => pageErrors.push(String(e && e.stack || e)));
   p.on('console', m => {
     const text = m.text();
@@ -131,8 +161,13 @@ async function navigate(query, waitReady = true) {
     await page.waitForFunction(() => !document.getElementById('status'), null, { polling: 100, timeout: 180000 });
     const boot = await page.evaluate(() => ({ ms: window.__az.bootMs, ac: window.__az.aircraft }));
     console.log(`    [boot] bootMs=${boot.ms} ms aircraft=${boot.ac}`);
-    // On a warm local server boot should be well under 15 s; CI's software GL is much slower.
-    if (!process.env.CI) assert(boot.ms > 0 && boot.ms < 30000, `bootMs ${boot.ms} ms exceeds 30000 ms locally`);
+    assert(boot.ms > 0 && boot.ms < 15000, `bootMs ${boot.ms} ms exceeds 15000 ms`);
+    // Explicit boot-order check (no CDP throttling needed): the heavy downloads are
+    // prefetched only after the primary airframe completes.
+    const heavy = /\/sfx\/|f22_cockpit|\/(gorge|strait)\/(height16|splat|horizon16)\.bin/;
+    const early = bootRequests.filter(x => heavy.test(x.url) && airframeDoneAt && x.t < airframeDoneAt);
+    assert(early.length === 0, `secondary download before airframe finished: ${early.slice(0, 3).map(x => x.url).join(', ')}`);
+    console.log(`    [boot] order: ${bootRequests.length} requests, airframe done @${airframeDoneAt - t0} ms, early=${early.length}`);
 
   } catch (e) {
     let st = {};
@@ -148,7 +183,7 @@ async function missionReady(id) {
   await page.waitForFunction(mid => {
     const a = window.__az;
     return a && a.ready && a.sortie && a.sortie.active && a.missionId === mid;
-  }, id, { polling: 250, timeout: 120000 });
+  }, id, { polling: 250, timeout: 180000 });   // CPU-only CI: NAVAL_BATTLE compiles carrier + strait shaders
 }
 async function switchMission(id) {
   // Fire-and-forget: startSortie() is async; missionReady() has a hard timeout.
@@ -159,6 +194,26 @@ async function glError() {
   return page.evaluate(() => { const gl = window.__az?.renderer?.getContext?.(); return gl ? gl.getError() : -1; });
 }
 async function fps() { return page.evaluate(() => Math.round(window.__az?.perf?.fps || 0)); }
+// Deterministic 60-frame sample of the orchestrator's PERF_DEBUG.frameMs, for
+// build-to-build CI comparison (printed during AIR_SUPERIORITY).
+async function p95FrameMs() {
+  return page.evaluate(() => new Promise(resolve => {
+    const samples = [], deadline = performance.now() + 4000;   // bounded: software GL can stall a frame for seconds
+    const finish = () => {
+      const sorted = samples.slice().sort((a, b) => a - b);
+      const r = x => Math.round(x * 100) / 100;
+      resolve({ n: samples.length, p95: r(sorted[Math.max(0, Math.floor(0.95 * sorted.length) - 1)]),
+        avg: r(samples.reduce((a, b) => a + b, 0) / Math.max(1, samples.length)), max: r(sorted[sorted.length - 1] || 0) });
+    };
+    const tick = () => {
+      const v = window.__perfDebug && window.__perfDebug.frameMs;
+      samples.push(Number.isFinite(v) ? v : 0);
+      if (samples.length < 60 && performance.now() < deadline) requestAnimationFrame(tick);
+      else finish();
+    };
+    requestAnimationFrame(tick);
+  }));
+}
 function checkCollectors() {
   assert(pageErrors.length === 0, 'uncaught page exceptions: ' + pageErrors.join(' | ').slice(0, 500));
   assert(badResponses.length === 0, 'failed/4xx local responses: ' + badResponses.join(' | ').slice(0, 500));
@@ -222,7 +277,11 @@ const SCENARIOS = [
     await missionReady('AIR_SUPERIORITY');
   }],
 
-  ['Mission AIR_SUPERIORITY', async () => { await assertMission('AIR_SUPERIORITY'); }],
+  ['Mission AIR_SUPERIORITY', async () => {
+    await assertMission('AIR_SUPERIORITY');
+    const f = await p95FrameMs();
+    console.log(`    [frame] AIR_SUPERIORITY ${f.n} frames: p95=${f.p95} ms avg=${f.avg} ms max=${f.max} ms`);
+  }],
 
   // Keep the F-22A / AIR_SUPERIORITY page alive for the camera + wingman checks —
   // switching away and back costs ~65 s on the GPU-less CI runner.

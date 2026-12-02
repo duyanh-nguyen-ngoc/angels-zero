@@ -1,4 +1,4 @@
-// ANGELS ZERO â€” wet flight deck for CVN-ALLY "OVERLORD" (Storm Realism Pass, step 2).
+// ANGELS ZERO — wet flight deck for CVN-ALLY "OVERLORD" (Storm Realism Pass, step 2).
 //
 // Wetness 0..1 (index.html: NAVAL ops ~0.55, rain / STORM OPS up to 1) drives:
 //   * the deck material(s): roughness drops toward 0.3 (damp specular sheen that

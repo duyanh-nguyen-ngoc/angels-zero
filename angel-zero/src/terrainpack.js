@@ -12,12 +12,12 @@
 //   outside the core       : horizonHeight(x, z, mapId) (GLSL twin in clipmap.js).
 // Zero allocations per query.
 
-import { CORE, horizonHeight, cragNoise, cragGate, CRAG_AMP, MAP_IDS, ss } from './geography.js?v=s10ter8';
+import { CORE, horizonHeight, cragNoise, cragGate, CRAG_AMP, MAP_IDS, ss } from './geography.js?v=f7db2c1d';
 
 export const CRAG_FADE = [1500, 2500];                     // m from the viewer (CPU == GPU)
 
 const isGzip = b => b.length > 2 && b[0] === 0x1f && b[1] === 0x8b;
-async function gunzipMaybe(buf) {
+export async function gunzipMaybe(buf) {
   const u8 = new Uint8Array(buf);
   if (!isGzip(u8)) return u8;
   const ds = new DecompressionStream('gzip');
@@ -63,18 +63,54 @@ export function assemblePack(meta, heightBytes, splatBytes, horizonBytes = null)
 }
 
 const _packCache = new Map();
+let _worker = null, _workerSeq = 0;
+const _workerPending = new Map();
+function decodeInWorker(meta, hBuf, sBuf, hzBuf) {
+  if (typeof Worker === 'undefined' || typeof window === 'undefined') return null;
+  try {
+    if (!_worker) {
+      _worker = new Worker(new URL('./terrain_worker.js', import.meta.url), { type: 'module' });
+      _worker.onmessage = ev => {
+        const d = ev.data, job = d && _workerPending.get(d.id);
+        if (!job) return;
+        _workerPending.delete(d.id);
+        if (d.ok) job.resolve(d.pack); else job.reject(new Error(d.err || 'worker decode failed'));
+      };
+      _worker.onerror = err => {
+        for (const job of _workerPending.values()) job.reject(err);
+        _workerPending.clear();
+        _worker = null;
+      };
+    }
+    const id = ++_workerSeq;
+    const xfer = [hBuf, sBuf];
+    if (hzBuf) xfer.push(hzBuf);
+    return new Promise((resolve, reject) => {
+      _workerPending.set(id, { resolve, reject });
+      _worker.postMessage({ id, meta, hBuf, sBuf, hzBuf }, xfer);
+    });
+  } catch (e) { return null; }
+}
 export function loadTerrainPack(map, base = 'assets/terrain', tag = '') {
   if (_packCache.has(map)) return _packCache.get(map);
   const q = tag ? '?v=' + tag : '';
   const p = (async () => {
     const t0 = performance.now();
-    const [meta, hb, sb, hzb] = await Promise.all([
-      fetch(`${base}/${map}/meta.json${q}`).then(r => { if (!r.ok) throw new Error('meta ' + r.status); return r.json(); }),
-      fetch(`${base}/${map}/height16.bin${q}`).then(r => { if (!r.ok) throw new Error('height ' + r.status); return r.arrayBuffer(); }).then(gunzipMaybe),
-      fetch(`${base}/${map}/splat.bin${q}`).then(r => { if (!r.ok) throw new Error('splat ' + r.status); return r.arrayBuffer(); }).then(gunzipMaybe),
-      fetch(`${base}/${map}/horizon16.bin${q}`).then(r => r.ok ? r.arrayBuffer().then(gunzipMaybe) : null).catch(() => null)
+    const boot = (map === 'archipelago' && typeof window !== 'undefined' && window.__azBoot && window.__azBoot.terrain) ? window.__azBoot.terrain : null;
+    if (boot) window.__azBoot.terrain = null;
+    const [meta, hbRaw, sbRaw, hzbRaw] = await Promise.all([
+      (boot && boot.meta ? boot.meta : fetch(`${base}/${map}/meta.json${q}`)).then(r => { if (!r.ok) throw new Error('meta ' + r.status); return r.json(); }),
+      (boot && boot.height ? boot.height : fetch(`${base}/${map}/height16.bin${q}`)).then(r => { if (!r.ok) throw new Error('height ' + r.status); return r.arrayBuffer(); }),
+      (boot && boot.splat ? boot.splat : fetch(`${base}/${map}/splat.bin${q}`)).then(r => { if (!r.ok) throw new Error('splat ' + r.status); return r.arrayBuffer(); }),
+      (boot && boot.horizon ? boot.horizon : fetch(`${base}/${map}/horizon16.bin${q}`)).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)
     ]);
-    const pack = assemblePack(meta, hb, sb, hzb);
+    let pack = decodeInWorker(meta, hbRaw, sbRaw, hzbRaw);
+    if (pack) {
+      pack = await pack;
+    } else {
+      const [hb, sb, hzb] = await Promise.all([gunzipMaybe(hbRaw), gunzipMaybe(sbRaw), hzbRaw ? gunzipMaybe(hzbRaw) : null]);
+      pack = assemblePack(meta, hb, sb, hzb);
+    }
     pack.loadMs = +(performance.now() - t0).toFixed(1);
     return pack;
   })();

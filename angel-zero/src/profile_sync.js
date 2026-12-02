@@ -4,6 +4,7 @@
 const PROFILE_KEY = 'angels_zero_profile';
 const SYNC_ID_KEY = 'az_sync_id';
 const SYNC_ON_KEY = 'az_sync_enabled';
+const SECRET_KEY = 'az_sync_secret';       // 128-bit write token for PUT /api/profile
 const PREFIX = 'AZP1:';
 const MAX_BYTES = 32 * 1024;
 const RANKS = ['C', 'B', 'A', 'S'];
@@ -139,6 +140,22 @@ export function setSyncId(id) {
 export function isSyncEnabled() { return get(SYNC_ON_KEY) === '1'; }
 export function setSyncEnabled(on) { return set(SYNC_ON_KEY, on ? '1' : '0'); }
 
+// Generated once per browser on first sync; never included in pilot-code snapshots.
+let _secretCache = null;
+export function getSyncSecret() {
+  if (_secretCache) return _secretCache;
+  let s = get(SECRET_KEY);
+  if (!s || !/^[A-Za-z0-9_-]{16,64}$/.test(s)) {
+    const bytes = new Uint8Array(16);
+    if (globalThis.crypto && crypto.getRandomValues) crypto.getRandomValues(bytes);
+    else for (let i = 0; i < bytes.length; i++) bytes[i] = (Math.random() * 256) | 0;
+    s = b64url(bytes);
+    set(SECRET_KEY, s);
+  }
+  _secretCache = s;
+  return s;
+}
+
 async function request(path, opts) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 4000);
@@ -160,7 +177,7 @@ export async function pushCloudProfile(id) {
   const snapshot = collectPilotSnapshot();
   const res = await request('/api/profile', {
     method: 'PUT', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ id: id || getSyncId(), snapshot })
+    body: JSON.stringify({ id: id || getSyncId(), snapshot, secret: getSyncSecret() })
   });
   return { ok: !!(res && res.ok), offline: !res };
 }

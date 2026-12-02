@@ -8,19 +8,19 @@
 // burning wrecks that splash, scoring, waves, lock-on and threat warnings.
 
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createDroneSwarm } from './drones.js?v=s9ew';
-import { createAceBFM } from './ace_bfm.js?v=s14duel1';
-import { DIFFICULTY_PRESETS } from './difficulty.js?v=s9c2';
-import { SPW } from './loadout.js?v=s9c2';
-import { missionConfig } from './missions.js?v=s10can3';
+import { createDroneSwarm } from './drones.js?v=5887898c';
+import { createAceBFM } from './ace_bfm.js?v=62f3462e';
+import { DIFFICULTY_PRESETS } from './difficulty.js?v=99f3cb09';
+import { SPW } from './loadout.js?v=828e7375';
+import { missionConfig } from './missions.js?v=0457eeaf';
 import { gorgeCentreX, gorgeSlope, gorgeHeading, gorgeDist, GORGE_GATE_Z, GORGE_GATE_N, GORGE_FLOOR_Y, GORGE_RIM_Y,
   GORGE_CRATER_Z, GORGE_CRATER_R, GORGE_CRATER_WALL_Y, GORGE_FORT, GORGE_ARC_M, GORGE_SPAWN_Z, GORGE_Z0, GORGE_RAMP_W, CEIL_M,
   GORGE_SC_X, GORGE_SC_ZA, GORGE_SC_ZB, GORGE_SC_HALF_W, GORGE_SC_ARCH_Z, GORGE_SC_ARCH_Y0,
-  GORGE_SC_ARCH_W, GORGE_SC_SKIP, GORGE_SC_SAVE_M } from './maps.js?v=s10can8';
+  GORGE_SC_ARCH_W, GORGE_SC_SKIP, GORGE_SC_SAVE_M } from './maps.js?v=8aa6ff40';
 
 const NM = 1852, FT = 0.3048, G0 = 9.81;
 // Allied CVN model: same 360 m deck as the procedural ship, re-anchored to the GLB.
-const CARRIER_GLB = 'assets/models/uss_enterprise.glb', CARRIER_RAW_LEN = 476.85, CARRIER_LEN = 360,
+const CARRIER_GLB = 'assets/models/uss_enterprise.glb?v=667a55ec', CARRIER_RAW_LEN = 476.85, CARRIER_LEN = 360,
   CARRIER_SCALE = CARRIER_LEN / CARRIER_RAW_LEN, CARRIER_DECK_Y = 18, DECK_HALF_W = 26, DECK_HALF_L = 175;
 const CARRIER_DECK_ASL = 19, CARRIER_LEN_M = 360, CARRIER_MIN_FREEBOARD = 15;
 // Resolves only after the GLB is mounted, scaled, waterlined, ray-cast and matrix-updated.

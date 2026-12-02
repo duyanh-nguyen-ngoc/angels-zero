@@ -3,6 +3,11 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.26', title: 'INSTANT REPEAT VISITS, EARLY PREFETCH & F-22A COMPRESSION', bullets: [
+    'Long-term immutable caching (_headers) paired with automatic content-hash ?v= stamping eliminates repeat-visit revalidation and guarantees every module loads once.',
+    'Early <head> prefetch + modulepreload hints start downloading the selected jet and archipelago terrain immediately alongside JS parsing, while terrain decoding runs off-thread in a Web Worker.',
+    'Self-hosted WOFF2 fonts, minified Three.js r160, and Meshopt + WebP compression on the F-22A airframe (2.43 MB -> 0.74 MB) and glass cockpit (3.76 MB -> 0.85 MB) cut cold-boot payload further.'
+  ] },
   { version: 'v1.2.25', title: 'FASTER COLD BOOT', bullets: [
     'The airframe model now downloads alone: the 62 sound clips, the F-22A cockpit model and the two extra terrain packs (about 10 MB combined) start only after the jet is ready, instead of fighting it for bandwidth.',
     'Sounds and the cockpit keep streaming during the briefing screen, so everything is in place by the time you launch.'

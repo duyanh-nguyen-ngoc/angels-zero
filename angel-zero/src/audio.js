@@ -9,7 +9,7 @@
 // to the procedural layers below. A master "hearing tunnel" low-pass sweeps
 // 12 kHz -> 550 Hz as the pilot approaches G-LOC.
 
-import { MISSIONS } from './missions.js?v=s9dz';
+import { MISSIONS } from './missions.js?v=0457eeaf';
 
 export function createAudio(opts = {}) {
   const isF22 = opts.aircraft === 'F22A';
@@ -143,7 +143,8 @@ export function createAudio(opts = {}) {
     });
   }
   const samples = {}, sfxState = {};
-  function preload(base = 'assets/sfx/', onProgress) {
+  function preload(base = 'assets/sfx/', onProgress, ver = '90af5760') {
+    const q = ver ? '?v=' + ver : '';
     const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     const entries = Object.entries(SFX);
     const total = entries.length;
@@ -159,7 +160,7 @@ export function createAudio(opts = {}) {
     let done = 0;
     function loadOne([k, file]) {
       sfxState[k] = 'loading';
-      return fetch(base + file).then(r => {
+      return fetch(base + file + q).then(r => {
         if (!r.ok) throw new Error('HTTP ' + r.status);
         // Static hosts may answer a missing file with the HTML index page (200): treat it as missing.
         if (/text\/html/i.test(r.headers.get('content-type') || '')) throw new Error('missing (html)');

@@ -11,8 +11,9 @@
 // draws through glassOutlineWorld()).
 
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
-const COCKPIT_GLB = 'assets/f22_cockpit.glb?v=c1';
+const COCKPIT_GLB = 'assets/f22_cockpit.glb?v=a29f0d6b';
 
 export function createCockpitF22(THREE, env) {
   const { scene, camera, sunLight, state: S, combat: C } = env;
@@ -152,7 +153,9 @@ export function createCockpitF22(THREE, env) {
   function loadCockpit() {
     if (loadStarted) return;
     loadStarted = true;
-  new GLTFLoader().load(COCKPIT_GLB, gltf => {
+    const loader = new GLTFLoader();
+    loader.setMeshoptDecoder(MeshoptDecoder);
+    loader.load(COCKPIT_GLB, gltf => {
     const root = gltf.scene;
     let uvPerM = 1;
     root.traverse(o => { if (o.userData && o.userData.uv_per_m) uvPerM = o.userData.uv_per_m; });

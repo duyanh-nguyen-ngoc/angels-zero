@@ -509,17 +509,127 @@
   padding:7px 14px; border-radius:6px; background:rgba(8,14,18,0.72); border:1px solid rgba(95,232,255,0.38);
   color:#d9f5ff; font:600 12px/1.3 'Share Tech Mono',monospace; letter-spacing:.08em; pointer-events:none; backdrop-filter:blur(6px); white-space:nowrap; }
 #photoFlash { position:fixed; inset:0; z-index:46; background:#fff; opacity:0; pointer-events:none; transition:opacity .22s ease-out; }
+@font-face { font-family:'Rajdhani'; font-style:normal; font-weight:500; font-display:swap; src:url('assets/fonts/rajdhani-500.woff2') format('woff2'); }
+@font-face { font-family:'Rajdhani'; font-style:normal; font-weight:600; font-display:swap; src:url('assets/fonts/rajdhani-600.woff2') format('woff2'); }
+@font-face { font-family:'Rajdhani'; font-style:normal; font-weight:700; font-display:swap; src:url('assets/fonts/rajdhani-700.woff2') format('woff2'); }
+@font-face { font-family:'Share Tech Mono'; font-style:normal; font-weight:400; font-display:swap; src:url('assets/fonts/share-tech-mono-400.woff2') format('woff2'); }
 </style>
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
+<link rel="preload" as="font" type="font/woff2" crossorigin href="assets/fonts/share-tech-mono-400.woff2" />
+<link rel="preload" as="font" type="font/woff2" crossorigin href="assets/fonts/rajdhani-600.woff2" />
 <script type="importmap">
 {
   "imports": {
-    "three": "./vendor/three/build/three.module.js",
+    "three": "./vendor/three/build/three.module.min.js",
     "three/addons/": "./vendor/three/examples/jsm/"
   }
 }
+</script>
+<!-- MODULEPRELOAD:START -->
+<link rel="modulepreload" href="./vendor/three/build/three.module.min.js" />
+<link rel="modulepreload" href="./vendor/three/examples/jsm/environments/RoomEnvironment.js" />
+<link rel="modulepreload" href="./vendor/three/examples/jsm/libs/meshopt_decoder.module.js" />
+<link rel="modulepreload" href="./vendor/three/examples/jsm/loaders/GLTFLoader.js" />
+<link rel="modulepreload" href="./vendor/three/examples/jsm/postprocessing/EffectComposer.js" />
+<link rel="modulepreload" href="./vendor/three/examples/jsm/postprocessing/MaskPass.js" />
+<link rel="modulepreload" href="./vendor/three/examples/jsm/postprocessing/OutputPass.js" />
+<link rel="modulepreload" href="./vendor/three/examples/jsm/postprocessing/Pass.js" />
+<link rel="modulepreload" href="./vendor/three/examples/jsm/postprocessing/RenderPass.js" />
+<link rel="modulepreload" href="./vendor/three/examples/jsm/postprocessing/ShaderPass.js" />
+<link rel="modulepreload" href="./vendor/three/examples/jsm/postprocessing/UnrealBloomPass.js" />
+<link rel="modulepreload" href="./vendor/three/examples/jsm/shaders/CopyShader.js" />
+<link rel="modulepreload" href="./vendor/three/examples/jsm/shaders/LuminosityHighPassShader.js" />
+<link rel="modulepreload" href="./vendor/three/examples/jsm/shaders/OutputShader.js" />
+<link rel="modulepreload" href="./vendor/three/examples/jsm/utils/BufferGeometryUtils.js" />
+<link rel="modulepreload" href="./src/ace_bfm.js?v=62f3462e" />
+<link rel="modulepreload" href="./src/ambient.js?v=89e124ec" />
+<link rel="modulepreload" href="./src/atmosphere.js?v=46626290" />
+<link rel="modulepreload" href="./src/audio.js?v=4a2d5ff0" />
+<link rel="modulepreload" href="./src/blastfx.js?v=826b1ced" />
+<link rel="modulepreload" href="./src/canopy.js?v=1d1d9d8b" />
+<link rel="modulepreload" href="./src/canopyglass.js?v=ac5ea38a" />
+<link rel="modulepreload" href="./src/clipmap.js?v=a109cca7" />
+<link rel="modulepreload" href="./src/clutter.js?v=99af87d7" />
+<link rel="modulepreload" href="./src/cockpit3d.js?v=68b4dd4a" />
+<link rel="modulepreload" href="./src/cockpit_f22.js?v=b281a298" />
+<link rel="modulepreload" href="./src/combat.js?v=31e43f35" />
+<link rel="modulepreload" href="./src/difficulty.js?v=99f3cb09" />
+<link rel="modulepreload" href="./src/drones.js?v=5887898c" />
+<link rel="modulepreload" href="./src/eject.js?v=956f2679" />
+<link rel="modulepreload" href="./src/erosion.js?v=710646bd" />
+<link rel="modulepreload" href="./src/flight.js?v=f9731623" />
+<link rel="modulepreload" href="./src/freeflight.js?v=f99f431b" />
+<link rel="modulepreload" href="./src/freelook.js?v=30ddaafb" />
+<link rel="modulepreload" href="./src/gear.js?v=6decdf2b" />
+<link rel="modulepreload" href="./src/geography.js?v=f7db2c1d" />
+<link rel="modulepreload" href="./src/gorgesites.js?v=98edfdb6" />
+<link rel="modulepreload" href="./src/hud.js?v=847a532c" />
+<link rel="modulepreload" href="./src/input_ext.js?v=1f1d00fe" />
+<link rel="modulepreload" href="./src/leaderboard.js?v=e16399c7" />
+<link rel="modulepreload" href="./src/livery.js?v=dfaf4ce0" />
+<link rel="modulepreload" href="./src/loadout.js?v=828e7375" />
+<link rel="modulepreload" href="./src/maps.js?v=8aa6ff40" />
+<link rel="modulepreload" href="./src/missions.js?v=0457eeaf" />
+<link rel="modulepreload" href="./src/noise.js?v=6d065a5a" />
+<link rel="modulepreload" href="./src/nvg.js?v=fab76b0b" />
+<link rel="modulepreload" href="./src/ocean.js?v=5da6fe1c" />
+<link rel="modulepreload" href="./src/patchnotes.js?v=2267bb0c" />
+<link rel="modulepreload" href="./src/profile.js?v=375cd0b9" />
+<link rel="modulepreload" href="./src/profile_sync.js?v=29eea8ad" />
+<link rel="modulepreload" href="./src/radio.js?v=8d5eff09" />
+<link rel="modulepreload" href="./src/radioQueue.js?v=26851b63" />
+<link rel="modulepreload" href="./src/radioScript.js?v=2f05327f" />
+<link rel="modulepreload" href="./src/replay_share.js?v=8233e6c7" />
+<link rel="modulepreload" href="./src/stormfx.js?v=11e4310b" />
+<link rel="modulepreload" href="./src/surfaces.js?v=612cefed" />
+<link rel="modulepreload" href="./src/telemetry.js?v=5a0b684b" />
+<link rel="modulepreload" href="./src/terrainpack.js?v=a2f4589e" />
+<link rel="modulepreload" href="./src/training.js?v=09136de6" />
+<link rel="modulepreload" href="./src/vfx.js?v=9f682d4a" />
+<link rel="modulepreload" href="./src/weather.js?v=7f02e9be" />
+<link rel="modulepreload" href="./src/wetdeck.js?v=28730749" />
+<link rel="modulepreload" href="./src/wingmen.js?v=5fdcf826" />
+<link rel="modulepreload" href="./src/world.js?v=f8d86514" />
+<link rel="modulepreload" href="./src/ytmusic.js?v=4f50a174" />
+<!-- MODULEPRELOAD:END -->
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var dbg = q.has('debug');
+  var ac = dbg ? q.get('aircraft') : null;
+  if (ac !== 'F15C' && ac !== 'F22A') {
+    try { ac = localStorage.getItem('angelsZero_aircraft'); } catch (e) { ac = null; }
+  }
+  if (ac !== 'F15C' && ac !== 'F22A') ac = 'F15C';
+  var glbUrl = ac === 'F22A' ? 'assets/angels_zero_f22.glb?v=fa7c479b' : 'assets/angels_zero_jet.glb?v=7be10d8e';
+  var boot = window.__azBoot = { ac: ac, glbUrl: glbUrl, loaded: 0, total: 0, onProgress: null, airframe: null, terrain: null };
+  boot.airframe = fetch(glbUrl).then(function (r) {
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    var tot = Number(r.headers.get('content-length')) || 0;
+    boot.total = tot;
+    if (!r.body || !r.body.getReader) return r.arrayBuffer();
+    var rd = r.body.getReader(), chunks = [], got = 0;
+    function pump() {
+      return rd.read().then(function (res) {
+        if (res.done) {
+          var out = new Uint8Array(got), off = 0;
+          for (var i = 0; i < chunks.length; i++) { out.set(chunks[i], off); off += chunks[i].length; }
+          return out.buffer;
+        }
+        chunks.push(res.value); got += res.value.byteLength; boot.loaded = got;
+        if (boot.onProgress) boot.onProgress(got, tot);
+        return pump();
+      });
+    }
+    return pump();
+  }).catch(function () { return null; });
+  var tBase = 'assets/terrain/archipelago/', tQ = '?v=s10can8';
+  boot.terrain = {
+    meta: fetch(tBase + 'meta.json' + tQ),
+    height: fetch(tBase + 'height16.bin' + tQ),
+    splat: fetch(tBase + 'splat.bin' + tQ),
+    horizon: fetch(tBase + 'horizon16.bin' + tQ)
+  };
+})();
 </script>
 </head>
 <body>
@@ -848,50 +958,50 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // Bump the ?v= build tag on every release so CDN edges never mix module versions.
-import { createVFX } from './src/vfx.js?v=s12nan1';
-import { createAmbient } from './src/ambient.js?v=s12fix1';
-import { createStormFX } from './src/stormfx.js?v=s9ex';
-import { createWetDeck } from './src/wetdeck.js?v=s9ex';
-import { createBlastFX } from './src/blastfx.js?v=s12nan1';
-import { createHUD } from './src/hud.js?v=s13perf1';
-import { createCockpit3D } from './src/cockpit3d.js?v=s12imm1';
-import { createCockpitF22 } from './src/cockpit_f22.js?v=s14boot1';
-import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=s14duel1';
-import { createEjection } from './src/eject.js?v=s9ex';
-import { createAudio } from './src/audio.js?v=s14duel1';
-import { createYouTubeMusic } from './src/ytmusic.js?v=s10fly7';
-import { createRadio } from './src/radio.js?v=s9ex';
-import { createProfile, LIVERIES, liveryById, BW_KEY } from './src/profile.js?v=s9ex';
-import { createLivery } from './src/livery.js?v=s11gfx1';
-import { createGear, GEAR_H, GEAR_PTS, GEAR_UNITS, setGearPoints } from './src/gear.js?v=s9ex';
-import { createAtmosphere, PRESETS } from './src/atmosphere.js?v=s11wat1';
-import { createCanopyFX } from './src/canopy.js?v=s9ex';
-import { createNVG } from './src/nvg.js?v=s13perf1';
-import { createWorld, WORLD, CORE } from './src/world.js?v=s10can7';
-import { mulberry32, createNoise2D, fbm } from './src/noise.js?v=s10ter2';
-import { loadTerrainPack, loadTerrainMeta } from './src/terrainpack.js?v=s10ter8';
-import { createSurfaces } from './src/surfaces.js?v=s9ex';
-import { createWeather, WEATHER, WEATHER_ORDER } from './src/weather.js?v=s12fix1';
-import { createFreeLook } from './src/freelook.js?v=s11cam1';
-import { createCanopyGlass } from './src/canopyglass.js?v=s12nan1';
-import { DIFFICULTY_PRESETS, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from './src/difficulty.js?v=s9ex';
-import { SPW, SQUADRON, MODES, ROLES, ROLE_LABELS, loadSPW, saveSPW, loadLivery, saveLivery, loadMode, saveMode, loadRoles, saveRoles } from './src/loadout.js?v=s9ex';
-import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=s14boot1';
-import { RADIO_LINES, RADIO_BY_EVENT, RADIO_SPEAKERS, RADIO_HERO, RADIO_EVENTS } from './src/radioScript.js?v=s9ex';
-import { createTelemetry, EV, EV_MAX } from './src/telemetry.js?v=s9ex';
-import { createRadioQueue } from './src/radioQueue.js?v=s9ex';
-import { MISSIONS, MISSION_ORDER, loadMission, saveMission } from './src/missions.js?v=s10can3';
+import { createVFX } from './src/vfx.js?v=9f682d4a';
+import { createAmbient } from './src/ambient.js?v=89e124ec';
+import { createStormFX } from './src/stormfx.js?v=11e4310b';
+import { createWetDeck } from './src/wetdeck.js?v=28730749';
+import { createBlastFX } from './src/blastfx.js?v=826b1ced';
+import { createHUD } from './src/hud.js?v=847a532c';
+import { createCockpit3D } from './src/cockpit3d.js?v=68b4dd4a';
+import { createCockpitF22 } from './src/cockpit_f22.js?v=b281a298';
+import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=31e43f35';
+import { createEjection } from './src/eject.js?v=956f2679';
+import { createAudio } from './src/audio.js?v=4a2d5ff0';
+import { createYouTubeMusic } from './src/ytmusic.js?v=4f50a174';
+import { createRadio } from './src/radio.js?v=8d5eff09';
+import { createProfile, LIVERIES, liveryById, BW_KEY } from './src/profile.js?v=375cd0b9';
+import { createLivery } from './src/livery.js?v=dfaf4ce0';
+import { createGear, GEAR_H, GEAR_PTS, GEAR_UNITS, setGearPoints } from './src/gear.js?v=6decdf2b';
+import { createAtmosphere, PRESETS } from './src/atmosphere.js?v=46626290';
+import { createCanopyFX } from './src/canopy.js?v=1d1d9d8b';
+import { createNVG } from './src/nvg.js?v=fab76b0b';
+import { createWorld, WORLD, CORE } from './src/world.js?v=f8d86514';
+import { mulberry32, createNoise2D, fbm } from './src/noise.js?v=6d065a5a';
+import { loadTerrainPack, loadTerrainMeta } from './src/terrainpack.js?v=a2f4589e';
+import { createSurfaces } from './src/surfaces.js?v=612cefed';
+import { createWeather, WEATHER, WEATHER_ORDER } from './src/weather.js?v=7f02e9be';
+import { createFreeLook } from './src/freelook.js?v=30ddaafb';
+import { createCanopyGlass } from './src/canopyglass.js?v=ac5ea38a';
+import { DIFFICULTY_PRESETS, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from './src/difficulty.js?v=99f3cb09';
+import { SPW, SQUADRON, MODES, ROLES, ROLE_LABELS, loadSPW, saveSPW, loadLivery, saveLivery, loadMode, saveMode, loadRoles, saveRoles } from './src/loadout.js?v=828e7375';
+import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=2267bb0c';
+import { RADIO_LINES, RADIO_BY_EVENT, RADIO_SPEAKERS, RADIO_HERO, RADIO_EVENTS } from './src/radioScript.js?v=2f05327f';
+import { createTelemetry, EV, EV_MAX } from './src/telemetry.js?v=5a0b684b';
+import { createRadioQueue } from './src/radioQueue.js?v=26851b63';
+import { MISSIONS, MISSION_ORDER, loadMission, saveMission } from './src/missions.js?v=0457eeaf';
 import { MAPS, gorgeCentreX, gorgeHeading, gorgeDist, FT, CEIL_M, GORGE_FLOOR_Y, GORGE_SPAWN_Z, GORGE_GATE_Z, GORGE_ARC_M,
-  GORGE_HALF_W, RUNWAY_BBOX, GORGE_SC_X, GORGE_SC_ZA } from './src/maps.js?v=s10can8';
-import { createFreeFlight, FREE_FLIGHT_PRESETS, loadFreeFlightCity, saveFreeFlightCity, geocodePlace, loadCustomPlace, saveCustomPlace } from './src/freeflight.js?v=s9ex';
-import { encodeReplay, decodeReplay, buildReplayUrl } from './src/replay_share.js?v=s9ex';
-import { fetchLeaderboard, submitScore } from './src/leaderboard.js?v=s9ex';
-import { collectPilotSnapshot, applyPilotSnapshot, exportPilotCode, importPilotCode, generateSyncId, getSyncId, setSyncId, isSyncEnabled, setSyncEnabled, pushCloudProfile, pullCloudProfile, syncNow, setRefreshCallback } from './src/profile_sync.js?v=s9ex';
-import { createTraining } from './src/training.js?v=s9ex';
-import { createInputExt } from './src/input_ext.js?v=s10gp1';
-import { createOcean } from './src/ocean.js?v=s12nan1';
-import { createWingmenFlight } from './src/wingmen.js?v=s9ex';
-import { createFlightPhysics } from './src/flight.js?v=s11cam1';
+  GORGE_HALF_W, RUNWAY_BBOX, GORGE_SC_X, GORGE_SC_ZA } from './src/maps.js?v=8aa6ff40';
+import { createFreeFlight, FREE_FLIGHT_PRESETS, loadFreeFlightCity, saveFreeFlightCity, geocodePlace, loadCustomPlace, saveCustomPlace } from './src/freeflight.js?v=f99f431b';
+import { encodeReplay, decodeReplay, buildReplayUrl } from './src/replay_share.js?v=8233e6c7';
+import { fetchLeaderboard, submitScore } from './src/leaderboard.js?v=e16399c7';
+import { collectPilotSnapshot, applyPilotSnapshot, exportPilotCode, importPilotCode, generateSyncId, getSyncId, setSyncId, isSyncEnabled, setSyncEnabled, pushCloudProfile, pullCloudProfile, syncNow, setRefreshCallback } from './src/profile_sync.js?v=29eea8ad';
+import { createTraining } from './src/training.js?v=09136de6';
+import { createInputExt } from './src/input_ext.js?v=1f1d00fe';
+import { createOcean } from './src/ocean.js?v=5da6fe1c';
+import { createWingmenFlight } from './src/wingmen.js?v=5fdcf826';
+import { createFlightPhysics } from './src/flight.js?v=f9731623';
 
 const Q = new URLSearchParams(location.search);
 // Persistent pilot record (localStorage `angels_zero_profile`) + live F-15C livery painter (set on GLB load).
@@ -989,7 +1099,10 @@ const glCtx = renderer.getContext();
 const dbgInfo = glCtx && glCtx.getExtension('WEBGL_debug_renderer_info');
 const gpuName = dbgInfo ? String(glCtx.getParameter(dbgInfo.UNMASKED_RENDERER_WEBGL) || '') : '';
 const IS_SW_GPU = /swiftshader|llvmpipe|software|basic render driver|mesa offscreen/i.test(gpuName);
-if (DEBUG) console.log('[ANGELS_ZERO] gpu', gpuName || 'unknown', 'software=' + IS_SW_GPU);
+// Touch-only / low-RAM devices start in LOW with tighter texture sampling.
+const IS_LOW_MEM = (navigator.deviceMemory && navigator.deviceMemory <= 4) ||
+  (window.matchMedia && matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches);
+if (DEBUG) console.log('[ANGELS_ZERO] gpu', gpuName || 'unknown', 'software=' + IS_SW_GPU, 'lowMem=' + IS_LOW_MEM);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));  // DPR cap (<=1.5): no over-allocated HDR/composer buffers on 125-150% scaling
 renderer.setSize(innerWidth, innerHeight, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1165,10 +1278,10 @@ const WINGTIP_R = new THREE.Vector3(6.6, -0.5, 3.0);
    lights) is built once from the selected GLB. The bandit fleet always uses the
    F-15 airframe. F-22A data: assets/f22_prep_report.json (scripts/prep_f22.py). */
 const AIRCRAFT = {
-  F15C: { id: 'F15C', name: 'F-15C EAGLE', short: 'F-15C', glb: 'assets/angels_zero_jet.glb', eye: null,
+  F15C: { id: 'F15C', name: 'F-15C EAGLE', short: 'F-15C', glb: 'assets/angels_zero_jet.glb?v=7be10d8e', eye: null,
     livery: true, interiorMat: /^(cock|seats|poly_27)/i, bellyHideY: -0.95, tipY: [-1.2, 1.2], nav: null,
     thrustDryK: 1, thrustAbK: 1, pitchK: 1, rollK: 1, dragK: 1, stallAoaAdd: 0, stealthK: 1, radarLockK: 1 },
-  F22A: { id: 'F22A', name: 'F-22A RAPTOR', short: 'F-22A', glb: 'assets/angels_zero_f22.glb', eye: [0, -0.054, -7.334],
+  F22A: { id: 'F22A', name: 'F-22A RAPTOR', short: 'F-22A', glb: 'assets/angels_zero_f22.glb?v=fa7c479b', eye: [0, -0.054, -7.334],
     livery: false, interiorMat: /^Cabin_black/i, bellyHideY: -1.97, tipY: [-1.6, -0.6],
     nav: { finL: [-3.19, 1.98, 3.57], finR: [3.19, 1.98, 3.57], belly: [0, -1.96, 1.2], dorsal: [0, -0.27, 1.0], bellyBeacon: [0, -1.96, -0.6] },
     thrustDryK: 1.35, thrustAbK: 1.18, pitchK: 1.22, rollK: 1.15, dragK: 0.90, stallAoaAdd: 5, stealthK: 0.62, radarLockK: 1.35 }
@@ -5144,10 +5257,11 @@ const GFX_KEY = 'angelsZero_gfx', GFX_MODES = ['AUTO', 'HIGH', 'LOW'];
 const GFX_MOBILE = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
 const GFX_DPR_CAP = GFX_MOBILE ? 1.25 : 1.5, GFX_SCALES = [1.0, 0.85, 0.72];
 const gfx = { mode: 'AUTO', level: 0, ring: new Float32Array(60), idx: 0, n: 0, sum: 0, cool: 0, steps: 0, scale: 1, dpr: 1 };
-try { const sv = localStorage.getItem(GFX_KEY); if (GFX_MODES.includes(sv)) gfx.mode = sv; } catch (e) { /* ignore */ }
+let hasSavedGfx = false;
+try { const sv = localStorage.getItem(GFX_KEY); if (GFX_MODES.includes(sv)) { gfx.mode = sv; hasSavedGfx = true; } } catch (e) { /* ignore */ }
 if (DEBUG && Q.has('gfx') && GFX_MODES.includes(String(Q.get('gfx')).toUpperCase())) gfx.mode = String(Q.get('gfx')).toUpperCase();
-// Software GL defaults to LOW; an explicit ?gfx=HIGH is the only override.
-if (IS_SW_GPU && String(Q.get('gfx') || '').toUpperCase() !== 'HIGH') gfx.mode = 'LOW';
+// Software GL / low-memory devices default to LOW; ?gfx=HIGH or a saved preference wins.
+if ((IS_SW_GPU || IS_LOW_MEM) && !hasSavedGfx && String(Q.get('gfx') || '').toUpperCase() !== 'HIGH') gfx.mode = 'LOW';
 if (IS_SW_GPU) { const n = document.getElementById('swGpuNotice'); if (n) n.hidden = false; }
 function applyGfx() {
   const low = gfx.mode === 'LOW', lv = gfx.mode === 'AUTO' ? gfx.level : 0;
@@ -5184,7 +5298,7 @@ applyGfx();
 // Capped anisotropic filtering on every mipmapped scene texture (terrain detail atlas, runway
 // asphalt + markings, carrier deck, liveries, cockpit), data maps forced to NoColorSpace.
 // Runs once per texture (WeakSet), after boot and after each mission scene / carrier mount.
-const MAX_ANISO = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+const MAX_ANISO = Math.min(IS_LOW_MEM ? (gfx.mode === 'LOW' ? 1 : 2) : 8, renderer.capabilities.getMaxAnisotropy());
 const _texSeen = new WeakSet(), TEX_DATA_SLOTS = ['normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'bumpMap', 'displacementMap'];
 const TEX_SLOTS = ['map', 'emissiveMap', ...TEX_DATA_SLOTS];
 const texStats = { textures: 0, aniso: 0, colorFix: 0, estMiB: 0 };
@@ -5724,7 +5838,7 @@ function normalizeGLBAttributes(root) {
 }
 const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder);                 // CVN GLB uses EXT_meshopt_compression
-loader.load(AC.glb, async gltf => {
+async function onAirframeGltf(gltf) {
   setLoadProgress(58, AC.id === 'F22A' ? 'COCKPIT' : 'AIRFRAME', AC.id === 'F22A' ? 'F-22A GLASS COCKPIT' : 'BANDIT FLEET');
   model = gltf.scene;
   normalizeGLBAttributes(model);
@@ -5841,7 +5955,7 @@ loader.load(AC.glb, async gltf => {
   let fleetModel = model, fleetNozzles = nozzleLocal;
   let fleetLoadPromise = Promise.resolve();
   if (AC.id !== 'F15C') {
-    fleetLoadPromise = loader.loadAsync('assets/angels_zero_jet.glb').then(gltf => {
+    fleetLoadPromise = loader.loadAsync('assets/angels_zero_jet.glb?v=7be10d8e').then(gltf => {
       const fm = gltf.scene;
       normalizeGLBAttributes(fm);
       const drop = [];
@@ -6483,14 +6597,29 @@ loader.load(AC.glb, async gltf => {
   if (DEBUG && Q.has('pause')) pauseSim();
   if (DEBUG && Q.has('fxhold')) fxHold = true;
   if (DEBUG) console.log('[ANGELS_ZERO] ' + AC.id + ' ready:', names.length, 'nodes; wingtip', WINGTIP_R.toArray().map(x => +x.toFixed(2)));
-}, ev => {
-  // Real byte progress from the network; compressed responses may omit `total`.
-  if (ev && ev.lengthComputable && ev.total > 0) setLoadProgress(55 * ev.loaded / ev.total, 'AIRFRAME', mbText(ev.loaded) + ' / ' + mbText(ev.total));
-  else if (ev) setLoadProgress(18, 'AIRFRAME', mbText(ev.loaded || 0));
-}, err => {
+}
+const onAirframeProgress = (loaded, total) => {
+  if (total > 0) setLoadProgress(55 * loaded / total, 'AIRFRAME', mbText(loaded) + ' / ' + mbText(total));
+  else setLoadProgress(18, 'AIRFRAME', mbText(loaded || 0));
+};
+const onAirframeErr = err => {
   console.error('[ANGELS_ZERO] GLTF load failed', err);
   failBoot(AC.short + ' LOAD FAILED — CHECK NETWORK & RELOAD');
-});
+};
+(async () => {
+  const b = window.__azBoot;
+  if (b && b.glbUrl === AC.glb && b.airframe) {
+    if (b.loaded > 0) onAirframeProgress(b.loaded, b.total);
+    b.onProgress = onAirframeProgress;
+    const buf = await b.airframe;
+    b.onProgress = null;
+    if (buf) {
+      try { const gltf = await loader.parseAsync(buf, ''); await onAirframeGltf(gltf); return; }
+      catch (err) { console.warn('[ANGELS_ZERO] prefetched GLB parse failed, retrying', err); }
+    }
+  }
+  loader.load(AC.glb, onAirframeGltf, ev => ev && onAirframeProgress(ev.loaded || 0, ev.lengthComputable ? ev.total : 0), onAirframeErr);
+})();
 
 /* ============================================================================
    10. MAIN LOOP

@@ -32,20 +32,20 @@
 // (same Uint16 bilinear + crag + horizon), so crashes, missiles, bombs and props agree with
 // what is on screen (scripts/terrain_parity.mjs checks it).
 
-export { WORLD, RWY, CORE } from './geography.js?v=s10ter8';
+export { WORLD, RWY, CORE } from './geography.js?v=f7db2c1d';
 const FT = 0.3048;
-import { WORLD, RWY, CORE, createGeography } from './geography.js?v=s10ter8';
+import { WORLD, RWY, CORE, createGeography } from './geography.js?v=f7db2c1d';
 
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loadTerrainPack, createSampler } from './terrainpack.js?v=s10ter8';
-import { createClipmap, CM_VERTEX_PARS, CM_VERTEX_BODY, TERRAIN_HEIGHT_GLSL } from './clipmap.js?v=s10ter8';
-import { gorgePropSites } from './gorgesites.js?v=s10ter8';
-import { createClutter } from './clutter.js?v=s10ter8';
+import { loadTerrainPack, createSampler } from './terrainpack.js?v=a2f4589e';
+import { createClipmap, CM_VERTEX_PARS, CM_VERTEX_BODY, TERRAIN_HEIGHT_GLSL } from './clipmap.js?v=a109cca7';
+import { gorgePropSites } from './gorgesites.js?v=98edfdb6';
+import { createClutter } from './clutter.js?v=99af87d7';
 import { gorgeCentreX, gorgeSlope, gorgeHeading, gorgeDist, GORGE_FLOOR_Y, GORGE_RIM_Y, GORGE_CRATER_R,
   GORGE_CRATER_WALL_Y, GORGE_CRATER_Z, GORGE_GATE_Z, GORGE_GATE_N, GORGE_FORT, CEIL_M,
   GORGE_BBOX, GORGE_HALF_W, GORGE_RAMP_W, SEA_FLOOR_Y, RUNWAY_BBOX,
   GORGE_SC_X, GORGE_SC_ZA, GORGE_SC_ZB, GORGE_SC_HALF_W, GORGE_SC_RAMP_W, GORGE_SC_FLOOR_Y,
-  GORGE_SC_ARCH_Z, GORGE_SC_ARCH_Y0, GORGE_SC_ARCH_Y1, GORGE_SC_ARCH_W, GORGE_SC_ARCH_D } from './maps.js?v=s10can8';
+  GORGE_SC_ARCH_Z, GORGE_SC_ARCH_Y0, GORGE_SC_ARCH_Y1, GORGE_SC_ARCH_W, GORGE_SC_ARCH_D } from './maps.js?v=8aa6ff40';
 
 export function createWorld(THREE, env) {
   const { scene, createNoise2D, fbm } = env;
