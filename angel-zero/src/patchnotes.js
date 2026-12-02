@@ -3,6 +3,9 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.29', title: 'F-22A COCKPIT DISPLAY ORIENTATION FIX', bullets: [
+    'Fixed inverted vertical UV mapping on the F-22A cockpit MFD and UFD screens so all six displays render right-side up.'
+  ] },
   { version: 'v1.2.28', title: 'F-22A GLASS COCKPIT DISPLAY FIX', bullets: [
     'Fixed blank/solid-color F-22A MFD and UFD cockpit screens by normalizing Meshopt-quantized display quad UVs back to full [0, 1] coordinates.'
   ] },

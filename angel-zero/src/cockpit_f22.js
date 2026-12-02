@@ -205,7 +205,7 @@ export function createCockpitF22(THREE, env) {
           const arr = new Float32Array(pos.count * 2);
           for (let i = 0; i < pos.count; i++) {
             arr[i * 2] = (pos.getX(i) - x0) / dx;
-            arr[i * 2 + 1] = (pos.getY(i) - y0) / dy;
+            arr[i * 2 + 1] = (y1 - pos.getY(i)) / dy;   // tex.flipY = false: top (y1) is v = 0, bottom (y0) is v = 1
           }
           o.geometry.setAttribute('uv', new THREE.BufferAttribute(arr, 2));
         }
