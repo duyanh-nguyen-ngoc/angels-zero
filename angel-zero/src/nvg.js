@@ -12,6 +12,8 @@
 //      (dual-tube binocular mask in the cockpit view).
 // The 2D HUD canvas sits above the WebGL canvas, so symbology stays razor-sharp.
 
+import { GForceShader } from './gforceShader.js?v=4e8ffec8';
+
 export const BLOOM_THRESHOLD = 0.88;
 
 export function createNVG(THREE, renderer, post) {
@@ -194,7 +196,7 @@ export function createNVG(THREE, renderer, post) {
           uGodRay: { value: 0 },
           uCinematic: { value: 1 }
         },
-        vertexShader: gVert(),
+        vertexShader: GForceShader.vertexShader,
         fragmentShader: `
           uniform sampler2D tDiffuse;
           uniform vec2 uSunPos; uniform float uSunGlare; uniform vec3 uSunCol; uniform float uAspect;
@@ -254,7 +256,7 @@ export function createNVG(THREE, renderer, post) {
           }`
       });
       composer.addPass(gradePass);
-      gPass = new post.ShaderPass({ uniforms: gUniforms(), vertexShader: gVert(), fragmentShader: gFrag() });
+      gPass = new post.ShaderPass({ uniforms: GForceShader.uniforms(), vertexShader: GForceShader.vertexShader, fragmentShader: GForceShader.fragmentShader });
       gPass.enabled = false; composer.addPass(gPass);
     }
     bloom.setSize(Math.max(1, Math.floor(size.x * 0.25)), Math.max(1, Math.floor(size.y * 0.25)));    // composer.addPass set it full-res
@@ -271,37 +273,26 @@ export function createNVG(THREE, renderer, post) {
   const VERT = `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
   const LUM = `float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }`;
 
-  function gUniforms() { return {
-    tDiffuse: { value: null }, uDesat: { value: 0 }, uContrast: { value: 1 },
-    uTunnel: { value: 1.25 }, uPulse: { value: 0 }, uBlack: { value: 0 }, uRed: { value: 0 }
-  }; }
-  function gVert() { return `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`; }
-  function gFrag() { return `
-    uniform sampler2D tDiffuse; uniform float uDesat, uContrast, uTunnel, uPulse, uBlack, uRed;
-    varying vec2 vUv;
-    void main() {
-      vec4 s = texture2D(tDiffuse, vUv);
-      vec3 c = s.rgb;
-      float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-      c = mix(c, vec3(l), clamp(uDesat, 0.0, 1.0));
-      c = (c - 0.5) * uContrast + 0.5;
-      float d = length((vUv - 0.5) * vec2(1.0, 1.0)) * 2.0;
-      float vig = 1.0 - smoothstep(uTunnel - 0.25, uTunnel + 0.05, d);
-      c *= mix(1.0, vig, clamp(uPulse + uBlack, 0.0, 1.0));
-      c = mix(c, c * vec3(1.25, 0.42, 0.45), clamp(uRed, 0.0, 1.0));
-      c *= (1.0 - uBlack);
-      gl_FragColor = vec4(max(c, 0.0), s.a);
-    }`; }
-  const gMat = new THREE.ShaderMaterial({ uniforms: gUniforms(), vertexShader: gVert(), fragmentShader: gFrag(), depthTest: false, depthWrite: false });
+  // G post pass: the same shader is used by the composer (gPass) and by the
+  // NVG-path hop (gMat). No logdepthbuf chunks: this is a full-screen quad.
+  const gMat = new THREE.ShaderMaterial({ uniforms: GForceShader.uniforms(), vertexShader: GForceShader.vertexShader,
+    fragmentShader: GForceShader.fragmentShader, depthTest: false, depthWrite: false });
   const gRT = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
   const gState = { active: false };
   function setG(o) {
-    const u = gMat.uniforms;
-    u.uDesat.value = o.desat || 0; u.uContrast.value = o.contrast === undefined ? 1 : o.contrast;
-    u.uTunnel.value = o.tunnel === undefined ? 1.25 : o.tunnel; u.uPulse.value = o.pulse || 0;
-    u.uBlack.value = o.black || 0; u.uRed.value = o.red || 0;
-    gState.active = u.uDesat.value > 0.001 || u.uContrast.value < 0.999 || u.uTunnel.value < 1.249 || u.uPulse.value > 0.001 || u.uBlack.value > 0.001 || u.uRed.value > 0.001;
-    if (gPass) { gPass.enabled = gState.active; Object.keys(u).forEach(k => { if (gPass.uniforms[k]) gPass.uniforms[k].value = u[k].value; }); }
+    const u = gMat.uniforms, pu = gPass && gPass.uniforms;
+    u.uPerfusion.value = o.perfusion === undefined ? 1 : o.perfusion;
+    u.uPulse.value = o.pulse || 0; u.uWake.value = o.wake || 0;
+    u.uStrength.value = o.strength === undefined ? 1 : o.strength;
+    u.uBlackout.value = o.blackout || 0;
+    if (pu) {
+      pu.uPerfusion.value = u.uPerfusion.value; pu.uPulse.value = u.uPulse.value;
+      pu.uWake.value = u.uWake.value; pu.uStrength.value = u.uStrength.value;
+      pu.uBlackout.value = u.uBlackout.value; pu.uAspect.value = u.uAspect.value;
+    }
+    gState.active = u.uPerfusion.value < 0.86 || u.uPerfusion.value > 1.08 ||
+      u.uBlackout.value > 0.001 || u.uWake.value > 0.001;
+    if (gPass) gPass.enabled = gState.active;
   }
   const brightMat = new THREE.ShaderMaterial({
     uniforms: { tScene: { value: sceneRT.texture }, uTexel: { value: new THREE.Vector2(1 / size.x, 1 / size.y) }, uKnee: { value: 1.25 } },
@@ -391,6 +382,9 @@ export function createNVG(THREE, renderer, post) {
       bloom.setSize(Math.max(1, Math.floor(size.x * 0.25)), Math.max(1, Math.floor(size.y * 0.25)));    // 0.25-res bloom chain
       if (gradePass) gradePass.uniforms.uAspect.value = size.x / Math.max(1, size.y);
     }
+    const aspect = size.x / Math.max(1, size.y);
+    gMat.uniforms.uAspect.value = aspect;
+    if (gPass) gPass.uniforms.uAspect.value = aspect;
     gRT.setSize(size.x, size.y);
     skyRT.setSize(halfW(), halfH()); rayRT.setSize(halfW(), halfH());
   }
@@ -448,6 +442,7 @@ export function createNVG(THREE, renderer, post) {
     distortScene,
     get bloom() { return bloom; }, get composer() { return composer; },
     setG, get gPass() { return gPass; }, get gActive() { return gState.active; },
+    get gPassLive() { return gState.active || (composer && postEnabled); },
     setCinematic(on) {
       cinematic = !!on;
       if (gradePass) gradePass.uniforms.uCinematic.value = cinematic ? 1 : 0;

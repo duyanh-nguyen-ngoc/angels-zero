@@ -3,6 +3,12 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.30', title: 'REALISTIC PILOT G-FORCE SYSTEM', bullets: [
+    'Load factor is now measured from actual airframe acceleration, with structural limits scaled by external bomb stores; a clean jet keeps the full 9 G envelope.',
+    'Pilot stamina, G-suit, anti-G straining and perfusion-based greyout, tunnel, redout and G-LOC replace the old single strain counter, with difficulty-scaled reaction times.',
+    'Head motion is a damped spring driven by the new system in both cockpits, with deterministic buffet, reduced free look under load, and a single post-process G effect instead of stacked CSS/HUD veils.',
+    'Cockpit G audio now includes real breathing, buffet rumble and an over-G warble; the HUD shows a structural-limit caret and OVER G flash.'
+  ] },
   { version: 'v1.2.29', title: 'F-22A COCKPIT DISPLAY ORIENTATION FIX', bullets: [
     'Fixed inverted vertical UV mapping on the F-22A cockpit MFD and UFD screens so all six displays render right-side up.'
   ] },

@@ -529,7 +529,7 @@
 <link rel="modulepreload" href="./src/ace_bfm.js?v=62f3462e" />
 <link rel="modulepreload" href="./src/ambient.js?v=75fc01a5" />
 <link rel="modulepreload" href="./src/atmosphere.js?v=46626290" />
-<link rel="modulepreload" href="./src/audio.js?v=91067d8e" />
+<link rel="modulepreload" href="./src/audio.js?v=08de3bc6" />
 <link rel="modulepreload" href="./src/blastfx.js?v=826b1ced" />
 <link rel="modulepreload" href="./src/canopy.js?v=d22b17ca" />
 <link rel="modulepreload" href="./src/canopyglass.js?v=596d4aeb" />
@@ -539,13 +539,15 @@
 <link rel="modulepreload" href="./src/drones.js?v=5887898c" />
 <link rel="modulepreload" href="./src/eject.js?v=956f2679" />
 <link rel="modulepreload" href="./src/erosion.js?v=710646bd" />
-<link rel="modulepreload" href="./src/flight.js?v=f9731623" />
+<link rel="modulepreload" href="./src/flight.js?v=ee1cd97e" />
 <link rel="modulepreload" href="./src/freeflight.js?v=f99f431b" />
-<link rel="modulepreload" href="./src/freelook.js?v=30ddaafb" />
+<link rel="modulepreload" href="./src/freelook.js?v=cc9a66c2" />
 <link rel="modulepreload" href="./src/gear.js?v=6decdf2b" />
 <link rel="modulepreload" href="./src/geography.js?v=6e5a7d28" />
+<link rel="modulepreload" href="./src/gforce.js?v=9b50656f" />
+<link rel="modulepreload" href="./src/gforceShader.js?v=4e8ffec8" />
 <link rel="modulepreload" href="./src/gorgesites.js?v=4caeb8d7" />
-<link rel="modulepreload" href="./src/hud.js?v=78fae1a9" />
+<link rel="modulepreload" href="./src/hud.js?v=54cc8424" />
 <link rel="modulepreload" href="./src/input_ext.js?v=1f1d00fe" />
 <link rel="modulepreload" href="./src/leaderboard.js?v=e16399c7" />
 <link rel="modulepreload" href="./src/livery.js?v=aa0191b6" />
@@ -553,9 +555,9 @@
 <link rel="modulepreload" href="./src/maps.js?v=50cb4b9b" />
 <link rel="modulepreload" href="./src/missions.js?v=85df9de9" />
 <link rel="modulepreload" href="./src/noise.js?v=6d065a5a" />
-<link rel="modulepreload" href="./src/nvg.js?v=fab76b0b" />
+<link rel="modulepreload" href="./src/nvg.js?v=a8d1f98e" />
 <link rel="modulepreload" href="./src/ocean.js?v=5da6fe1c" />
-<link rel="modulepreload" href="./src/patchnotes.js?v=f1e95126" />
+<link rel="modulepreload" href="./src/patchnotes.js?v=ed10f90a" />
 <link rel="modulepreload" href="./src/profile.js?v=c94b37d6" />
 <link rel="modulepreload" href="./src/profile_sync.js?v=feca3eb4" />
 <link rel="modulepreload" href="./src/radio.js?v=8d5eff09" />
@@ -945,12 +947,12 @@ import { createAmbient } from './src/ambient.js?v=75fc01a5';
 import { createStormFX } from './src/stormfx.js?v=11e4310b';
 import { createWetDeck } from './src/wetdeck.js?v=287119cf';
 import { createBlastFX } from './src/blastfx.js?v=826b1ced';
-import { createHUD } from './src/hud.js?v=78fae1a9';
-import { createCockpit3D } from './src/cockpit3d.js?v=31578b3d';
-import { createCockpitF22 } from './src/cockpit_f22.js?v=c5a3bb15';
+import { createHUD } from './src/hud.js?v=54cc8424';
+import { createCockpit3D } from './src/cockpit3d.js?v=e1160559';
+import { createCockpitF22 } from './src/cockpit_f22.js?v=9e24d55b';
 import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=ed6891e7';
 import { createEjection } from './src/eject.js?v=956f2679';
-import { createAudio } from './src/audio.js?v=91067d8e';
+import { createAudio } from './src/audio.js?v=08de3bc6';
 import { createYouTubeMusic } from './src/ytmusic.js?v=4f50a174';
 import { createRadio } from './src/radio.js?v=8d5eff09';
 import { createProfile, LIVERIES, liveryById, BW_KEY } from './src/profile.js?v=c94b37d6';
@@ -958,17 +960,17 @@ import { createLivery } from './src/livery.js?v=aa0191b6';
 import { createGear, GEAR_H, GEAR_PTS, GEAR_UNITS, setGearPoints } from './src/gear.js?v=6decdf2b';
 import { createAtmosphere, PRESETS } from './src/atmosphere.js?v=46626290';
 import { createCanopyFX } from './src/canopy.js?v=d22b17ca';
-import { createNVG } from './src/nvg.js?v=fab76b0b';
+import { createNVG } from './src/nvg.js?v=a8d1f98e';
 import { createWorld, WORLD, CORE } from './src/world.js?v=a3d3dd4f';
 import { mulberry32, createNoise2D, fbm } from './src/noise.js?v=6d065a5a';
 import { loadTerrainPack, loadTerrainMeta } from './src/terrainpack.js?v=b20438d5';
 import { createSurfaces } from './src/surfaces.js?v=d3691a56';
 import { createWeather, WEATHER, WEATHER_ORDER } from './src/weather.js?v=bbb32743';
-import { createFreeLook } from './src/freelook.js?v=30ddaafb';
+import { createFreeLook } from './src/freelook.js?v=cc9a66c2';
 import { createCanopyGlass } from './src/canopyglass.js?v=596d4aeb';
 import { DIFFICULTY_PRESETS, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from './src/difficulty.js?v=99f3cb09';
 import { SPW, SQUADRON, MODES, ROLES, ROLE_LABELS, loadSPW, saveSPW, loadLivery, saveLivery, loadMode, saveMode, loadRoles, saveRoles } from './src/loadout.js?v=50e8bb23';
-import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=f1e95126';
+import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=ed10f90a';
 import { RADIO_LINES, RADIO_BY_EVENT, RADIO_SPEAKERS, RADIO_HERO, RADIO_EVENTS } from './src/radioScript.js?v=2f05327f';
 import { createTelemetry, EV, EV_MAX } from './src/telemetry.js?v=5a0b684b';
 import { createRadioQueue } from './src/radioQueue.js?v=26851b63';
@@ -983,7 +985,8 @@ import { createTraining } from './src/training.js?v=09136de6';
 import { createInputExt } from './src/input_ext.js?v=1f1d00fe';
 import { createOcean } from './src/ocean.js?v=5da6fe1c';
 import { createWingmenFlight } from './src/wingmen.js?v=5fdcf826';
-import { createFlightPhysics } from './src/flight.js?v=f9731623';
+import { createFlightPhysics } from './src/flight.js?v=ee1cd97e';
+import { createGForce } from './src/gforce.js?v=9b50656f';
 
 const Q = new URLSearchParams(location.search);
 // Persistent pilot record (localStorage `angels_zero_profile`) + live F-15C livery painter (set on GLB load).
@@ -1262,9 +1265,11 @@ const WINGTIP_R = new THREE.Vector3(6.6, -0.5, 3.0);
 const AIRCRAFT = {
   F15C: { id: 'F15C', name: 'F-15C EAGLE', short: 'F-15C', glb: 'assets/angels_zero_jet.glb?v=7be10d8e', eye: null,
     livery: true, interiorMat: /^(cock|seats|poly_27)/i, bellyHideY: -0.95, tipY: [-1.2, 1.2], nav: null,
+    gMaxClean: 9.0, gMaxHeavy: 7.0, gMin: -3.0, headBox: { x: 0.07, yMin: -0.10, yMax: 0.05, zMin: -0.06, zMax: 0.08 },
     thrustDryK: 1, thrustAbK: 1, pitchK: 1, rollK: 1, dragK: 1, stallAoaAdd: 0, stealthK: 1, radarLockK: 1 },
   F22A: { id: 'F22A', name: 'F-22A RAPTOR', short: 'F-22A', glb: 'assets/angels_zero_f22.glb?v=fa7c479b', eye: [0, -0.054, -7.334],
     livery: false, interiorMat: /^Cabin_black/i, bellyHideY: -1.97, tipY: [-1.6, -0.6],
+    gMaxClean: 9.0, gMaxHeavy: 7.0, gMin: -3.0, headBox: { x: 0.06, yMin: -0.08, yMax: 0.04, zMin: -0.05, zMax: 0.07 },
     nav: { finL: [-3.19, 1.98, 3.57], finR: [3.19, 1.98, 3.57], belly: [0, -1.96, 1.2], dorsal: [0, -0.27, 1.0], bellyBeacon: [0, -1.96, -0.6] },
     thrustDryK: 1.35, thrustAbK: 1.18, pitchK: 1.22, rollK: 1.15, dragK: 0.90, stallAoaAdd: 5, stealthK: 0.62, radarLockK: 1.35 }
 };
@@ -1375,12 +1380,7 @@ let cloudWet = 0;
 const ICE_CLOUD_T = 0.45, ICE_FROST_T = 0.35, ICE_WARN_T = 0.65;
 const ICE_BUILD_S = 6.0, ICE_MELT_S = 2.5, ICE_AB_MELT_K = 2.0;
 const ICE_CTRL_LOSS = 0.20, ICE_DRAG_K = 0.12;
-// Pilot G physiology: F-15C ATAGS + AGSM (blackout.nas / NASA-USAF Stoll curve).
-const G_ONSET = 5.0, G_RATE_A = 0.022, G_RATE_P = 1.15;
-const G_HOLD_S = 0.4, G_DRAIN = 0.09, G_DRAIN_UNLOAD = 0.16;
-const GLOC_T = 6.0, GLOC_WAKE_S = 0.65;
-const GNEG_ONSET = -2.0, GNEG_RATE = 0.14, GNEG_DRAIN = 0.25;
-const PILOTK_S0 = 0.65, PILOTK_MIN = 0.35;
+// Pilot G physiology now lives in src/gforce.js (gsys); legacy constants removed.
 let iceCaution = false, iceCautionT = 0, iceCloudUntil = -1, iceForcedCloud = false;
 
 const mouse = { nx: 0, ny: 0 };
@@ -1395,6 +1395,8 @@ const camVelocity = new THREE.Vector3();
 let blastShake = 0, blast = null, fxHold = false;
 const gforce = { g: 0, until: -1 }, nogloc = DEBUG && Q.has('nogloc');
 const GFORCE_PARTS = DEBUG && Q.has('gforce') ? Q.get('gforce').split(':') : null;
+const GSTEP_PARTS = DEBUG && Q.has('gstep') ? Q.get('gstep').split(':') : null;
+let gstepDone = false;
 const CARRIER_FINAL_AT = DEBUG && Q.has('carrierfinalat') ? Number(Q.get('carrierfinalat')) : -1;
 let gforceHookDone = false, carrierFinalDone = false;
 const vwsState = { fuelLatched: false, missilePrev: false, overGT: 0, altLatched: false, alertT: 0 };
@@ -1623,6 +1625,7 @@ function resetAircraft() {
   state.throttle = 0.65; state.afterburner = 0;
   state.pitchRate = state.rollRate = state.yawRate = 0;
   state.gLoad = 1; state.speed = 200; state.gStrain = 0; state.negGStrain = 0; state.gNeg = 0; state.gPushPull = 0; state.gHoldT = 0; state.glocT = 0; state.glocWakeT = 0; state.gPeak = 0; state.gSmooth = 1; state.stalled = false; state.fuel = 13455;
+  if (gsys) gsys.resetVelocity();                        // respawn: no false G spike from the teleport
   Object.assign(state, { gearDown: false, gear: 0, brakeLatch: false, brakeHeld: false, onGround: false, wheelBrake: false });
   Object.assign(state.pit, { t: 0, done: false, active: false });
   if (DEBUG && Q.has('alt')) state.position.y = Number(Q.get('alt')) || SPAWN.y;
@@ -3364,8 +3367,9 @@ for (const el of [menuEl, hBadge]) el.addEventListener('mousedown', e => e.stopP
 
 // Free look (hold Alt / MMB): mouse turns the view, stick frozen, keyboard flight live (src/freelook.js).
 const freeLook = createFreeLook(THREE, { mouse, canvas: renderer.domElement,
-  isEnabled: () => appMode === 'PLAY' && flightMode === 'FLY' && !uiModal && !photo.on,
-  isFirstPerson: () => firstPerson, isCruise: () => cruise.on });
+  isEnabled: () => appMode === 'PLAY' && flightMode === 'FLY' && !uiModal && !photo.on && !(gsys && gsys.state.lookScale === 0),
+  isFirstPerson: () => firstPerson, isCruise: () => cruise.on,
+  lookScale: () => gsys ? gsys.state.lookScale : 1 });
 const cruise = { on: false, alt: 0, hdg: 0, spd: 180 };
 function toggleCruise(force) {
   const next = force !== undefined ? !!force : !cruise.on;
@@ -4253,23 +4257,9 @@ function missionUpdate(kind) {
   if (DEBUG) console.log('[ANGELS_ZERO] mupdate kind=' + kind + ' dip');
 }
 
-function updateHeadG(dt) {
-  const active = firstPerson && flightMode === 'FLY' && appMode === 'PLAY' && !autoland.on && cat.ph !== 'HOLD' && cat.ph !== 'LAUNCH';
-  const G = state.gLoad;
-  const k = 60, c = 2 * Math.sqrt(k) * 0.6;
-  const gl = THREE.MathUtils.clamp((G - 1) / 8, 0, 1);
-  const ty = (G < 0 ? 0.04 * THREE.MathUtils.clamp(-G / 3, 0, 1) : -0.08 * gl) - (state.glocT > 0 ? 0.03 : 0);
-  const tz = -0.03 * gl;
-  const tr = THREE.MathUtils.clamp(-state.rollRate * 0.03, -0.06, 0.06);
-  const step = (v, vel, target) => { const a = (target - v) * k - vel * c; vel += a * dt; return v + vel * dt; };
-  head.y = step(head.y, head.vy, ty); head.z = step(head.z, head.vz, tz); head.r = step(head.r, head.vr, tr);
-  if (!active) { head.y *= 0.9; head.z *= 0.9; head.r *= 0.9; }
-  if (G > 6 && active) {
-    const amp = 0.004 * THREE.MathUtils.smoothstep(G, 6, 9), t = simTime;
-    head.y += amp * (Math.sin(t * 7.3) + 0.6 * Math.sin(t * 11.1));
-    head.z += amp * 0.5 * Math.sin(t * 9.7);
-  }
-}
+// Head motion is owned by gsys (spring-damper + deterministic buffet). This
+// wrapper remains as the frame-loop hook so callers need no restructuring.
+function updateHeadG(dt) { gsys.updateHead(dt, camMode); }
 
 // Shared flight integrator drives every flying wingman. Pure scalars + module scratch.
 function updateWingmanFlight(dt) {
@@ -4450,10 +4440,13 @@ function updateCameraAndVisuals(dt, now) {
     }
   }
   updateHeadG(dt);
-  if (firstPerson && (Math.abs(head.y) + Math.abs(head.z) + Math.abs(head.r)) > 0.0005) {
-    _hq.setFromAxisAngle(AX_Z, head.r);
+  // Cockpit modules consume state.gHead themselves; only the NOSE camera needs
+  // the head offset applied here (avoids double-stacking head motion).
+  if (camMode === 'NOSE') {
+    const h = state.gf.head;
+    _hq.setFromAxisAngle(AX_Z, h.pitch);
     camera.quaternion.multiply(_hq);
-    _hv.set(head.z * 0.4, head.y, head.z).applyQuaternion(camera.quaternion);
+    _hv.set(h.x, h.y, h.z).applyQuaternion(camera.quaternion);
     camera.position.add(_hv);
     camera.updateMatrixWorld();
   }
@@ -4631,41 +4624,30 @@ function updateCameraAndVisuals(dt, now) {
     scene.fog.density = 0.000004; oceanUniforms.uFogD.value = 0.000004; oceanUniforms.uCam.value.copy(camera.position);
   }
   oceanUniforms.uFogD.value = scene.fog.density;
-  // Greyout: desaturate + dim the 3D view as G-strain builds (HUD draws the tunnel vignette).
-  let gk = flightMode === 'FLY' ? THREE.MathUtils.smoothstep(0.20, 1.0, state.gStrain) : 0;
-  if (state.glocT > 0) gk = 1;
-  else if (state.glocWakeT > 0) gk = state.glocWakeT > 0.6 ? 1 : Math.max(gk, (state.glocWakeT / 0.6));
-  const filt = gk > 0.01 ? `saturate(${(1 - 0.85 * gk).toFixed(2)}) brightness(${(1 - 0.3 * gk).toFixed(2)})` : '';
-  if (filt !== glFilter) { glFilter = filt; renderer.domElement.style.filter = filt; }
-  // G post-pass: desaturation -> pulsing tunnel -> blackout -> grey bloom-back.
-  if (nvg && nvg.setG) {
-    const S = state.gStrain || 0, gm = audio.gmix || {};
-    const baseDesat = THREE.MathUtils.smoothstep(0.12, 0.55, S);
-    const baseContrast = 1 - 0.25 * THREE.MathUtils.smoothstep(0.25, 0.9, S);
-    const baseTunnel = THREE.MathUtils.lerp(1.25, 0.16, THREE.MathUtils.smoothstep(0.20, 0.98, S));
-    const beatAge = gm.beatPhase ? (performance.now() / 1000 - gm.beatPhase) : 99;
-    const beatEnv = beatAge < 0.28 ? Math.pow(1 - beatAge / 0.28, 2) : 0;
-    let desat = baseDesat, contrast = baseContrast, tunnel = baseTunnel, black = state.glocT > 0 ? 0.97 : 0;
-    const pulse = beatEnv * THREE.MathUtils.smoothstep(S, 0.5, 0.9);
-    if (state.glocWakeT > 0) {
-      const el = 1.2 - state.glocWakeT;
-      black = el < 0.35 ? 0.97 * (1 - el / 0.35) : 0;
-      tunnel = 0.16 + (baseTunnel - 0.16) * Math.min(1, el / 0.8);
-      desat = el < 0.6 ? 1 : Math.max(baseDesat, 1 - (el - 0.6) / 0.6);
-    }
-    nvg.setG({ desat, contrast, tunnel, pulse, black, red: THREE.MathUtils.smoothstep(state.gNeg || 0, 0, 1) });
+  // G post pass owns greyout / tunnel / blackout. The CSS filter is a fallback for
+  // GRAPHICS LOW or a failed composer; clear it whenever the post pass is live so
+  // switching LOW -> AUTO/HIGH never leaves a stale compositor filter behind.
+  if (nvg && nvg.setG) nvg.setG(gsys.post(camMode));
+  if (!nvg || !nvg.gPassLive) {
+    const gk = flightMode === 'FLY' ? Math.min(1, Math.max(0, (1 - gsys.state.perfusion) / 0.75)) : 0;
+    const filt = gk > 0.01 ? `saturate(${(1 - 0.85 * gk).toFixed(2)}) brightness(${(1 - 0.3 * gk).toFixed(2)})` : '';
+    if (filt !== glFilter) { glFilter = filt; renderer.domElement.style.filter = filt; }
+  } else if (glFilter) {
+    glFilter = ''; renderer.domElement.style.filter = '';
   }
-  state.glocWakeT = Math.max(0, state.glocWakeT - dt);
   // High-AoA / high-G airframe buffet: camera micro-vibration.
   // High-AoA (> 18 deg) / high-G buffet: camera micro-vibration only (<= 0.015 rad), never a physical rate impulse.
-  const buf = flightMode === 'FLY' ? Math.max(THREE.MathUtils.smoothstep(state.alpha * 57.3, 18, 24), 0.5 * THREE.MathUtils.smoothstep(state.gLoad, 6, 9)) : 0;
-  if (buf > 0.02) { const a = Math.min(0.015, 0.004 * buf + (state.stalled ? 0.004 : 0)); camera.rotateX((Math.random() - 0.5) * a); camera.rotateY((Math.random() - 0.5) * a); camera.updateMatrixWorld(); }
+  const buf = flightMode === 'FLY' ? gsys.state.buffet : 0;
+  if (buf > 0.02) {
+    const h = state.gf.head;
+    camera.rotateX(h.by); camera.rotateY(h.bx); camera.updateMatrixWorld();
+  }
   // Post-stall buffet (|AoA| > 35 deg): rotation only — no rate/spring drift, so the
   // nose can stay vertical through a Cobra or loop.
   const aoaCam = Math.abs(state.alpha) * 57.2958;
   if (flightMode === 'FLY' && aoaCam > 35) {
     const b = 0.0022 * THREE.MathUtils.smoothstep(aoaCam, 35, 70) * (firstPerson ? 0.6 : 1);
-    camera.rotateX((Math.random() - 0.5) * b); camera.rotateZ((Math.random() - 0.5) * b);
+    camera.rotateX(b * Math.sin(simTime * 19.3)); camera.rotateZ(b * Math.sin(simTime * 27.7 + 0.9));
     camera.updateMatrixWorld();
   }
   // IMAX lens cues (radial speed blur + low-sun god-rays) and transonic / blast camera shake.
@@ -5078,8 +5060,8 @@ function updateAudio() {
     cloud: flightMode === 'FLY' ? Math.max(combat.playerCloud || 0, vfx.mist, ambient.mistGain) : 0,
     rain: weather.rainHere,
     gLoad: flightMode === 'FLY' ? state.gLoad : 1, aoa: flightMode === 'FLY' ? state.alpha * 180 / Math.PI : 0,
-    gStrain: flightMode === 'FLY' ? state.gStrain : 0, glocWarn: flightMode === 'FLY' && state.gStrain > 0.72,
-    g: flightMode === 'FLY' ? state.gLoad : 1, gloc: state.glocT > 0, gNeg: state.gNeg, gPeak: state.gPeak,
+    gStrain: flightMode === 'FLY' ? state.gStrain : 0, glocWarn: flightMode === 'FLY' && gsys.state.perfusion < 0.5,
+    g: gsys.audioMix(), gloc: gsys.state.phase === 'GLOC', gNeg: state.gNeg, gPeak: state.gPeak,
     hydDamage: combat.hydraulic ? 1 : 0, stick: Math.max(Math.abs(state.ctl.pitch || 0), Math.abs(state.ctl.roll || 0)),
     dt: 1 / 60,
     kts: state.speed * 1.94384,
@@ -5644,6 +5626,7 @@ const hud = createHUD(THREE, {
   getSurface: () => combatSys.surface, runway: world.runway, gearH: GEAR_H, returnZ: combatSys.RETURN_Z,
   getWeather: () => ({ rain: weather.rainHere, label: weather.active.label, storm: weather.active.storm }),
   getMode: () => flightMode, isHidden: () => appMode === 'MENU' || appMode === 'DEBRIEF', isNVG: () => nvg.active,
+  gPassLive: () => !!(nvg && nvg.gPassLive),
   isReady: () => modelReady, getMist: () => vfx.mist, getFreeLook: () => freeLook,
   getMissileCam: () => (mcam.active && mcam.m) ? { dist: mcam.m.target ? mcam.m.mesh.position.distanceTo(mcam.m.target.pos) : 0, k: mcam.k } : null,
   getStrikeTargets: () => combatSys.strikeTargets,
@@ -6563,7 +6546,7 @@ async function onAirframeGltf(gltf) {
         vs: Math.round(state.velocity.y), fpvOff: +(Math.acos(Math.min(1, state.velocity.clone().normalize().dot(new THREE.Vector3(0, 0, -1).applyQuaternion(state.quaternion)))) * 57.3).toFixed(1) }),
       ...(Q.get('dlz') === '1' ? ['dlz', JSON.stringify(combatSys.stats().dlz), 'tti', String(combatSys.stats().tti)] : []),
       'vws', JSON.stringify(audio.vwsLast), 'hyd', audio.hydWhine,
-      'gloc', JSON.stringify({ G: +state.gLoad.toFixed(1), S: +state.gStrain.toFixed(2), pilotK: +state.pilotK.toFixed(2), gloc: +state.glocT.toFixed(2), neg: +state.gNeg.toFixed(2), bpm: audio.gmix && audio.gmix.bpm, lp: audio.gmix && Math.round(audio.gmix.lp), filter: glFilter, sfx: audio.sfxStatus }),
+      'gloc', JSON.stringify({ G: +state.gLoad.toFixed(1), S: +state.gStrain.toFixed(2), pilotK: +state.pilotK.toFixed(2), gloc: +state.glocT.toFixed(2), neg: +state.gNeg.toFixed(2), bpm: audio.gmix && audio.gmix.bpm, lp: audio.gmix && Math.round(audio.gmix.lp), filter: glFilter, sfx: audio.sfxStatus, gsys: gsys.debug() }),
       'wx', JSON.stringify({ name: weather.active.name, rain: +weather.rainHere.toFixed(2), rainVis: weather.rainVisible, flashes: weather.lightningCount,
         gust: +weather.gust.g.toFixed(2), fog: +scene.fog.density.toFixed(6), layers: vfx.cloudLayers, cov: vfx.cloudCoverage,
         canopy: { wet: +canopyFx.wetness.toFixed(2), drops: canopyFx.dropCount, riv: canopyFx.rivuletCount } }),
@@ -6661,6 +6644,12 @@ function stepSim(dt) {
       gforce.until = simTime + Math.max(0.5, Number(GFORCE_PARTS[1]) || 1);
       console.log('[ANGELS_ZERO] gforce', gforce.g, 's', GFORCE_PARTS[1]);
     }
+    if (!gstepDone && GSTEP_PARTS && missionT >= (Number(GSTEP_PARTS[2]) || 0)) {
+      gstepDone = true;
+      gforce.g = Number(GSTEP_PARTS[0]) || 0;
+      gforce.until = simTime + Math.max(0.5, Number(GSTEP_PARTS[1]) || 1);
+      console.log('[ANGELS_ZERO] gstep', gforce.g, 's', GSTEP_PARTS[1]);
+    }
   }
   if (DEBUG && combat.missionBgm === '08_crimson_duel') {
     duelCheckT += dt;
@@ -6725,7 +6714,7 @@ function stepSim(dt) {
     const agl = state.position.y - groundLevel(state.position.x, state.position.z);
     const vs = state.velocity.y;
     if (agl < 600 && agl / Math.max(1, -vs) < 5 && state.gear < 0.5) vwsTrigger('PULL_UP', 'PULL UP');
-    if (state.gLoad > 9) { vwsState.overGT += dt; if (vwsState.overGT > 0.3) vwsTrigger('OVER_G', 'OVER G'); }
+    if (gsys.state.isOverG) { vwsState.overGT += dt; if (vwsState.overGT > 0.3) vwsTrigger('OVER_G', 'OVER G'); }
     else vwsState.overGT = 0;
     if (state.fuel / 13455 < 0.15 && !vwsState.fuelLatched) { vwsState.fuelLatched = true; vwsTrigger('BINGO_FUEL', 'BINGO FUEL'); }
     if (state.fuel / 13455 > 0.3) vwsState.fuelLatched = false;
@@ -6859,7 +6848,7 @@ if (DEBUG) {
     get inESM() { return combatSys.inESM; }, get esm() { return combatSys.esm; }, get cloudIce() { return state.cloudIce; },
     setESMDisabled: on => combatSys.setESMDisabled(on),
     get pad() { return pad; }, get punch() { return punchValue(); }, missionUpdate, get mupdateT() { return combat.mupdateT || 0; },
-    get gState() { return { G: state.gLoad, S: state.gStrain, pilotK: state.pilotK, gloc: state.glocT, neg: state.gNeg, gPeak: state.gPeak, head: { y: head.y, z: head.z, r: head.r } }; },
+    get gsys() { return gsys; }, get gState() { return { G: state.gLoad, S: state.gStrain, pilotK: state.pilotK, gloc: state.glocT, neg: state.gNeg, gPeak: state.gPeak, head: { x: state.gHead.x, y: state.gHead.y, z: state.gHead.z, pitch: state.gf.head.pitch } }; },
     get vwsLast() { return audio.vwsLast; }, get hydWhine() { return audio.hydWhine; }, get crack() { return combatSys.crack; },
     get gPass() { return nvg && nvg.gActive ? nvg.gActive : false; }, get lookVec() { return { x: _jlWorld.x, y: _jlWorld.y, z: _jlWorld.z, offBore: Math.acos(THREE.MathUtils.clamp(-_jlDir.z, -1, 1)), active: freeLook.active }; },
     awardBrokenWing: k => combatSys.awardBrokenWing(k), forceIntrusion: () => combatSys.forceIntrusion(),
@@ -7036,7 +7025,16 @@ for (const [id, legacy] of [['sbCamOrbit', camOrbitBtn], ['sbCamCockpit', camCoc
 }
 syncSBMenu(false); syncCtrlUI();
 
+// Central pilot-G system. Constructed before flight physics so the FCS can read
+// the structural limit and authority on its very first tick.
+const gsys = createGForce(THREE, {
+  state, AC, storeCounts, getDifficulty: () => diffMode, getBeatPhase: () => audio.gmix ? audio.gmix.beatPhase : 0,
+  nogloc, Q, DEBUG, audio,
+  isCameraActive: () => firstPerson && flightMode === 'FLY' && appMode === 'PLAY',
+  getTime: () => simTime
+});
 const flightPhysics = createFlightPhysics(THREE, {
+  gsys,
   get iceCaution() { return iceCaution; }, set iceCaution(v) { iceCaution = v; },
   get iceCautionT() { return iceCautionT; }, set iceCautionT(v) { iceCautionT = v; },
   get iceForcedCloud() { return iceForcedCloud; }, set iceForcedCloud(v) { iceForcedCloud = v; },
@@ -7162,19 +7160,6 @@ const flightPhysics = createFlightPhysics(THREE, {
   ICE_AB_MELT_K,
   ICE_CTRL_LOSS,
   ICE_DRAG_K,
-  G_ONSET,
-  G_RATE_A,
-  G_RATE_P,
-  G_HOLD_S,
-  G_DRAIN,
-  G_DRAIN_UNLOAD,
-  GLOC_T,
-  GLOC_WAKE_S,
-  GNEG_ONSET,
-  GNEG_RATE,
-  GNEG_DRAIN,
-  PILOTK_S0,
-  PILOTK_MIN,
   D2R,
   TRAP_X,
   TRAP_DY,

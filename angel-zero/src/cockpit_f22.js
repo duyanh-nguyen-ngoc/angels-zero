@@ -465,22 +465,23 @@ export function createCockpitF22(THREE, env) {
     const lookK = smooth(bankAbs, 15 * D2R, 60 * D2R) * pull;
     head.look += (lookK * LOOK_PITCH - head.look) * ex(3.5);
     head.lookYaw += (Math.sign(S.bank) * lookK * LOOK_YAW - head.lookYaw) * ex(3.5);
-    head.pitch += (clamp(-(S.gLoad - 1) * 0.004 - S.pitchRate * 0.02, -0.05, 0.03) - head.pitch) * ex(9);
+    head.pitch += (clamp(-S.pitchRate * 0.02, -0.05, 0.03) - head.pitch) * ex(9);
     head.yaw += (clamp(-S.yawRate * 0.05, -0.04, 0.04) - head.yaw) * ex(9);
 
     const airbrake = S.throttle < 0.12 && S.afterburner < 0.05 ? 1 : 0;
+    const gh = S.gHead;
     _offT.set(
-      clamp(S.rollRate * 0.026 + S.yawRate * 0.05, -0.09, 0.09),
-      -0.07 * smooth(S.gLoad, 1.2, 9),
-      0.05 * S.afterburner - 0.05 * airbrake
+      clamp(S.rollRate * 0.026 + S.yawRate * 0.05, -0.09, 0.09) + gh.x,
+      gh.y,
+      0.05 * S.afterburner - 0.05 * airbrake + gh.z
     );
     head.off.lerp(_offT, ex(6));
 
     const fy = freeLook ? freeLook.yaw : 0, fpch = freeLook ? freeLook.pitch : 0, lean = freeLook ? freeLook.lean : 0;
     _lean.set(-0.12 * lean, 0.02 * Math.abs(lean), -0.08 * Math.abs(lean));
-    const vib = 0.0012 * (S.afterburner * 0.6 + smooth(S.gLoad, 5, 12) + smooth(S.mach, 0.92, 1.05) * 0.5);
-    _e.set(PITCH_BASE + head.look + head.pitch + fpch + (Math.random() - 0.5) * vib,
-      head.lookYaw + head.yaw + fy + (Math.random() - 0.5) * vib,
+    const gf = S.gf, bx = gf ? gf.head.bx : 0, by = gf ? gf.head.by : 0;
+    _e.set(PITCH_BASE + head.look + head.pitch + fpch + (gf ? gf.head.pitch : 0) + by,
+      head.lookYaw + head.yaw + fy + bx,
       head.roll);
     _q.setFromEuler(_e);
     camera.position.copy(head.off).add(_lean).applyQuaternion(jetQuat).add(eyeWorld);

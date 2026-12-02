@@ -1453,10 +1453,18 @@ export function createHUD(THREE, A) {
       glow(ctx, AMBER, 3); ctx.fillRect(sx - 21, sy + 51, 42 * bf, 3);
     }
 
-    // G / AOA micro-readout.
+    // G / AOA micro-readout with structural-limit caret and OVER G flash.
     ctx.font = f(12, true); ctx.textAlign = 'right'; ctx.textBaseline = 'top';
+    const gf = S.gf;
+    if (gf && Number.isFinite(gf.maxStructuralG)) {
+      const tw = 58, mx = xr - tw + Math.min(1, gf.maxStructuralG / 12) * tw, my = sy + 58;
+      ctx.strokeStyle = AMBER; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(mx - 3, my - 4); ctx.lineTo(mx + 3, my - 4); ctx.closePath(); ctx.stroke();
+    }
+    const over = !!(gf && gf.isOverG), flashOn = over && (performance.now() % 420) < 210;
     labelText(ctx, `${S.gLoad.toFixed(1)}G   AOA ${(S.alpha * R2D).toFixed(1)}°`, xr, sy + 60,
-      S.gLoad > 7.5 || S.alpha > A.STALL_AOA * 0.85 ? WARN : G, 3);
+      flashOn || S.gLoad > 7.5 || S.alpha > A.STALL_AOA * 0.85 ? WARN : G, 3);
+    if (flashOn) labelText(ctx, 'OVER G', xr, sy + 75, WARN, 3);
     ctx.restore();
   }
 
@@ -2884,24 +2892,29 @@ export function createHUD(THREE, A) {
     const t = performance.now() / 1000;
     const beat = st > 0.72 ? Math.pow(Math.max(0, Math.sin(t * Math.PI * 2 * 2.3)), 6) : 0;
     const cx = HW / 2, cy = HH / 2, R = Math.hypot(HW, HH) / 2;
-    ctx.save();
-    if (k > 0.002) {
-      const inner = R * Math.max(0.06, 0.92 - 0.8 * k - 0.05 * beat);
-      const op = Math.min(0.92, 0.92 * k + 0.08 * beat * k);
-      const g = ctx.createRadialGradient(cx, cy, inner, cx, cy, R);
-      g.addColorStop(0, 'rgba(20,22,24,0)');
-      g.addColorStop(0.35, `rgba(62,64,68,${(0.45 * k).toFixed(3)})`);        // desaturated grey haze
-      g.addColorStop(1, `rgba(0,0,0,${op.toFixed(3)})`);
-      ctx.fillStyle = g; ctx.fillRect(0, 0, HW, HH);
-      if (st > 0.85) { ctx.fillStyle = `rgba(0,0,0,${(0.5 * smooth(st, 0.85, 1.0) * (0.6 + 0.4 * beat)).toFixed(3)})`; ctx.fillRect(0, 0, HW, HH); }
+    // The G post pass owns the tunnel/haze in HIGH/AUTO and NVG. Only build the
+    // radial gradients for GRAPHICS LOW / failed composer (no per-frame allocation
+    // when the post pass is live).
+    if (!A.gPassLive || !A.gPassLive()) {
+      ctx.save();
+      if (k > 0.002) {
+        const inner = R * Math.max(0.06, 0.92 - 0.8 * k - 0.05 * beat);
+        const op = Math.min(0.92, 0.92 * k + 0.08 * beat * k);
+        const g = ctx.createRadialGradient(cx, cy, inner, cx, cy, R);
+        g.addColorStop(0, 'rgba(20,22,24,0)');
+        g.addColorStop(0.35, `rgba(62,64,68,${(0.45 * k).toFixed(3)})`);        // desaturated grey haze
+        g.addColorStop(1, `rgba(0,0,0,${op.toFixed(3)})`);
+        ctx.fillStyle = g; ctx.fillRect(0, 0, HW, HH);
+        if (st > 0.85) { ctx.fillStyle = `rgba(0,0,0,${(0.5 * smooth(st, 0.85, 1.0) * (0.6 + 0.4 * beat)).toFixed(3)})`; ctx.fillRect(0, 0, HW, HH); }
+      }
+      if (r > 0.002) {
+        const g = ctx.createRadialGradient(cx, cy, R * (0.85 - 0.55 * r), cx, cy, R);
+        g.addColorStop(0, 'rgba(140,0,12,0)');
+        g.addColorStop(1, `rgba(150,8,20,${(0.62 * r).toFixed(3)})`);
+        ctx.fillStyle = g; ctx.fillRect(0, 0, HW, HH);
+      }
+      ctx.restore();
     }
-    if (r > 0.002) {
-      const g = ctx.createRadialGradient(cx, cy, R * (0.85 - 0.55 * r), cx, cy, R);
-      g.addColorStop(0, 'rgba(140,0,12,0)');
-      g.addColorStop(1, `rgba(150,8,20,${(0.62 * r).toFixed(3)})`);
-      ctx.fillStyle = g; ctx.fillRect(0, 0, HW, HH);
-    }
-    ctx.restore();
     if (st > 0.72 && !C.dead) {
       const a = 0.55 + 0.45 * Math.abs(Math.sin(t * Math.PI * 2.3));
       drawBanner(ctx, HW / 2, HH * 0.32, S.glocT > 0 ? '[ G-LOC ]' : '[ G-LOC WARNING ]', WARN, 240, a);

@@ -113,7 +113,12 @@ Status legend: `[x]` implemented and verified · `[ ]` open — gaps listed.
     (`updatePhysics`, `updateCameraAndVisuals`) — no `flight.js` / `camera.js`.
   - **Gap:** no chase-camera FOV *speed* kick (only the High-G tighten).
 
-## Pillar 3 — Archipelago World & Dynamic Time-of-Day (`src/world.js`)
+### G-force system (`src/gforce.js`, `src/gforceShader.js`)
+- [x] Measured body-frame load from airframe acceleration (AoA-coupling excluded), structural limit 9 G clean / 7 G with a full bomb load, over-G hysteresis and VWS/cockpit warnings.
+- [x] Pilot stamina, G-suit and automatic AGSM (Shift pre-strains), perfusion-based greyout/tunnel/redout/G-LOC/WAKE with ROOKIE / NORMAL / ACE timing.
+- [x] Damped head spring in both cockpits with deterministic buffet, G-scaled free look, a single aspect-corrected post pass and pre-allocated G audio (breathing, buffet rumble, over-G warble).
+
+## Pillar 3 - Archipelago World & Dynamic Time-of-Day (`src/world.js`)
 - [x] **5-island eroded heightfield** — airbase island + runway peninsula,
   Twin Canyon Ridge gorge, volcanic caldera (3,200 ft), east / west atolls,
   two fly-under suspension bridges (184 ft clearance); triangle-exact height
@@ -326,6 +331,7 @@ bridgeB|volcano|wind|harbor` · `overview[=h]` · `tod=NAME&az=deg` ·
 `bogey=m` · `six=m` · `place=i:az:el:dist,...` · `cat=s` · `catat=s` · `catlaunchat=s` · `killat=s` ·
 `mslat=s` · `bshot=soft|full` · `wpn=bomb` · `bomb=n` · `bombat=s` ·
 `flare` / `flareat=s` · `breakat=m` · `cloudpos=az:el:dist` · `cloudon=t:i` ·
+`gsys` (log measured G / physiology every 0.5 sim-s) · `perf=P` (pin perfusion for G visual stills) · `stamina=S` (starting pilot stamina) · `agsm=auto|off|hold` (strain mode) · `gstep=G:s:t0` (delayed G step for onset tests) · `nogloc` (greyout only) ·
 `look=yaw,pitch` (hold free look, degrees) · `lookoff=s` (release at s) ·
 `at=final18|rig|stack` (3.6 km RWY 18 final / oil rig run / sea-stack run) ·
 `at=fleet` · `phase=1|2|3` · `sinkat=s[,i]` (sink task-force ship i) · `maskshot=s` (aimed bandit shot)

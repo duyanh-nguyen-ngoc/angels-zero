@@ -92,8 +92,9 @@ export function createFreeLook(THREE, env) {
       if (blend > 0) return true;          // stick is easing toward raw; update() writes it
       return false;
     }
-    tgt.yaw -= (e.movementX || 0) * SENS;  // mouse right -> look right
-    tgt.pitch -= (e.movementY || 0) * SENS; // mouse up -> look up
+    const scale = env.lookScale ? env.lookScale() : 1;       // G-reduced free look
+    tgt.yaw -= (e.movementX || 0) * SENS * scale;  // mouse right -> look right
+    tgt.pitch -= (e.movementY || 0) * SENS * scale; // mouse up -> look up
     clampTarget();
     return true;
   }
@@ -114,7 +115,9 @@ export function createFreeLook(THREE, env) {
   function update(dt) {
     if (held && !env.isEnabled()) release();
     if (held) clampTarget();               // e.g. Space switched chase -> cockpit mid-look
-    const k = 1 - Math.exp(-(held ? FOLLOW : RETURN) * dt);
+    const ls = env.lookScale ? env.lookScale() : 1;
+    const follow = held ? FOLLOW * Math.max(0.35, ls) : RETURN;
+    const k = 1 - Math.exp(-follow * dt);
     view.yaw += (tgt.yaw - view.yaw) * k;
     view.pitch += (tgt.pitch - view.pitch) * k;
     if (!held && Math.abs(view.yaw) < 1e-4 && Math.abs(view.pitch) < 1e-4) { view.yaw = 0; view.pitch = 0; }

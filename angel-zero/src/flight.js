@@ -2,7 +2,11 @@
 // Mutable scalars are read/written through E accessors so the host keeps exact state.
 export function createFlightPhysics(THREE, env) {
   const E = env;
-  const { state, combat, combatSys, cat, carrier, man, roll, waveoff, autoland, mouse, keys, kbAxis, gforce, weather, world, rq, tele, vfx, audio, AC, AX_X, AX_Y, AX_Z, _dq, _fwd, _up, _right, _vdir, _force, _lift, _side, _aero, _nose, _fw, _ilsRight, _ilsE, _ilsQ, _lp, _qInv, _carrierVel, updateAutoland, updateWingCat, catTick, updateCarrierOp, updateGround, updateStickAxes, rudderInput, rotateBody, airDensity, storeCounts, aircraftMass, liftCoefficient, onMach1, ilsVisible, toggleGear, sinkFactor, onTouchdown, radioEvent, onSfx, groundLevel, lowestWheelY, touchdownCheck, enterGround, triggerEject, awardManeuver, updateAirbrake, updateThrottle, configDrag, ceilThrustK, shaped, BASE_MASS, WING_AREA, GRAVITY, INERTIA, CL_ALPHA, CL0, CD0, K_INDUCED, CY_BETA, STALL_AOA, ALPHA_LIMIT, ALPHA_MIN, AOA_COUPLE, AOA_COUPLE_PSM, PSM_KT, PSM_PITCH_K, PSM_YAW_K, PSM_DRAG_K, APEX_FY, APEX_KT, APEX_AUTH_MIN, Q_REF, THRUST_DRY, THRUST_AB, ICE_CLOUD_T, ICE_FROST_T, ICE_WARN_T, ICE_BUILD_S, ICE_MELT_S, ICE_AB_MELT_K, ICE_CTRL_LOSS, ICE_DRAG_K, G_ONSET, G_RATE_A, G_RATE_P, G_HOLD_S, G_DRAIN, G_DRAIN_UNLOAD, GLOC_T, GLOC_WAKE_S, GNEG_ONSET, GNEG_RATE, GNEG_DRAIN, PILOTK_S0, PILOTK_MIN, D2R, TRAP_X, TRAP_DY, TRAP_KT, TRAP_PITCH, SUPER_M, WR_A0, WR_A1, WR_AMP_MIN, WR_AMP_MAX, WR_FREQ, WR_DAMP_STICK, ROLL_RATE, SINGLE_ENGINE_K, GEAR_TRAVEL, BASE_VS_MAX, BASE_LAT_TOL, CENTERLINE_K, AUTOBRAKE_DECEL, GEAR_H, aoaHoldDeg, aoaHoldDur, spdHold, simTime, flightMode, iceCloudUntil, DEBUG, Q, nogloc, kbActive } = env;
+  // Pre-AoA-coupling velocity + preallocated tick context: the aerodynamic
+  // rotation of the velocity vector must not register as a G onset / over-G.
+  const _gPreVel = new THREE.Vector3();
+  const _gTickCtx = { active: false, onGround: false, overrideG: 0, velocity: _gPreVel, gFelt: 0 };
+  const { state, combat, combatSys, cat, carrier, man, roll, waveoff, autoland, mouse, keys, kbAxis, gforce, weather, world, rq, tele, vfx, audio, AC, AX_X, AX_Y, AX_Z, _dq, _fwd, _up, _right, _vdir, _force, _lift, _side, _aero, _nose, _fw, _ilsRight, _ilsE, _ilsQ, _lp, _qInv, _carrierVel, updateAutoland, updateWingCat, catTick, updateCarrierOp, updateGround, updateStickAxes, rudderInput, rotateBody, airDensity, storeCounts, aircraftMass, liftCoefficient, onMach1, ilsVisible, toggleGear, sinkFactor, onTouchdown, radioEvent, onSfx, groundLevel, lowestWheelY, touchdownCheck, enterGround, triggerEject, awardManeuver, updateAirbrake, updateThrottle, configDrag, ceilThrustK, shaped, BASE_MASS, WING_AREA, GRAVITY, INERTIA, CL_ALPHA, CL0, CD0, K_INDUCED, CY_BETA, STALL_AOA, ALPHA_LIMIT, ALPHA_MIN, AOA_COUPLE, AOA_COUPLE_PSM, PSM_KT, PSM_PITCH_K, PSM_YAW_K, PSM_DRAG_K, APEX_FY, APEX_KT, APEX_AUTH_MIN, Q_REF, THRUST_DRY, THRUST_AB, ICE_CLOUD_T, ICE_FROST_T, ICE_WARN_T, ICE_BUILD_S, ICE_MELT_S, ICE_AB_MELT_K, ICE_CTRL_LOSS, ICE_DRAG_K, gsys, D2R, TRAP_X, TRAP_DY, TRAP_KT, TRAP_PITCH, SUPER_M, WR_A0, WR_A1, WR_AMP_MIN, WR_AMP_MAX, WR_FREQ, WR_DAMP_STICK, ROLL_RATE, SINGLE_ENGINE_K, GEAR_TRAVEL, BASE_VS_MAX, BASE_LAT_TOL, CENTERLINE_K, AUTOBRAKE_DECEL, GEAR_H, aoaHoldDeg, aoaHoldDur, spdHold, simTime, flightMode, iceCloudUntil, DEBUG, Q, nogloc, kbActive } = env;
 
 function updatePhysics(dt) {
   const clamp = THREE.MathUtils.clamp, sstep = THREE.MathUtils.smoothstep;
@@ -184,7 +188,7 @@ function updatePhysics(dt) {
   const rudderIn = rudderInput(dt);                                    // A / D, ramped 25 % -> 100 % over 0.22 s
   // High-G turn: hold W+S (throttle + brake) or Shift while pulling hard -> 9 G limit (7.5 G otherwise).
   state.highG = highG0;
-  const pilotK = state.glocT > 0 ? 0 : (1 - (1 - PILOTK_MIN) * sstep(state.gStrain, PILOTK_S0, 0.99));
+  const pilotK = gsys.state.pilotK;
   state.pilotK = pilotK;
 
   // --- control authority from dynamic pressure, Mach stiffening, inertia
@@ -207,7 +211,7 @@ function updatePhysics(dt) {
   // the demand below the 24 deg stall (max 23 deg) and smoothly tapers the
   // nose-up authority from 20 to 26 deg, so hard high-speed turns hold a steady,
   // planted high-alpha carve instead of crossing into a stall / recovery loop.
-  const gMax = psmActive ? 12 : state.highG ? 9.0 : 7.5;                  // PSM: no G-limiter, keep G-strain model below
+  const gMax = psmActive ? 12 : Math.min(gsys.state.maxStructuralG, state.highG ? 9.0 : 7.5);   // stores reduce the FCS limit; PSM stays unlimited
   let nCmd = pitchIn >= 0 ? 1 + pitchIn * (gMax - 1) : 1 + pitchIn * 3.0;    // push to -2 G
   if (roll.left > 0) nCmd = Math.max(nCmd, 2.2);                         // scripted barrel roll keeps a pull on
   nCmd *= pilotK;
@@ -410,6 +414,7 @@ function updatePhysics(dt) {
   if (weather && weather.current.turb > 0.01) _force.addScaledVector(_up, weather.gust.g * W);
   state.velocity.addScaledVector(_force, dt / mass);
 
+  _gPreVel.copy(state.velocity);   // measurement snapshot before AoA coupling / spin bleed
   // ---- decoupled AoA: rate-limit the turn of the velocity vector toward the nose.
   // Normal coupling is fast (small AoA); PSM slows it to 0.32 /s so the jet keeps
   // flying belly-first on inertia and the nose can pass vertical.
@@ -434,51 +439,18 @@ function updatePhysics(dt) {
   state.alpha = Math.atan2(-_vdir.dot(_up), _vdir.dot(_fwd));
   state.beta = Math.atan2(_vdir.dot(_right), _vdir.dot(_fwd));
 
-  // Load factor felt by the pilot: non-gravitational force along the jet's up axis.
+  // Force-based reference for the dual log (kept next to gZ in ?gsys output).
   const gFelt = (_force.dot(_up) + W * _up.y) / W;
-  state.gLoad += (gFelt - state.gLoad) * Math.min(1, 14 * dt);
-
-  // Pilot G physiology: low-passed load drives strain; hold then drain on unload.
-  if (flightMode === 'FLY' && !autoland.on && cat.ph !== 'HOLD' && cat.ph !== 'LAUNCH' && !state.onGround) {
-    if (gforceActive) state.gLoad = gforce.g;                 // debug: hold an exact load
-    const gl = clamp(state.gLoad, -6, 11);
-    state.gSmooth += (gl - state.gSmooth) * Math.min(1, dt / 0.08);
-    const G = state.gSmooth;
-    if (state.glocT > 0) {
-      state.glocT = Math.max(0, state.glocT - dt);
-      state.gStrain = Math.max(0, state.gStrain - G_DRAIN_UNLOAD * dt);
-      if (state.glocT <= 0) {
-        state.gStrain = Math.min(state.gStrain, GLOC_WAKE_S);
-        state.glocWakeT = 1.2;
-        if (typeof audio !== 'undefined' && audio.gasp) audio.gasp(true);
-        if (DEBUG) console.log('[ANGELS_ZERO] gloc wake alt=' + Math.round(state.position.y));
-      }
-    } else {
-      const gOnset = Math.max(3.5, G_ONSET - (state.gPushPull || 0));
-      if (G > gOnset) {
-        state.gStrain += G_RATE_A * Math.pow(G - gOnset, G_RATE_P) * dt;
-        state.gHoldT = G_HOLD_S;
-        state.gPeak = Math.max(state.gPeak, state.gStrain);
-      } else if (state.gHoldT > 0) {
-        state.gHoldT = Math.max(0, state.gHoldT - dt);
-      } else {
-        state.gStrain -= (G <= 1.5 ? G_DRAIN_UNLOAD : G_DRAIN) * dt;
-      }
-      state.gStrain = clamp(state.gStrain, 0, 1);
-      if (state.gStrain >= 0.99 && !nogloc) {
-        state.glocT = GLOC_T;
-        if (DEBUG) console.log('[ANGELS_ZERO] gloc enter G=' + state.gLoad.toFixed(1) + ' alt=' + Math.round(state.position.y));
-      }
-    }
-    if (G < 0.5) state.gPushPull = clamp((state.gPushPull || 0) + 0.35 * (0.5 - G) * dt, 0, 1.5);
-    else state.gPushPull = Math.max(0, (state.gPushPull || 0) - 0.12 * dt);
-    if (G < GNEG_ONSET) state.gNeg = clamp(state.gNeg + GNEG_RATE * (-G + GNEG_ONSET) * dt, 0, 1);
-    else state.gNeg = Math.max(0, state.gNeg - GNEG_DRAIN * dt);
-    state.negGStrain = state.gNeg;
-    if (G < 2.5 && state.gPeak > 0.55 && !state.glocT) {
-      state.gPeak = 0;
-      if (typeof audio !== 'undefined' && audio.gasp) audio.gasp(false);
-    }
+  // Centralised G measurement + physiology. ctx is preallocated; no allocations here.
+  _gTickCtx.active = flightMode === 'FLY' && !autoland.on && cat.ph !== 'HOLD' && cat.ph !== 'LAUNCH' && !state.onGround;
+  _gTickCtx.onGround = state.onGround;
+  _gTickCtx.overrideG = gforceActive ? gforce.g : 0;
+  _gTickCtx.gFelt = gFelt;
+  gsys.tick(dt, _gTickCtx);
+  // Debug-only dual log; kept out of the hot path.
+  if (DEBUG && Q.has('gsys') && simTime - (E.gsysLogT || 0) >= 0.5) {
+    E.gsysLogT = simTime;
+    console.log('[ANGELS_ZERO] gsys ' + JSON.stringify(gsys.debug()));
   }
   state.position.addScaledVector(state.velocity, dt);
 

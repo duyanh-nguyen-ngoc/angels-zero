@@ -1136,8 +1136,8 @@ export function createCockpit3D(THREE, env) {
     const dmg = 100 - C.health, low = (S.fuel ?? 99999) < 2000, flash = Math.floor(now * 3) % 2 === 0;
     return {
       'AVIONICS\nFAULT': dmg >= 60, 'ELEC SYS': dmg >= 85, 'EQUIP\nHOT': !!C.gunOverheat, 'L GEN': C.engineOut === 'L', 'R GEN': C.engineOut === 'R',
-      'UT HYD': !!C.hydraulic, 'FL HYD': !!C.hydraulic && dmg >= 50, 'OXYGEN': (S.gStrain || 0) > 0.72, 'L FUEL\nLOW': low, 'R FUEL\nLOW': low,
-      'FWD\nFUEL LOW': low, 'AFT\nFUEL LOW': low, 'OVERHEAT': !!C.engineFire && flash, 'OVER G': S.gLoad > 8.6 || (S.gStrain || 0) > 0.85,
+      'UT HYD': !!C.hydraulic, 'FL HYD': !!C.hydraulic && dmg >= 50, 'OXYGEN': S.gf ? S.gf.perfusion < 0.5 : (S.gStrain || 0) > 0.72, 'L FUEL\nLOW': low, 'R FUEL\nLOW': low,
+      'FWD\nFUEL LOW': low, 'AFT\nFUEL LOW': low, 'OVERHEAT': !!C.engineFire && flash, 'OVER G': S.gf ? S.gf.isOverG : S.gLoad > 8.6,
       'LOW\nALT': (S.radalt ?? 999) < 150 && !C.dead, 'STORES\nCONFIG': C.weapon === 'BOMB' && C.bombReload > 0, 'IFF': C.dead,
       'AIR DATA\nCOMPUTER': !!S.stalled, 'L FUEL\nPRESS': C.engineOut === 'L', 'R FUEL\nPRESS': C.engineOut === 'R'
     };
@@ -1240,18 +1240,19 @@ export function createCockpit3D(THREE, env) {
     const lookK = smooth(bankAbs, 15 * D2R, 60 * D2R) * pull;
     head.look += (lookK * LOOK_PITCH - head.look) * ex(3.5);
     head.lookYaw += (Math.sign(S.bank) * lookK * LOOK_YAW - head.lookYaw) * ex(3.5);
-    // Small G slump on the pitch axis, quick yaw/pitch twitch from rate changes.
-    const tPitch = clamp(-(S.gLoad - 1) * 0.004 - S.pitchRate * 0.02, -0.05, 0.03);
+    // Quick yaw/pitch twitch from rate changes; G slump now lives in gsys head rig.
+    const tPitch = clamp(-S.pitchRate * 0.02, -0.05, 0.03);
     head.pitch += (tPitch - head.pitch) * ex(9);
     const tYaw = clamp(-S.yawRate * 0.05, -0.04, 0.04);
     head.yaw += (tYaw - head.yaw) * ex(9);
 
     // Eye position shifts inside the canopy (jet frame, metres).
     const airbrake = S.throttle < 0.12 && S.afterburner < 0.05 ? 1 : 0;
+    const gh = S.gHead;                                      // preallocated by gsys
     _offT.set(
-      clamp(S.rollRate * 0.026 + S.yawRate * 0.05, -0.09, 0.09),                  // lateral sway
-      -0.07 * smooth(S.gLoad, 1.2, 9),                                              // G compression
-      0.05 * S.afterburner - 0.05 * airbrake                                        // pushed back by AB, forward on airbrake
+      clamp(S.rollRate * 0.026 + S.yawRate * 0.05, -0.09, 0.09) + gh.x,            // lateral sway + G head
+      gh.y,                                                                          // G slump from gsys
+      0.05 * S.afterburner - 0.05 * airbrake + gh.z
     );
     head.off.lerp(_offT, ex(6));
 
@@ -1261,9 +1262,10 @@ export function createCockpit3D(THREE, env) {
     const fy = freeLook ? freeLook.yaw : 0, fpch = freeLook ? freeLook.pitch : 0, lean = freeLook ? freeLook.lean : 0;
     _lean.set(-0.12 * lean, 0.02 * Math.abs(lean), -0.08 * Math.abs(lean));
 
-    const vib = 0.0015 * (S.afterburner * 0.6 + smooth(S.gLoad, 5, 12) + smooth(S.mach, 0.92, 1.05) * 0.5);
-    _e.set(PITCH_BASE + head.look + head.pitch + fpch + (Math.random() - 0.5) * vib,
-      head.lookYaw + head.yaw + fy + (Math.random() - 0.5) * vib,
+    // Deterministic buffet from gsys (no Math.random: repeatable headless stills).
+    const gf = S.gf, bx = gf ? gf.head.bx : 0, by = gf ? gf.head.by : 0;
+    _e.set(PITCH_BASE + head.look + head.pitch + fpch + (gf ? gf.head.pitch : 0) + by,
+      head.lookYaw + head.yaw + fy + bx,
       head.roll);
     _q.setFromEuler(_e);
     camera.position.copy(head.off).add(_lean).applyQuaternion(jetQuat).add(eyeWorld);
