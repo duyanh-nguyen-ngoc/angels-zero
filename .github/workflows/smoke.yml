@@ -1,4 +1,4 @@
-name: Smoke Test
+name: Smoke Test & Deploy
 
 on:
   push:
@@ -9,15 +9,34 @@ on:
 jobs:
   smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
-          node-version: '20'
+          node-version: '22'
       - name: Install Playwright Chromium
         run: |
           npm install --no-save playwright
           npx playwright install chromium --with-deps
+      - name: Verify content-hash version stamps
+        run: node angel-zero/scripts/stamp_versions.mjs --check
       - name: Run headless smoke tests
         run: node angel-zero/scripts/smoke_test.mjs
+
+  deploy:
+    needs: smoke
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Deploy to Cloudflare Pages
+        run: npx wrangler@4.164.0 pages deploy angel-zero --project-name=angels-zero --branch=main
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

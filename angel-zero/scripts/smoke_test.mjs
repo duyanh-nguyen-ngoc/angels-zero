@@ -56,7 +56,8 @@ try {
   console.error('[SMOKE] ' + (err && err.message ? err.message : err));
   process.exit(1);
 }
-if (!fs.existsSync(path.join(ROOT, 'vendor', 'three', 'build', 'three.module.min.js'))) {
+const threeBuild = path.join(ROOT, 'vendor', 'three', 'build');
+if (!fs.existsSync(path.join(threeBuild, 'three.module.js')) && !fs.existsSync(path.join(threeBuild, 'three.module.min.js'))) {
   console.error('[SMOKE] Vendored three.js missing at ' + path.join(ROOT, 'vendor', 'three'));
   process.exit(1);
 }
@@ -197,21 +198,21 @@ async function fps() { return page.evaluate(() => Math.round(window.__az?.perf?.
 // Deterministic 60-frame sample of the orchestrator's PERF_DEBUG.frameMs, for
 // build-to-build CI comparison (printed during AIR_SUPERIORITY).
 async function p95FrameMs() {
+  // Poll the orchestrator's latest frame-time 60 times. A fixed-interval poll is
+  // used instead of rAF because headless software GL can starve rAF callbacks;
+  // 16 ms matches the simulation step so the samples track consecutive frames.
   return page.evaluate(() => new Promise(resolve => {
-    const samples = [], deadline = performance.now() + 4000;   // bounded: software GL can stall a frame for seconds
-    const finish = () => {
-      const sorted = samples.slice().sort((a, b) => a - b);
-      const r = x => Math.round(x * 100) / 100;
-      resolve({ n: samples.length, p95: r(sorted[Math.max(0, Math.floor(0.95 * sorted.length) - 1)]),
-        avg: r(samples.reduce((a, b) => a + b, 0) / Math.max(1, samples.length)), max: r(sorted[sorted.length - 1] || 0) });
-    };
-    const tick = () => {
+    const samples = [];
+    const id = setInterval(() => {
       const v = window.__perfDebug && window.__perfDebug.frameMs;
       samples.push(Number.isFinite(v) ? v : 0);
-      if (samples.length < 60 && performance.now() < deadline) requestAnimationFrame(tick);
-      else finish();
-    };
-    requestAnimationFrame(tick);
+      if (samples.length < 60) return;
+      clearInterval(id);
+      const sorted = samples.slice().sort((a, b) => a - b);
+      const r = x => Math.round(x * 100) / 100;
+      resolve({ n: samples.length, p95: r(sorted[Math.floor(0.95 * sorted.length) - 1]),
+        avg: r(samples.reduce((a, b) => a + b, 0) / samples.length), max: r(sorted[sorted.length - 1]) });
+    }, 16);
   }));
 }
 function checkCollectors() {

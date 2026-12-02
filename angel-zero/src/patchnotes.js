@@ -4,6 +4,9 @@
 
 export const PATCH_NOTES = [
   { version: 'v1.2.26', title: 'INSTANT REPEAT VISITS, EARLY PREFETCH & F-22A COMPRESSION', bullets: [
+    'Cloudflare Pages now deploys only after the 18-scenario smoke suite passes; CPU-only CI gets a longer NAVAL_BATTLE budget, a 15 s boot-time gate, a cold-boot download-order check and a p95 frame-time readout.',
+    'Leaderboard submissions are checked for plausible time/score/kill caps and valid replay tokens, with double-submit dedupe. Cloud profile writes now require a per-browser 128-bit secret so a guessed sync ID cannot overwrite another pilot.',
+    'Touch-only and low-memory devices start in LOW graphics with tighter texture anisotropy; UTF-8 mojibake is fixed in the roadmap/wet-deck sources and now fails CI automatically.',
     'Long-term immutable caching (_headers) paired with automatic content-hash ?v= stamping eliminates repeat-visit revalidation and guarantees every module loads once.',
     'Early <head> prefetch + modulepreload hints start downloading the selected jet and archipelago terrain immediately alongside JS parsing, while terrain decoding runs off-thread in a Web Worker.',
     'Self-hosted WOFF2 fonts, minified Three.js r160, and Meshopt + WebP compression on the F-22A airframe (2.43 MB -> 0.74 MB) and glass cockpit (3.76 MB -> 0.85 MB) cut cold-boot payload further.'
