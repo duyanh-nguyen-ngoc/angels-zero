@@ -539,13 +539,13 @@
 <link rel="modulepreload" href="./src/drones.js?v=5887898c" />
 <link rel="modulepreload" href="./src/eject.js?v=956f2679" />
 <link rel="modulepreload" href="./src/erosion.js?v=710646bd" />
-<link rel="modulepreload" href="./src/flight.js?v=ee1cd97e" />
+<link rel="modulepreload" href="./src/flight.js?v=c8c7130f" />
 <link rel="modulepreload" href="./src/freeflight.js?v=f99f431b" />
 <link rel="modulepreload" href="./src/freelook.js?v=cc9a66c2" />
 <link rel="modulepreload" href="./src/gear.js?v=6decdf2b" />
 <link rel="modulepreload" href="./src/geography.js?v=6e5a7d28" />
-<link rel="modulepreload" href="./src/gforce.js?v=9b50656f" />
-<link rel="modulepreload" href="./src/gforceShader.js?v=4e8ffec8" />
+<link rel="modulepreload" href="./src/gforce.js?v=c7f53b6d" />
+<link rel="modulepreload" href="./src/gforceShader.js?v=e062e666" />
 <link rel="modulepreload" href="./src/gorgesites.js?v=4caeb8d7" />
 <link rel="modulepreload" href="./src/hud.js?v=54cc8424" />
 <link rel="modulepreload" href="./src/input_ext.js?v=1f1d00fe" />
@@ -555,9 +555,9 @@
 <link rel="modulepreload" href="./src/maps.js?v=50cb4b9b" />
 <link rel="modulepreload" href="./src/missions.js?v=85df9de9" />
 <link rel="modulepreload" href="./src/noise.js?v=6d065a5a" />
-<link rel="modulepreload" href="./src/nvg.js?v=a8d1f98e" />
+<link rel="modulepreload" href="./src/nvg.js?v=d21907ce" />
 <link rel="modulepreload" href="./src/ocean.js?v=5da6fe1c" />
-<link rel="modulepreload" href="./src/patchnotes.js?v=ed10f90a" />
+<link rel="modulepreload" href="./src/patchnotes.js?v=520f1ce0" />
 <link rel="modulepreload" href="./src/profile.js?v=c94b37d6" />
 <link rel="modulepreload" href="./src/profile_sync.js?v=feca3eb4" />
 <link rel="modulepreload" href="./src/radio.js?v=8d5eff09" />
@@ -960,7 +960,7 @@ import { createLivery } from './src/livery.js?v=aa0191b6';
 import { createGear, GEAR_H, GEAR_PTS, GEAR_UNITS, setGearPoints } from './src/gear.js?v=6decdf2b';
 import { createAtmosphere, PRESETS } from './src/atmosphere.js?v=46626290';
 import { createCanopyFX } from './src/canopy.js?v=d22b17ca';
-import { createNVG } from './src/nvg.js?v=a8d1f98e';
+import { createNVG } from './src/nvg.js?v=d21907ce';
 import { createWorld, WORLD, CORE } from './src/world.js?v=a3d3dd4f';
 import { mulberry32, createNoise2D, fbm } from './src/noise.js?v=6d065a5a';
 import { loadTerrainPack, loadTerrainMeta } from './src/terrainpack.js?v=b20438d5';
@@ -970,7 +970,7 @@ import { createFreeLook } from './src/freelook.js?v=cc9a66c2';
 import { createCanopyGlass } from './src/canopyglass.js?v=596d4aeb';
 import { DIFFICULTY_PRESETS, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from './src/difficulty.js?v=99f3cb09';
 import { SPW, SQUADRON, MODES, ROLES, ROLE_LABELS, loadSPW, saveSPW, loadLivery, saveLivery, loadMode, saveMode, loadRoles, saveRoles } from './src/loadout.js?v=50e8bb23';
-import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=ed10f90a';
+import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=520f1ce0';
 import { RADIO_LINES, RADIO_BY_EVENT, RADIO_SPEAKERS, RADIO_HERO, RADIO_EVENTS } from './src/radioScript.js?v=2f05327f';
 import { createTelemetry, EV, EV_MAX } from './src/telemetry.js?v=5a0b684b';
 import { createRadioQueue } from './src/radioQueue.js?v=26851b63';
@@ -985,8 +985,8 @@ import { createTraining } from './src/training.js?v=09136de6';
 import { createInputExt } from './src/input_ext.js?v=1f1d00fe';
 import { createOcean } from './src/ocean.js?v=5da6fe1c';
 import { createWingmenFlight } from './src/wingmen.js?v=5fdcf826';
-import { createFlightPhysics } from './src/flight.js?v=ee1cd97e';
-import { createGForce } from './src/gforce.js?v=9b50656f';
+import { createFlightPhysics } from './src/flight.js?v=c8c7130f';
+import { createGForce } from './src/gforce.js?v=c7f53b6d';
 
 const Q = new URLSearchParams(location.search);
 // Persistent pilot record (localStorage `angels_zero_profile`) + live F-15C livery painter (set on GLB load).

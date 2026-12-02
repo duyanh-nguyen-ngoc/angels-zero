@@ -4,8 +4,8 @@ export function createFlightPhysics(THREE, env) {
   const E = env;
   // Pre-AoA-coupling velocity + preallocated tick context: the aerodynamic
   // rotation of the velocity vector must not register as a G onset / over-G.
-  const _gPreVel = new THREE.Vector3();
-  const _gTickCtx = { active: false, onGround: false, overrideG: 0, velocity: _gPreVel, gFelt: 0 };
+  const _gAeroAcc = new THREE.Vector3();
+  const _gTickCtx = { active: false, onGround: false, overrideG: 0, aeroAcc: _gAeroAcc, gFelt: 0 };
   const { state, combat, combatSys, cat, carrier, man, roll, waveoff, autoland, mouse, keys, kbAxis, gforce, weather, world, rq, tele, vfx, audio, AC, AX_X, AX_Y, AX_Z, _dq, _fwd, _up, _right, _vdir, _force, _lift, _side, _aero, _nose, _fw, _ilsRight, _ilsE, _ilsQ, _lp, _qInv, _carrierVel, updateAutoland, updateWingCat, catTick, updateCarrierOp, updateGround, updateStickAxes, rudderInput, rotateBody, airDensity, storeCounts, aircraftMass, liftCoefficient, onMach1, ilsVisible, toggleGear, sinkFactor, onTouchdown, radioEvent, onSfx, groundLevel, lowestWheelY, touchdownCheck, enterGround, triggerEject, awardManeuver, updateAirbrake, updateThrottle, configDrag, ceilThrustK, shaped, BASE_MASS, WING_AREA, GRAVITY, INERTIA, CL_ALPHA, CL0, CD0, K_INDUCED, CY_BETA, STALL_AOA, ALPHA_LIMIT, ALPHA_MIN, AOA_COUPLE, AOA_COUPLE_PSM, PSM_KT, PSM_PITCH_K, PSM_YAW_K, PSM_DRAG_K, APEX_FY, APEX_KT, APEX_AUTH_MIN, Q_REF, THRUST_DRY, THRUST_AB, ICE_CLOUD_T, ICE_FROST_T, ICE_WARN_T, ICE_BUILD_S, ICE_MELT_S, ICE_AB_MELT_K, ICE_CTRL_LOSS, ICE_DRAG_K, gsys, D2R, TRAP_X, TRAP_DY, TRAP_KT, TRAP_PITCH, SUPER_M, WR_A0, WR_A1, WR_AMP_MIN, WR_AMP_MAX, WR_FREQ, WR_DAMP_STICK, ROLL_RATE, SINGLE_ENGINE_K, GEAR_TRAVEL, BASE_VS_MAX, BASE_LAT_TOL, CENTERLINE_K, AUTOBRAKE_DECEL, GEAR_H, aoaHoldDeg, aoaHoldDur, spdHold, simTime, flightMode, iceCloudUntil, DEBUG, Q, nogloc, kbActive } = env;
 
 function updatePhysics(dt) {
@@ -414,7 +414,8 @@ function updatePhysics(dt) {
   if (weather && weather.current.turb > 0.01) _force.addScaledVector(_up, weather.gust.g * W);
   state.velocity.addScaledVector(_force, dt / mass);
 
-  _gPreVel.copy(state.velocity);   // measurement snapshot before AoA coupling / spin bleed
+  // Exact non-gravitational world acceleration (specific force) before AoA coupling / spin bleed.
+  _gAeroAcc.copy(_force); _gAeroAcc.y += W; _gAeroAcc.divideScalar(mass);
   // ---- decoupled AoA: rate-limit the turn of the velocity vector toward the nose.
   // Normal coupling is fast (small AoA); PSM slows it to 0.32 /s so the jet keeps
   // flying belly-first on inertia and the nose can pass vertical.

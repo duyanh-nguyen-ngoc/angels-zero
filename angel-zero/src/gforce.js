@@ -14,13 +14,13 @@ export function createGForce(THREE, env) {
   let seeded = false;
 
   const TUNE = {
-    ROOKIE: { delay: 0.3, gloc: false },
-    NORMAL: { delay: 0.6, gloc: true },
-    ACE: { delay: 0.9, gloc: true }
+    ROOKIE: { delay: 0.15, gloc: false },
+    NORMAL: { delay: 0.25, gloc: true },
+    ACE: { delay: 0.45, gloc: true }
   };
-  const GLOC_T = 6.0, GLOC_WAKE_S = 1.2, GLOC_EXTRA = 4.0;
-  const AGSM_RAMP = 0.35, AGSM_DECAY = 1.5;
-  const STAMINA_DRAIN = 0.011, PERFUSION_DRAIN = 0.045, ONSET_CAP = 1.25;
+  const GLOC_T = 3.0, GLOC_WAKE_S = 0.8, GLOC_EXTRA = 0;
+  const AGSM_RAMP = 0.20, AGSM_DECAY = 1.0;
+  const STAMINA_DRAIN = 0.0055, PERFUSION_DRAIN = 0.022, ONSET_CAP = 1.10;
 
   const gf = {
     gX: 0, gY: 0, gZ: 1, gZRaw: 1, gFelt: 1, onset: 0,
@@ -45,8 +45,23 @@ export function createGForce(THREE, env) {
   function resetVelocity() { seeded = false; }
 
   function measure(dt, ctx) {
+    if (dt < 1e-4) return;
+    if (ctx.aeroAcc) {
+      // Exact specific force from flight.js (zero AoA-coupling spike).
+      const k = 1 - Math.exp(-dt / 0.06);
+      _aF.x += (ctx.aeroAcc.x - _aF.x) * k;
+      _aF.y += (ctx.aeroAcc.y - _aF.y) * k;
+      _aF.z += (ctx.aeroAcc.z - _aF.z) * k;
+      _tmp.copy(_aF).divideScalar(9.81);
+      _tmp.applyQuaternion(_qInv.copy(state.quaternion).invert());
+      const prev = gf.gZ;
+      gf.gX = _tmp.x; gf.gZRaw = _tmp.y; gf.gZ = _tmp.y; gf.gY = -_tmp.z;
+      const rawOnset = (gf.gZ - prev) / dt;
+      gf.onset += (clamp(rawOnset, -60, 60) - gf.onset) * Math.min(1, dt / 0.08);
+      return;
+    }
     const vel = ctx.velocity || state.velocity;
-    if (!seeded || dt < 1e-4) { _vPrev.copy(vel); seeded = true; return; }
+    if (!seeded) { _vPrev.copy(vel); seeded = true; return; }
     _a.copy(vel).sub(_vPrev);
     const dv = _a.length();
     if (dv > 40 || dv / dt > 30 * G_VEC.length()) {
@@ -99,38 +114,38 @@ export function createGForce(THREE, env) {
     // the pilot is pre-straining, so the onset delay does not apply.
     const gz = gf.gZ, mag = Math.abs(gz), highG = !!state.highG || !!ctx.overrideG;
     if (active) {
-      // G-suit + automatic AGSM (Shift is a pre-strain: no onset delay).
-      if (gz > 2.5) gf.suit = Math.min(1, gf.suit + dt / 0.5);
+      // G-suit + automatic AGSM (forgiving arcade curve; Shift pre-strains immediately).
+      if (gz > 2.5) gf.suit = Math.min(1, gf.suit + dt / 0.25);
       else if (gz < 2.0) gf.suit = Math.max(0, gf.suit - dt / 0.6);
-      const wantStrain = agsmMode === 'hold' || (agsmMode !== 'off' && gz > 4.0);
+      const wantStrain = agsmMode === 'hold' || (agsmMode !== 'off' && gz > 5.0);
       if (wantStrain) {
         gf.agsmT += dt;
         if (agsmMode === 'hold' || highG || gf.agsmT >= tune.delay) gf.agsm = Math.min(1, gf.agsm + dt / AGSM_RAMP);
       } else {
-        if (gz < 3.0) gf.agsmT = 0;
+        if (gz < 3.5) gf.agsmT = 0;
         gf.agsm = Math.max(0, gf.agsm - AGSM_DECAY * dt);
       }
-      if (mag > 3.5) gf.stamina = Math.max(0, gf.stamina - STAMINA_DRAIN * (mag - 3.5) * (0.5 + 0.5 * gf.agsm) * (highG ? 1.3 : 1) * dt);
-      else if (mag < 2.2) gf.stamina = Math.min(1, gf.stamina + 0.07 * dt);
+      if (mag > 5.5) gf.stamina = Math.max(0, gf.stamina - STAMINA_DRAIN * (mag - 5.5) * (0.5 + 0.5 * gf.agsm) * (highG ? 1.15 : 1) * dt);
+      else if (mag < 4.5) gf.stamina = Math.min(1, gf.stamina + 0.18 * dt);
     } else {
       gf.suit = Math.max(0, gf.suit - dt / 0.6);
       gf.agsm = Math.max(0, gf.agsm - AGSM_DECAY * dt);
-      gf.stamina = Math.min(1, gf.stamina + 0.07 * dt);
+      gf.stamina = Math.min(1, gf.stamina + 0.18 * dt);
     }
 
-    // Push-pull: after negative G the +Gz tolerance is briefly reduced.
-    if (gz < -1.0) gf.pushPull = clamp(gf.pushPull + 0.3 * (-gz - 1) * dt, 0, 1.25);
-    else gf.pushPull = Math.max(0, gf.pushPull - dt / 8);
-    // The G-suit is worth ~2 G of protection; together with AGSM this keeps a
-    // fresh pilot conscious through 9 G for the intended 11-14 s window.
-    gf.tolerance = 4.2 + 2.0 * gf.suit + 2.2 * gf.agsm * (0.35 + 0.65 * gf.stamina) - 1.2 * smooth(gf.pushPull, 1.0, 1.25);
+    // Push-pull: gentle penalty only after strong negative G (< -2.0 G).
+    if (gz < -2.0) gf.pushPull = clamp(gf.pushPull + 0.25 * (-gz - 2.0) * dt, 0, 1.25);
+    else gf.pushPull = Math.max(0, gf.pushPull - dt / 5);
+    // Arcade-friendly tolerance (~9.6 G fresh, ~8.6 G tired, ~7.8 G pre-AGSM):
+    // normal dogfight turns & consecutive rolls never grey out.
+    gf.tolerance = 6.2 + 1.6 * gf.suit + 1.8 * gf.agsm * (0.45 + 0.55 * gf.stamina) - 0.6 * smooth(gf.pushPull, 1.0, 1.25);
 
     // Perfusion.
     const onsetK = 1 + (ONSET_CAP - 1) * smooth(Math.abs(gf.onset), 1.5, 6);
     if (active && gz > gf.tolerance) gf.perfusion -= PERFUSION_DRAIN * (gz - gf.tolerance) * onsetK * dt;
-    else if (active && gz < -1.5) gf.perfusion += 0.12 * (-1.5 - gz) * dt;
+    else if (active && gz < -2.5) gf.perfusion += 0.06 * (-2.5 - gz) * dt;
     else {
-      const rate = gf.perfusion < 1 ? (gz > 3 ? 0.11 : 0.22) : 0.18;
+      const rate = gf.perfusion < 1 ? (gz > 5 ? 0.25 : 0.45) : 0.35;
       gf.perfusion += clamp(1 - gf.perfusion, -rate * dt, rate * dt);
     }
     gf.perfusion = clamp(gf.perfusion, 0, 1.5);
@@ -168,9 +183,9 @@ export function createGForce(THREE, env) {
     // Control authority / free look.
     if (gf.phase === 'GLOC') gf.pilotK = 0;
     else if (gf.phase === 'WAKE') gf.pilotK = lerp(0.2, 1, clamp((GLOC_WAKE_S - gf.wakeT) / 2.5, 0, 1));
-    else gf.pilotK = lerp(0.35, 1, smooth(gf.perfusion, 0.25, 0.55));
+    else gf.pilotK = lerp(0.65, 1, smooth(gf.perfusion, 0.25, 0.60));
     gf.pilotK *= 1 - 0.3 * gf.redout;
-    gf.lookScale = gf.phase === 'GLOC' ? 0 : lerp(1, 0.2, smooth(gz, 2.5, 7));
+    gf.lookScale = gf.phase === 'GLOC' ? 0 : lerp(1, 0.45, smooth(gz, 4.0, 8.5));
 
     // Back-compat aliases (consumers keep working unchanged).
     state.gLoad = gf.gZ;

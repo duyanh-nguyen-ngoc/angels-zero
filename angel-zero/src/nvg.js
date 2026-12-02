@@ -12,7 +12,7 @@
 //      (dual-tube binocular mask in the cockpit view).
 // The 2D HUD canvas sits above the WebGL canvas, so symbology stays razor-sharp.
 
-import { GForceShader } from './gforceShader.js?v=4e8ffec8';
+import { GForceShader } from './gforceShader.js?v=e062e666';
 
 export const BLOOM_THRESHOLD = 0.88;
 

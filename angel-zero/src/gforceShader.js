@@ -24,10 +24,10 @@ export const GForceShader = {
       float d = length(p) / (0.5 * length(vec2(uAspect, 1.0)));
       vec4 s = texture2D(tDiffuse, vUv); vec3 c = s.rgb;
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-      float grey = 1.0 - smoothstep(0.40, 0.85, uPerfusion);
-      float tun = 1.0 - smoothstep(0.27, 0.70, uPerfusion);
+      float grey = 1.0 - smoothstep(0.35, 0.72, uPerfusion);
+      float tun = 1.0 - smoothstep(0.24, 0.55, uPerfusion);
       c = mix(c, vec3(l), grey * uStrength);
-      c *= 1.0 - 0.30 * grey * uStrength;
+      c *= 1.0 - 0.20 * grey * uStrength;
       float r0 = mix(1.25, 0.08, tun) - 0.04 * uPulse;
       float vig = smoothstep(r0 - 0.30, r0 + 0.02, d);
       c *= 1.0 - vig * clamp(tun * 1.15, 0.0, 1.0) * uStrength;

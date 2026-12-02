@@ -3,6 +3,10 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.31', title: 'FORGIVING ARCADE G-FORCE TUNING', bullets: [
+    'Fixed phantom AoA-coupling G spikes by reading exact aerodynamic acceleration directly from the flight model.',
+    'Retuned G tolerance (~9.6 G fresh), stamina drain, and recovery so consecutive rolls and hard dogfight turns stay responsive without abrupt blackouts.'
+  ] },
   { version: 'v1.2.30', title: 'REALISTIC PILOT G-FORCE SYSTEM', bullets: [
     'Load factor is now measured from actual airframe acceleration, with structural limits scaled by external bomb stores; a clean jet keeps the full 9 G envelope.',
     'Pilot stamina, G-suit, anti-G straining and perfusion-based greyout, tunnel, redout and G-LOC replace the old single strain counter, with difficulty-scaled reaction times.',
