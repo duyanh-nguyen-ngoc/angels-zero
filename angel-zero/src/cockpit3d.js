@@ -11,9 +11,12 @@
 // The camera rides inside the rig with spring-loaded head inertia (<= 14 px).
 
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { createHeadLook } from './headlook.js?v=e613ab26';
 
 export function createCockpit3D(THREE, env) {
   const { scene, camera, renderer, sunLight, sunDir, envTex, state: S, combat: C } = env;
+  const headLook = createHeadLook(THREE);
+  const _hlCtx = { bank: 0, rollRate: 0, pitchRate: 0, gZ: 1, barrelRoll: false, suppress: false, aimLockK: 0 };
   const D2R = Math.PI / 180;
   const clamp = THREE.MathUtils.clamp, smooth = THREE.MathUtils.smoothstep;
   const FONT = "'Share Tech Mono', 'Consolas', monospace";
@@ -1233,13 +1236,15 @@ export function createCockpit3D(THREE, env) {
     const tRoll = clamp(-S.rollRate * rollGain, -MAX_ROLL_LAG, MAX_ROLL_LAG);
     head.roll += (tRoll - head.roll) * ex(S.barrelRoll ? 5.5 : 8.5);
 
-    // Look-into-turn: banked (> 15 deg) and pulling -> eyes lift toward the turn apex
-    // through the upper canopy and swing toward the low wing.
-    const bankAbs = Math.abs(S.bank);
-    const pull = clamp(S.pitchRate / 1.2, 0, 1);
-    const lookK = smooth(bankAbs, 15 * D2R, 60 * D2R) * pull;
-    head.look += (lookK * LOOK_PITCH - head.look) * ex(3.5);
-    head.lookYaw += (Math.sign(S.bank) * lookK * LOOK_YAW - head.lookYaw) * ex(3.5);
+    // Automatic look-into-turn & roll look-up (no Alt required; aim-safe suppression).
+    _hlCtx.bank = S.bank; _hlCtx.rollRate = S.rollRate; _hlCtx.pitchRate = S.pitchRate;
+    _hlCtx.gZ = S.gf ? S.gf.gZ : S.gLoad; _hlCtx.barrelRoll = !!S.barrelRoll;
+    _hlCtx.suppress = !!(S.onGround || (S.gf && S.gf.phase === 'GLOC') || C.gunFiring ||
+      (env.isAutoLook && !env.isAutoLook()) || (env.isFreeLookActive && env.isFreeLookActive()));
+    _hlCtx.aimLockK = env.getAimLockK ? env.getAimLockK() : 0;
+    headLook.update(dt, _hlCtx);
+    head.look = headLook.state.pitch;
+    head.lookYaw = headLook.state.yaw;
     // Quick yaw/pitch twitch from rate changes; G slump now lives in gsys head rig.
     const tPitch = clamp(-S.pitchRate * 0.02, -0.05, 0.03);
     head.pitch += (tPitch - head.pitch) * ex(9);
@@ -1250,7 +1255,7 @@ export function createCockpit3D(THREE, env) {
     const airbrake = S.throttle < 0.12 && S.afterburner < 0.05 ? 1 : 0;
     const gh = S.gHead;                                      // preallocated by gsys
     _offT.set(
-      clamp(S.rollRate * 0.026 + S.yawRate * 0.05, -0.09, 0.09) + gh.x,            // lateral sway + G head
+      clamp(S.rollRate * 0.026 + S.yawRate * 0.05, -0.09, 0.09) + gh.x + headLook.state.leanX, // lateral sway + G head + turn peek
       gh.y,                                                                          // G slump from gsys
       0.05 * S.afterburner - 0.05 * airbrake + gh.z
     );
@@ -1361,6 +1366,7 @@ export function createCockpit3D(THREE, env) {
     get head() {
       return { roll: +(head.roll / D2R).toFixed(1), lookPitch: +(head.look / D2R).toFixed(1), lookYaw: +(head.lookYaw / D2R).toFixed(1),
         off: head.off.toArray().map(v => +v.toFixed(3)) };
-    }
+    },
+    get headLook() { return headLook.state; }
   };
 }

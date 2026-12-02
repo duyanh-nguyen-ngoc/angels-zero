@@ -3,6 +3,10 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.32', title: 'DYNAMIC COCKPIT TURN & ROLL HEAD LOOK', bullets: [
+    'Pilots now automatically glance toward the turn direction on roll-in and look up through the upper canopy during banked pulls, barrel rolls, and inverted maneuvers — no Alt hold required.',
+    'Head tracking smoothly centers when firing guns, lining up a boresight target, using manual Free Look / Padlock, or can be toggled via [ AUTO LOOK: ON / OFF ].'
+  ] },
   { version: 'v1.2.31', title: 'FORGIVING ARCADE G-FORCE TUNING', bullets: [
     'Fixed phantom AoA-coupling G spikes by reading exact aerodynamic acceleration directly from the flight model.',
     'Retuned G tolerance (~9.6 G fresh), stamina drain, and recovery so consecutive rolls and hard dogfight turns stay responsive without abrupt blackouts.'

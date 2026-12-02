@@ -12,11 +12,14 @@
 
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { createHeadLook } from './headlook.js?v=e613ab26';
 
 const COCKPIT_GLB = 'assets/f22_cockpit.glb?v=a29f0d6b';
 
 export function createCockpitF22(THREE, env) {
   const { scene, camera, sunLight, state: S, combat: C } = env;
+  const headLook = createHeadLook(THREE);
+  const _hlCtx = { bank: 0, rollRate: 0, pitchRate: 0, gZ: 1, barrelRoll: false, suppress: false, aimLockK: 0 };
   const D2R = Math.PI / 180;
   const clamp = THREE.MathUtils.clamp, smooth = THREE.MathUtils.smoothstep;
   const FONT = "'Share Tech Mono', 'Consolas', monospace";
@@ -461,17 +464,21 @@ export function createCockpitF22(THREE, env) {
     const tRoll = clamp(-S.rollRate * rollGain, -MAX_ROLL_LAG, MAX_ROLL_LAG);
     head.roll += (tRoll - head.roll) * ex(S.barrelRoll ? 5.5 : 8.5);
 
-    const bankAbs = Math.abs(S.bank), pull = clamp(S.pitchRate / 1.2, 0, 1);
-    const lookK = smooth(bankAbs, 15 * D2R, 60 * D2R) * pull;
-    head.look += (lookK * LOOK_PITCH - head.look) * ex(3.5);
-    head.lookYaw += (Math.sign(S.bank) * lookK * LOOK_YAW - head.lookYaw) * ex(3.5);
+    _hlCtx.bank = S.bank; _hlCtx.rollRate = S.rollRate; _hlCtx.pitchRate = S.pitchRate;
+    _hlCtx.gZ = S.gf ? S.gf.gZ : S.gLoad; _hlCtx.barrelRoll = !!S.barrelRoll;
+    _hlCtx.suppress = !!(S.onGround || (S.gf && S.gf.phase === 'GLOC') || C.gunFiring ||
+      (env.isAutoLook && !env.isAutoLook()) || (env.isFreeLookActive && env.isFreeLookActive()));
+    _hlCtx.aimLockK = env.getAimLockK ? env.getAimLockK() : 0;
+    headLook.update(dt, _hlCtx);
+    head.look = headLook.state.pitch;
+    head.lookYaw = headLook.state.yaw;
     head.pitch += (clamp(-S.pitchRate * 0.02, -0.05, 0.03) - head.pitch) * ex(9);
     head.yaw += (clamp(-S.yawRate * 0.05, -0.04, 0.04) - head.yaw) * ex(9);
 
     const airbrake = S.throttle < 0.12 && S.afterburner < 0.05 ? 1 : 0;
     const gh = S.gHead;
     _offT.set(
-      clamp(S.rollRate * 0.026 + S.yawRate * 0.05, -0.09, 0.09) + gh.x,
+      clamp(S.rollRate * 0.026 + S.yawRate * 0.05, -0.09, 0.09) + gh.x + headLook.state.leanX,
       gh.y,
       0.05 * S.afterburner - 0.05 * airbrake + gh.z
     );
@@ -535,6 +542,7 @@ export function createCockpitF22(THREE, env) {
     get head() {
       return { roll: +(head.roll / D2R).toFixed(1), lookPitch: +(head.look / D2R).toFixed(1), lookYaw: +(head.lookYaw / D2R).toFixed(1),
         off: head.off.toArray().map(v => +v.toFixed(3)) };
-    }
+    },
+    get headLook() { return headLook.state; }
   };
 }

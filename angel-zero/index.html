@@ -547,6 +547,7 @@
 <link rel="modulepreload" href="./src/gforce.js?v=c7f53b6d" />
 <link rel="modulepreload" href="./src/gforceShader.js?v=e062e666" />
 <link rel="modulepreload" href="./src/gorgesites.js?v=4caeb8d7" />
+<link rel="modulepreload" href="./src/headlook.js?v=e613ab26" />
 <link rel="modulepreload" href="./src/hud.js?v=54cc8424" />
 <link rel="modulepreload" href="./src/input_ext.js?v=1f1d00fe" />
 <link rel="modulepreload" href="./src/leaderboard.js?v=e16399c7" />
@@ -557,7 +558,7 @@
 <link rel="modulepreload" href="./src/noise.js?v=6d065a5a" />
 <link rel="modulepreload" href="./src/nvg.js?v=d21907ce" />
 <link rel="modulepreload" href="./src/ocean.js?v=5da6fe1c" />
-<link rel="modulepreload" href="./src/patchnotes.js?v=520f1ce0" />
+<link rel="modulepreload" href="./src/patchnotes.js?v=7070b843" />
 <link rel="modulepreload" href="./src/profile.js?v=c94b37d6" />
 <link rel="modulepreload" href="./src/profile_sync.js?v=feca3eb4" />
 <link rel="modulepreload" href="./src/radio.js?v=8d5eff09" />
@@ -757,6 +758,7 @@
           <button class="mute" id="cinematicBtn" type="button" aria-pressed="true">[ CINEMATIC: ON ]</button>
           <button class="mute" id="gfxBtn" type="button" title="AUTO adapts resolution, sky rays and water reflections to hold the frame rate">[ GRAPHICS: AUTO ]</button>
           <button class="mute" id="autolandKeyBtn" type="button" aria-pressed="true" title="When OFF, pressing L only toggles landing gear and never triggers autoland">[ L AUTOLAND: ON ]</button>
+          <button class="mute" id="autoLookBtn" type="button" aria-pressed="true" title="Automatically glance into turns and look up during rolls">[ AUTO LOOK: ON ]</button>
         </div>
         <div class="btns">
           <button class="secondary-btn" id="restartBtn" type="button">[ RESTART MISSION ]</button>
@@ -948,8 +950,8 @@ import { createStormFX } from './src/stormfx.js?v=11e4310b';
 import { createWetDeck } from './src/wetdeck.js?v=287119cf';
 import { createBlastFX } from './src/blastfx.js?v=826b1ced';
 import { createHUD } from './src/hud.js?v=54cc8424';
-import { createCockpit3D } from './src/cockpit3d.js?v=e1160559';
-import { createCockpitF22 } from './src/cockpit_f22.js?v=9e24d55b';
+import { createCockpit3D } from './src/cockpit3d.js?v=64c7e430';
+import { createCockpitF22 } from './src/cockpit_f22.js?v=5ee3b1ac';
 import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=ed6891e7';
 import { createEjection } from './src/eject.js?v=956f2679';
 import { createAudio } from './src/audio.js?v=08de3bc6';
@@ -970,7 +972,7 @@ import { createFreeLook } from './src/freelook.js?v=cc9a66c2';
 import { createCanopyGlass } from './src/canopyglass.js?v=596d4aeb';
 import { DIFFICULTY_PRESETS, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from './src/difficulty.js?v=99f3cb09';
 import { SPW, SQUADRON, MODES, ROLES, ROLE_LABELS, loadSPW, saveSPW, loadLivery, saveLivery, loadMode, saveMode, loadRoles, saveRoles } from './src/loadout.js?v=50e8bb23';
-import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=520f1ce0';
+import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=7070b843';
 import { RADIO_LINES, RADIO_BY_EVENT, RADIO_SPEAKERS, RADIO_HERO, RADIO_EVENTS } from './src/radioScript.js?v=2f05327f';
 import { createTelemetry, EV, EV_MAX } from './src/telemetry.js?v=5a0b684b';
 import { createRadioQueue } from './src/radioQueue.js?v=26851b63';
@@ -5211,6 +5213,19 @@ blast = createBlastFX(THREE, { scene, camera, terrainHeight, sunDir: SUN_DIR, wi
   setAutolandKey(autolandKeyOn);
   if (alBtn) alBtn.addEventListener('click', () => setAutolandKey(!autolandKeyOn));
 }
+let autoLookOn = true;
+{
+  const HL_KEY = 'angelsZero_autoLook';
+  try { const sv = localStorage.getItem(HL_KEY); if (sv !== null) autoLookOn = sv !== '0'; } catch (e) { /* ignore */ }
+  const hlBtn = document.getElementById('autoLookBtn');
+  const setAutoLook = on => {
+    autoLookOn = !!on;
+    if (hlBtn) { hlBtn.textContent = autoLookOn ? '[ AUTO LOOK: ON ]' : '[ AUTO LOOK: OFF ]'; hlBtn.setAttribute('aria-pressed', autoLookOn ? 'true' : 'false'); }
+    try { localStorage.setItem(HL_KEY, autoLookOn ? '1' : '0'); } catch (e) { /* ignore */ }
+  };
+  setAutoLook(autoLookOn);
+  if (hlBtn) hlBtn.addEventListener('click', () => setAutoLook(!autoLookOn));
+}
 // ---- v1.2.11 GRAPHICS: AUTO / HIGH / LOW + adaptive quality (optimize-threejs-games) ----
 //   HIGH  DPR <= 1.5 (1.25 mobile), planar reflections, 32-sample sky rays, distortion.
 //   LOW   DPR 1.0, reflections / sky rays / distortion off.
@@ -5599,9 +5614,22 @@ modeBtn.addEventListener('click', e => {
 });
 syncModeUI();
 
+const _hlAimVec = new THREE.Vector3(), _hlFwd = new THREE.Vector3();
+const COS_AIM_10 = Math.cos(10 * Math.PI / 180), COS_AIM_18 = Math.cos(18 * Math.PI / 180);
+function getAimLockK() {
+  const tg = combat.designated;
+  if (!tg || !tg.alive || !tg.pos) return 0;
+  _hlAimVec.copy(tg.pos).sub(state.position);
+  const d2 = _hlAimVec.lengthSq();
+  if (d2 < 1) return 1;
+  _hlAimVec.divideScalar(Math.sqrt(d2));
+  _hlFwd.set(0, 0, -1).applyQuaternion(state.quaternion);
+  return THREE.MathUtils.smoothstep(_hlFwd.dot(_hlAimVec), COS_AIM_18, COS_AIM_10);
+}
 const cockpitOpts = { scene, camera, renderer, sunLight, sunDir: SUN_DIR, envTex, state, combat,
   missiles, STALL_AOA, debug: DEBUG, getEnemies: () => combatSys.enemies,
-  getWingmen: () => wingmen, getStrikeTargets: () => combatSys.strikeTargets };
+  getWingmen: () => wingmen, getStrikeTargets: () => combatSys.strikeTargets,
+  isAutoLook: () => autoLookOn, isFreeLookActive: () => freeLook.active || pad.held || pad.k > 0.02, getAimLockK };
 const cockpit = AC.id === 'F22A' ? createCockpitF22(THREE, cockpitOpts) : createCockpit3D(THREE, cockpitOpts);
 cockpit.setFreeLook(freeLook.view);
 if (DEBUG && Q.has('mfdpage')) {
@@ -6870,6 +6898,7 @@ if (DEBUG) {
     killSub: i => combatSys.killSub(i), killSite: i => combatSys.killSite(i), forceSalvo: () => combatSys.forceSalvo(),
     get siteOn() { return combatSys.siteOn; },
     get waveoff() { return waveoff; }, triggerWaveOff, onBuzz,
+    get headLook() { return cockpit.headLook || null; },
     buzz: { tower: 0, jet: 0 },
     radioEvent, get radioEvents() { return Object.keys(RADIO_BY_EVENT); }, get radioQueue() { return rq; }, radioPlay, clearBox };
 }
