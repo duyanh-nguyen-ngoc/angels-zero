@@ -170,7 +170,48 @@ export function createCockpitF22(THREE, env) {
       // Screen quads are single primitives named after their node; the glTF mesh
       // may sit one level below the node, so check the parent name too.
       const scr = SCREENS[o.name] || (o.parent && SCREENS[o.parent.name]);
-      if (scr) { o.material = scr.mat; return; }
+      if (scr) {
+        // Meshopt/prune can collapse or strip UVs on untextured Screen_* quads; rebuild
+        // [0, 1] planar UVs from local quad bounds whenever UVs are missing or degenerate.
+        const pos = o.geometry && o.geometry.attributes && o.geometry.attributes.position;
+        const uv = o.geometry && o.geometry.attributes && o.geometry.attributes.uv;
+        let needPlanar = !uv || uv.count < 3;
+        if (!needPlanar) {
+          let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+          for (let i = 0; i < uv.count; i++) {
+            const u = uv.getX(i), v = uv.getY(i);
+            if (u < u0) u0 = u; if (u > u1) u1 = u;
+            if (v < v0) v0 = v; if (v > v1) v1 = v;
+          }
+          const du = u1 - u0, dv = v1 - v0;
+          if (du <= 1e-6 || dv <= 1e-6) needPlanar = true;
+          else if (u0 > 0.01 || u1 < 0.99 || v0 > 0.01 || v1 < 0.99 || !(uv.array instanceof Float32Array)) {
+            const arr = new Float32Array(uv.count * 2);
+            for (let i = 0; i < uv.count; i++) {
+              arr[i * 2] = (uv.getX(i) - u0) / du;
+              arr[i * 2 + 1] = (uv.getY(i) - v0) / dv;
+            }
+            o.geometry.setAttribute('uv', new THREE.BufferAttribute(arr, 2));
+          }
+        }
+        if (needPlanar && pos && pos.count >= 3) {
+          let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+          for (let i = 0; i < pos.count; i++) {
+            const x = pos.getX(i), y = pos.getY(i);
+            if (x < x0) x0 = x; if (x > x1) x1 = x;
+            if (y < y0) y0 = y; if (y > y1) y1 = y;
+          }
+          const dx = Math.max(1e-6, x1 - x0), dy = Math.max(1e-6, y1 - y0);
+          const arr = new Float32Array(pos.count * 2);
+          for (let i = 0; i < pos.count; i++) {
+            arr[i * 2] = (pos.getX(i) - x0) / dx;
+            arr[i * 2 + 1] = (pos.getY(i) - y0) / dy;
+          }
+          o.geometry.setAttribute('uv', new THREE.BufferAttribute(arr, 2));
+        }
+        o.material = scr.mat;
+        return;
+      }
       const m = o.material;
       if (!m || tuned.has(m)) return;
       tuned.add(m);

@@ -3,6 +3,9 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.28', title: 'F-22A GLASS COCKPIT DISPLAY FIX', bullets: [
+    'Fixed blank/solid-color F-22A MFD and UFD cockpit screens by normalizing Meshopt-quantized display quad UVs back to full [0, 1] coordinates.'
+  ] },
   { version: 'v1.2.27', title: 'AIRCRAFT SWITCH & CACHED RELOAD FIX', bullets: [
     'Fixed a cached-reload freeze at 0% when switching between F-22A and F-15C: removed bare-specifier Three.js addon modulepreload links that could race the import map from disk cache.'
   ] },
