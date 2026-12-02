@@ -15,6 +15,10 @@ function sha8(buf) {
   return crypto.createHash('sha1').update(buf).digest('hex').slice(0, 8);
 }
 
+function sha8Text(str) {
+  return sha8(Buffer.from(str.replace(/\r\n/g, '\n'), 'utf8'));
+}
+
 function listFiles(dir, exts, out = []) {
   for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, ent.name);
@@ -97,7 +101,7 @@ for (const f of srcFiles) origContents.set(f, fs.readFileSync(path.join(ROOT, f)
 const working = new Map(origContents);
 let srcHashes = {};
 for (let pass = 0; pass < 4; pass++) {
-  for (const f of srcFiles) srcHashes[f] = sha8(Buffer.from(working.get(f), 'utf8'));
+  for (const f of srcFiles) srcHashes[f] = sha8Text(working.get(f));
   let changed = false;
   for (const f of srcFiles) {
     const next = rewriteContent(f, working.get(f), srcHashes);
@@ -105,9 +109,11 @@ for (let pass = 0; pass < 4; pass++) {
   }
   if (!changed) break;
 }
-for (const f of srcFiles) srcHashes[f] = sha8(Buffer.from(working.get(f), 'utf8'));
+for (const f of srcFiles) srcHashes[f] = sha8Text(working.get(f));
 
-// Build modulepreload block for index.html
+// Build modulepreload block for index.html (preserve host/git EOL style)
+const htmlOrig = working.get('index.html');
+const htmlEol = htmlOrig.includes('\r\n') ? '\r\n' : '\n';
 const preloadLines = ['<!-- MODULEPRELOAD:START -->'];
 for (const v of vendorAddons) preloadLines.push(`<link rel="modulepreload" href="./${v}" />`);
 for (const f of srcFiles) {
@@ -116,13 +122,13 @@ for (const f of srcFiles) {
 }
 preloadLines.push('<!-- MODULEPRELOAD:END -->');
 
-let htmlNext = rewriteContent('index.html', working.get('index.html'), srcHashes);
-htmlNext = htmlNext.replace(/<!-- MODULEPRELOAD:START -->[\s\S]*?<!-- MODULEPRELOAD:END -->/, preloadLines.join('\n'));
+let htmlNext = rewriteContent('index.html', htmlOrig, srcHashes);
+htmlNext = htmlNext.replace(/<!-- MODULEPRELOAD:START -->[\s\S]*?<!-- MODULEPRELOAD:END -->/, preloadLines.join(htmlEol));
 working.set('index.html', htmlNext);
 
 const dirty = [];
 for (const [rel, next] of working) {
-  if (next !== origContents.get(rel)) dirty.push(rel);
+  if (next.replace(/\r\n/g, '\n') !== origContents.get(rel).replace(/\r\n/g, '\n')) dirty.push(rel);
 }
 
 if (CHECK) {
