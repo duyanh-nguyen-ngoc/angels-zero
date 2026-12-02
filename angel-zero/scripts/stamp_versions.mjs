@@ -115,9 +115,12 @@ for (const f of srcFiles) srcHashes[f] = sha8Text(working.get(f));
 const htmlOrig = working.get('index.html');
 const htmlEol = htmlOrig.includes('\r\n') ? '\r\n' : '\n';
 const preloadLines = ['<!-- MODULEPRELOAD:START -->'];
-for (const v of vendorAddons) preloadLines.push(`<link rel="modulepreload" href="./${v}" />`);
+// Only preload modules free of bare 'three' specifiers; cached modulepreload links on
+// reload can evaluate before <script type="importmap"> and throw on bare specifiers.
+preloadLines.push('<link rel="modulepreload" href="./vendor/three/build/three.module.min.js" />');
 for (const f of srcFiles) {
   if (f === 'src/terrain_worker.js') continue;
+  if (/\bfrom\s+['"]three(?:\/|['"])/.test(working.get(f))) continue;
   preloadLines.push(`<link rel="modulepreload" href="./${f}?v=${srcHashes[f]}" />`);
 }
 preloadLines.push('<!-- MODULEPRELOAD:END -->');

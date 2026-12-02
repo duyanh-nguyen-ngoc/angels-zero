@@ -3,6 +3,9 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.27', title: 'AIRCRAFT SWITCH & CACHED RELOAD FIX', bullets: [
+    'Fixed a cached-reload freeze at 0% when switching between F-22A and F-15C: removed bare-specifier Three.js addon modulepreload links that could race the import map from disk cache.'
+  ] },
   { version: 'v1.2.26', title: 'INSTANT REPEAT VISITS, EARLY PREFETCH & F-22A COMPRESSION', bullets: [
     'Cloudflare Pages now deploys only after the 18-scenario smoke suite passes; CPU-only CI gets a longer NAVAL_BATTLE budget, a 15 s boot-time gate, a cold-boot download-order check and a p95 frame-time readout.',
     'Leaderboard submissions are checked for plausible time/score/kill caps and valid replay tokens, with double-submit dedupe. Cloud profile writes now require a per-browser 128-bit secret so a guessed sync ID cannot overwrite another pilot.',
