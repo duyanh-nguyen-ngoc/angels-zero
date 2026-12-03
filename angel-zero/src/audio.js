@@ -1594,6 +1594,18 @@ export function createAudio(opts = {}) {
       o.connect(og).connect(N.body); o.start(at); o.stop(at + 0.1);
     });
   }
+  function bayDoor() {
+    if (!ready || !N.whiteBuf) return;
+    const at = ctx.currentTime;
+    const o = ctx.createOscillator(); o.type = 'triangle';
+    o.frequency.setValueAtTime(92, at); o.frequency.exponentialRampToValueAtTime(52, at + 0.14);
+    const og = gain(0); og.gain.setValueAtTime(0.28, at); og.gain.exponentialRampToValueAtTime(0.001, at + 0.16);
+    o.connect(og).connect(cockpitLP); o.start(at); o.stop(at + 0.18);
+    const src = ctx.createBufferSource(); src.buffer = N.whiteBuf;
+    const bp = filt('bandpass', 2400, 1.5), g = gain(0);
+    g.gain.setValueAtTime(0.22, at + 0.02); g.gain.exponentialRampToValueAtTime(0.001, at + 0.07);
+    src.connect(bp).connect(g).connect(cockpitLP); src.start(at + 0.02, Math.random() * 2); src.stop(at + 0.09);
+  }
   // CLOSE CALL: a bandit missile tearing past the canopy — band-passed noise
   // sweeping 3.2 kHz -> 380 Hz with a Doppler-dropping motor buzz.
   function missileWhoosh() {
@@ -2449,7 +2461,7 @@ export function createAudio(opts = {}) {
     burnerThump, get burnerCount() { return burnerCount; }, get windQuiet() { return N.windQuiet || 1; },
     silenceFlight, get flightSilent() { return !!N.flightSilent; },
     get engineGains() { return N.E ? { out: +N.E.out.gain.value.toFixed(4), choir: +N.E.choir[0].bus.gain.value.toFixed(4), crack: +N.E.crackG.gain.value.toFixed(4), params: N.silenceParams ? N.silenceParams.length : -1 } : null; },
-    tyreChirp, noseThump, shuttleClank,
+    tyreChirp, noseThump, shuttleClank, bayDoor,
     get feelCounts() { return { tyre: tyreCount, nose: noseCount, clank: clankCount }; },    get snapCount() { return N.snapCount || 0; }, get cockpitLP() { return cockpitLP ? cockpitLP.frequency.value : 0; }, get cockpitLPTarget() { return N.cockpitLPTarget || 0; }, get breathGainLevel() { return N.breathGain ? N.breathGain.gain.value : 0; }, get engine() { return N.engineDbg || null; },
     vws: { say: vwsSay }, get vwsLast() { return { ...vwsLast }; }, get sfx() { return { ...sfxState }; },
     incomingMissile(clock) {

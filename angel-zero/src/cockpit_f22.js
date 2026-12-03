@@ -266,6 +266,8 @@ export function createCockpitF22(THREE, env) {
       ctx.fillStyle = '#ff4444'; ctx.fillText('! MISSILE !', 14, 136);
     } else if (S.gLoad > 8) {
       ctx.fillStyle = '#fbbf24'; ctx.fillText('OVER-G WARN', 14, 136);
+    } else if (C.bayOpen > 0.1) {
+      ctx.fillStyle = '#fbbf24'; ctx.fillText('BAY OPEN // RCS', 14, 136);
     } else {
       ctx.fillStyle = '#4ade80'; ctx.fillText('SYS NORMAL', 14, 136);
     }

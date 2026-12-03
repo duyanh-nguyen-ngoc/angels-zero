@@ -141,6 +141,9 @@ export function createCombat(THREE, env) {
   // Bandit seekers: within 3.2 NM, player inside a 22 deg cone off the bandit's nose
   // while the bandit sits in the player's rear hemisphere; ~2.2 s to a full lock.
   const B_LOCK_RANGE = 3.2 * NM, B_CONE = 22 * D2R, B_LOCK_TIME = 2.2, B_SOFT = 0.45;
+  const isF22 = env.aircraft === 'F22A';
+  C.bayOpen = 0;
+  const bayQueue = { active: false, weapon: '', t: 0 };
   const STEALTH_K = env.stealthK || 1, RADAR_LOCK_K = env.radarLockK || 1;
   // Missile guidance quality by lock state at launch.
   const MSL_FULL = { turn: 34 * D2R, fov: 45 * D2R, N: 4.2, noise: 0, tag: 'FULL' };
@@ -1678,11 +1681,12 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     const pFwd = _pFwd.set(0, 0, -1).applyQuaternion(S.quaternion);
     const onSix = pFwd.dot(toPdir) > 0;                              // bandit is behind the player
     const engaging = e.tac === 'ENGAGE' && playerActive && !e.noWeapons;
-    const inCone = engaging && dist < B_LOCK_RANGE * STEALTH_K && Math.acos(clamp(aligned, -1, 1)) < B_CONE && onSix;
+    const effStealth = isF22 ? STEALTH_K + (0.96 - STEALTH_K) * (C.bayOpen || 0) : STEALTH_K;
+    const inCone = engaging && dist < B_LOCK_RANGE * effStealth && Math.acos(clamp(aligned, -1, 1)) < B_CONE && onSix;
     // Player inside thick cloud: the bandit's seeker loses the picture (-1.5/s).
     const hidden = C.playerCloud > CLOUD_T;
     // ALQ-135 jamming + low-observable stealth: bandit radar locks take longer to build.
-    const lockTime = B_LOCK_TIME * (C.ecmState === 'ACTIVE' ? ECM_SLOW : 1) * (e.ace ? 0.6 : 1) / STEALTH_K;
+    const lockTime = B_LOCK_TIME * (C.ecmState === 'ACTIVE' ? ECM_SLOW : 1) * (e.ace ? 0.6 : 1) / effStealth;
     if (e.ace) aceTrail(e, dt);
     // Terrain masking: a ridge / canyon wall above the line of sight blocks the radar
     // (sampled every 0.15 s) -- an established lock breaks at once.
@@ -4017,6 +4021,12 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
   }
   // >UGB with a CCRP solution: holding the pickle arms the automatic release;
   // otherwise it is a CCIP drop now.
+  function fireNow(w) {
+    if (w === 'BOMB') return dropBomb();
+    if (w === 'AAM4') return fireAAM4();
+    if (w === 'QAAM') return fireQAAM();
+    return fireMissile();
+  }
   function fireSelected() {
     if (C.mcfg && C.mcfg.freeFlight) return false;
     if (gunsOnly()) {                                        // weapon-fire handler hard block
@@ -4024,10 +4034,18 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
       say('GUNS ONLY — NO MISSILES', 1.0, '#ffbf3f');
       return false;
     }
-    if (C.weapon === 'BOMB') return dropBomb();
-    if (C.weapon === 'AAM4') return fireAAM4();
-    if (C.weapon === 'QAAM') return fireQAAM();
-    return fireMissile();
+    if (isF22) {
+      const bayKind = (C.weapon === 'BOMB' || C.weapon === 'AAM4') ? 'main' : 'side';
+      if (env.onBayOpen) env.onBayOpen(bayKind);
+      if ((C.bayOpen || 0) < 0.72) {
+        if (!bayQueue.active) {
+          bayQueue.active = true; bayQueue.weapon = C.weapon; bayQueue.t = 0.20;
+          if (env.onSfx) env.onSfx('bay', null, 1);
+        }
+        return true;
+      }
+    }
+    return fireNow(C.weapon);
   }
   function pickleUp() { if (C.ccrpArmed) { C.ccrpArmed = false; say('CCRP SAFE', 0.9, '#ffbf3f'); } }
   function dropBomb() {
@@ -6103,6 +6121,10 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     director.tick(dt);
     updateMissionPhase();
     updateWingmen(dt);
+    if (bayQueue.active) {
+      bayQueue.t -= dt;
+      if (bayQueue.t <= 0) { bayQueue.active = false; fireNow(bayQueue.weapon); }
+    }
     updateMissiles(dt, playerActive);
     updateBombs(dt); updateRings(dt); updateChaff(dt); updateFlares(dt);
     updateRipple(dt); updateECM(dt); updateRWR(playerActive && !C.playerSafe);   // safe: RWR scope clears

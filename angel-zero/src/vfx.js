@@ -271,7 +271,7 @@ export function createVFX(THREE, env) {
     const shimmer = 1 + ab * 0.08 * (0.6 * Math.sin(now * 2 * Math.PI * 23) + 0.4 * Math.sin(now * 2 * Math.PI * 31));
     glowCoreMat.uniforms.uCol.value.copy(CORE_COOL).multiplyScalar(((isF22 ? 0.28 : 0.4) + (isF22 ? 0.48 : 0.6) * t) * engSpool)
       .lerp(CORE_SOAK, maxSoak * 0.45 * (1 - ab)).lerp(CORE_HOT, smooth(ab, 0, 1)).multiplyScalar(shimmer);
-    const tvcPitch = isF22 ? THREE.MathUtils.clamp(((s.ctl && s.ctl.pitch) || 0) * 0.28, -0.32, 0.32) : 0;
+    const tvcPitch = isF22 ? THREE.MathUtils.clamp(((s.ctl && s.ctl.pitch) || 0) * 0.349, -0.349, 0.349) : 0;
     const buoy = 1 - smooth(s.speed || 0, 10, 85);
     heatMat.uniforms.uTime.value = now;
     heatMat.uniforms.uBuoy.value = buoy;

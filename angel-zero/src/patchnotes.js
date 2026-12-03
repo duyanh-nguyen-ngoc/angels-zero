@@ -3,6 +3,10 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.36', title: 'F-22A INTERNAL WEAPONS BAYS & 2D THRUST VECTORING', bullets: [
+    'F-22A Raptor now snaps open its ventral or side internal weapons bay doors (0.20 s pneumatic sequence with bay audio, cockpit BAY OPEN // RCS warning, and a brief radar-signature spike) before launching missiles or bombs, while keeping the full 9.0 G internal-stores limit.',
+    'F-22A 2D exhaust nozzles now deflect +/-20 deg in pitch with matching plume vectoring, and thrust-vectoring authority keeps the Raptor responsive at low airspeed and in post-stall nose-pointing maneuvers.'
+  ] },
   { version: 'v1.2.35', title: 'DYNAMIC 3D SEA & INTERACTIVE CLOUDS', bullets: [
     'Upgraded the ocean to a camera-centered radial 3D Gerstner mesh with coastal shoaling, Beaufort sea-state swells, wave-relative sea-skimming, expanding bomb/missile water ripples, and ship heave, pitch, and roll.',
     'Cumulus banks now drift with altitude wind shear and wrap continuously across the theatre while slowly billowing and keeping ocean shadows synchronized.',

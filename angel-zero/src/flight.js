@@ -196,6 +196,8 @@ function updatePhysics(dt) {
   // At the apex the nose is vertical and q-bar is tiny; keep yaw/pitch authority
   // (Hammerhead / Ranversman pivot) while roll stays at its natural low-q value.
   const authQ = pivot ? Math.max(auth, APEX_AUTH_MIN) : auth;
+  const tvcThrust = AC.tvc ? clamp((state.throttle * 0.65 + state.afterburner * 0.55) * (combat.engineOut ? 0.6 : 1), 0, 1.15) : 0;
+  const authPitch = AC.tvc ? Math.max(authQ, 0.58 * tvcThrust) : authQ;
   const machStiff = 1 - 0.38 * sstep(mach, 1.05, 1.5);               // supersonic pitch stiffening
   const st = storeCounts();
   const Ixx = INERTIA.xx + st.msl * 85 * 2.9 * 2.9 + st.bomb * 230 * 0.9 * 0.9;
@@ -217,13 +219,15 @@ function updatePhysics(dt) {
   nCmd *= pilotK;
   const clReq = nCmd * W / Math.max(qBar * WING_AREA, 1);
   // FBW AoA limiter is disabled in PSM — the nose is free to pass 90 degrees.
-  let alphaCmd = clamp((clReq - CL0) / CL_ALPHA, ALPHA_MIN, psmActive ? 1.55 : ALPHA_LIMIT);
-  // True low-speed stall with hysteresis: enter below 160 kt (or nose > +65 deg
-  // below 190 kt), stay stalled until above 180 kt AND AoA < 16 deg.
+  const alphaLim = ALPHA_LIMIT + (AC.stallAoaAdd || 0) * Math.PI / 180;
+  let alphaCmd = clamp((clReq - CL0) / CL_ALPHA, ALPHA_MIN, psmActive ? 1.55 : alphaLim);
+  // True low-speed stall with hysteresis: enter below 160 kt (130 kt w/ TVC), stay stalled until 180 kt (148 kt w/ TVC) AND AoA < 16 deg.
   const pitchDeg = Math.asin(clamp(_fwd.y, -1, 1)) * 180 / Math.PI;
   // Landing configuration (gear down -> F-15 flaps follow the gear): the stall
-  // moves down to 118 kt in / 132 kt out so the 145-175 kt approach is flyable.
-  const ldg = state.gear > 0.9 || waveoff.st === 'ABORT', stallIn = ldg ? 118 : 160, stallOut = ldg ? 132 : 180;
+  // moves down to 118 kt in / 132 kt out (105 / 120 w/ TVC) so approach is flyable.
+  const ldg = state.gear > 0.9 || waveoff.st === 'ABORT';
+  const stallIn = ldg ? (AC.tvc ? 105 : 118) : (AC.tvc ? 130 : 160);
+  const stallOut = ldg ? (AC.tvc ? 120 : 132) : (AC.tvc ? 148 : 180);
   if (!state.stalled && (kts < stallIn || (pitchDeg > 65 && kts < 190))) state.stalled = true;
   else if (state.stalled && kts > stallOut && alpha < 16 * Math.PI / 180) state.stalled = false;
   // STALL warning, debounced in sim time: once triggered it holds >= 0.25 s.
@@ -242,9 +246,10 @@ function updatePhysics(dt) {
     // recovery spring. Full aft stick takes the jet through 90 deg and beyond.
     qCmd = clamp(pitchIn * 2.6 + gammaDot * 0.25, -3.6, 3.6) * PSM_PITCH_K;
   } else if (state.stalled) {
-    // Critically damped gravity nose-drop: the nose eases onto the (descending)
-    // velocity vector -- AoA driven smoothly to ~0, no snap, no oscillation.
-    qCmd = clamp(gammaDot - alpha * 1.3, -0.6, 0.6);
+    // Critically damped gravity nose-drop; F-22 TVC retains thrust-driven nose-pointing authority.
+    qCmd = (AC.tvc && tvcThrust > 0.2)
+      ? clamp(gammaDot - alpha * 0.95 + pitchIn * 1.15 * tvcThrust, -1.2, 1.2)
+      : clamp(gammaDot - alpha * 1.3, -0.6, 0.6);
   } else {
     // Lead-compensated AoA: alpha a moment ahead (body pitch rate minus flight-path
     // rate including decoupled AoA velocity coupling) so the limiter brakes cleanly
@@ -280,7 +285,7 @@ function updatePhysics(dt) {
     }
   }
   // Pitch moment: control chases qCmd (inertia + q-scaled authority) with aero damping.
-  const pitchGain = state.stalled ? 2.2 : (1.0 + 5.0 * authQ);             // stalled: heavy, critically damped
+  const pitchGain = state.stalled ? (AC.tvc ? 2.2 + 2.4 * tvcThrust : 2.2) : (1.0 + 5.0 * authPitch);             // stalled: heavy, critically damped (TVC retains authority)
   let qDot = (qCmd - state.pitchRate) * pitchGain * kyy * machStiff * hydK * iceK * AC.pitchK;
   // Hammerhead pivot: with the nose vertical, neutral stick lets gravity tip it through.
   if (pivot) {

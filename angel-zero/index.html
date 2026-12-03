@@ -529,7 +529,7 @@
 <link rel="modulepreload" href="./src/ace_bfm.js?v=62f3462e" />
 <link rel="modulepreload" href="./src/ambient.js?v=75fc01a5" />
 <link rel="modulepreload" href="./src/atmosphere.js?v=46626290" />
-<link rel="modulepreload" href="./src/audio.js?v=08de3bc6" />
+<link rel="modulepreload" href="./src/audio.js?v=b3889ff8" />
 <link rel="modulepreload" href="./src/blastfx.js?v=229331b8" />
 <link rel="modulepreload" href="./src/canopy.js?v=d22b17ca" />
 <link rel="modulepreload" href="./src/canopyglass.js?v=0be17ab0" />
@@ -539,7 +539,7 @@
 <link rel="modulepreload" href="./src/drones.js?v=5887898c" />
 <link rel="modulepreload" href="./src/eject.js?v=956f2679" />
 <link rel="modulepreload" href="./src/erosion.js?v=710646bd" />
-<link rel="modulepreload" href="./src/flight.js?v=c8c7130f" />
+<link rel="modulepreload" href="./src/flight.js?v=744a289e" />
 <link rel="modulepreload" href="./src/freeflight.js?v=f99f431b" />
 <link rel="modulepreload" href="./src/freelook.js?v=cc9a66c2" />
 <link rel="modulepreload" href="./src/gear.js?v=6decdf2b" />
@@ -558,7 +558,7 @@
 <link rel="modulepreload" href="./src/noise.js?v=6d065a5a" />
 <link rel="modulepreload" href="./src/nvg.js?v=93a1b7d4" />
 <link rel="modulepreload" href="./src/ocean.js?v=51d1a37a" />
-<link rel="modulepreload" href="./src/patchnotes.js?v=c48c4cc2" />
+<link rel="modulepreload" href="./src/patchnotes.js?v=5b319577" />
 <link rel="modulepreload" href="./src/profile.js?v=c94b37d6" />
 <link rel="modulepreload" href="./src/profile_sync.js?v=feca3eb4" />
 <link rel="modulepreload" href="./src/radio.js?v=8d5eff09" />
@@ -566,11 +566,11 @@
 <link rel="modulepreload" href="./src/radioScript.js?v=2f05327f" />
 <link rel="modulepreload" href="./src/replay_share.js?v=8233e6c7" />
 <link rel="modulepreload" href="./src/stormfx.js?v=11e4310b" />
-<link rel="modulepreload" href="./src/surfaces.js?v=d3691a56" />
+<link rel="modulepreload" href="./src/surfaces.js?v=da09a941" />
 <link rel="modulepreload" href="./src/telemetry.js?v=5a0b684b" />
 <link rel="modulepreload" href="./src/terrainpack.js?v=b20438d5" />
 <link rel="modulepreload" href="./src/training.js?v=09136de6" />
-<link rel="modulepreload" href="./src/vfx.js?v=0f877d96" />
+<link rel="modulepreload" href="./src/vfx.js?v=8fa79d89" />
 <link rel="modulepreload" href="./src/weather.js?v=bbb32743" />
 <link rel="modulepreload" href="./src/wetdeck.js?v=287119cf" />
 <link rel="modulepreload" href="./src/wingmen.js?v=5fdcf826" />
@@ -944,17 +944,17 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // Bump the ?v= build tag on every release so CDN edges never mix module versions.
-import { createVFX } from './src/vfx.js?v=0f877d96';
+import { createVFX } from './src/vfx.js?v=8fa79d89';
 import { createAmbient } from './src/ambient.js?v=75fc01a5';
 import { createStormFX } from './src/stormfx.js?v=11e4310b';
 import { createWetDeck } from './src/wetdeck.js?v=287119cf';
 import { createBlastFX } from './src/blastfx.js?v=229331b8';
 import { createHUD } from './src/hud.js?v=54cc8424';
 import { createCockpit3D } from './src/cockpit3d.js?v=64c7e430';
-import { createCockpitF22 } from './src/cockpit_f22.js?v=5ee3b1ac';
-import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=a1c1661c';
+import { createCockpitF22 } from './src/cockpit_f22.js?v=7753b1b3';
+import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=40a62bf0';
 import { createEjection } from './src/eject.js?v=956f2679';
-import { createAudio } from './src/audio.js?v=08de3bc6';
+import { createAudio } from './src/audio.js?v=b3889ff8';
 import { createYouTubeMusic } from './src/ytmusic.js?v=4f50a174';
 import { createRadio } from './src/radio.js?v=8d5eff09';
 import { createProfile, LIVERIES, liveryById, BW_KEY } from './src/profile.js?v=c94b37d6';
@@ -966,13 +966,13 @@ import { createNVG } from './src/nvg.js?v=93a1b7d4';
 import { createWorld, WORLD, CORE } from './src/world.js?v=2e834734';
 import { mulberry32, createNoise2D, fbm } from './src/noise.js?v=6d065a5a';
 import { loadTerrainPack, loadTerrainMeta } from './src/terrainpack.js?v=b20438d5';
-import { createSurfaces } from './src/surfaces.js?v=d3691a56';
+import { createSurfaces } from './src/surfaces.js?v=da09a941';
 import { createWeather, WEATHER, WEATHER_ORDER } from './src/weather.js?v=bbb32743';
 import { createFreeLook } from './src/freelook.js?v=cc9a66c2';
 import { createCanopyGlass } from './src/canopyglass.js?v=0be17ab0';
 import { DIFFICULTY_PRESETS, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from './src/difficulty.js?v=99f3cb09';
 import { SPW, SQUADRON, MODES, ROLES, ROLE_LABELS, loadSPW, saveSPW, loadLivery, saveLivery, loadMode, saveMode, loadRoles, saveRoles } from './src/loadout.js?v=50e8bb23';
-import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=c48c4cc2';
+import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=5b319577';
 import { RADIO_LINES, RADIO_BY_EVENT, RADIO_SPEAKERS, RADIO_HERO, RADIO_EVENTS } from './src/radioScript.js?v=2f05327f';
 import { createTelemetry, EV, EV_MAX } from './src/telemetry.js?v=5a0b684b';
 import { createRadioQueue } from './src/radioQueue.js?v=26851b63';
@@ -987,7 +987,7 @@ import { createTraining } from './src/training.js?v=09136de6';
 import { createInputExt } from './src/input_ext.js?v=1f1d00fe';
 import { createOcean } from './src/ocean.js?v=51d1a37a';
 import { createWingmenFlight } from './src/wingmen.js?v=5fdcf826';
-import { createFlightPhysics } from './src/flight.js?v=c8c7130f';
+import { createFlightPhysics } from './src/flight.js?v=744a289e';
 import { createGForce } from './src/gforce.js?v=c7f53b6d';
 
 const Q = new URLSearchParams(location.search);
@@ -1270,12 +1270,12 @@ const AIRCRAFT = {
   F15C: { id: 'F15C', name: 'F-15C EAGLE', short: 'F-15C', glb: 'assets/angels_zero_jet.glb?v=7be10d8e', eye: null,
     livery: true, interiorMat: /^(cock|seats|poly_27)/i, bellyHideY: -0.95, tipY: [-1.2, 1.2], nav: null,
     gMaxClean: 9.0, gMaxHeavy: 7.0, gMin: -3.0, headBox: { x: 0.07, yMin: -0.10, yMax: 0.05, zMin: -0.06, zMax: 0.08 },
-    thrustDryK: 1, thrustAbK: 1, pitchK: 1, rollK: 1, dragK: 1, stallAoaAdd: 0, stealthK: 1, radarLockK: 1 },
+    thrustDryK: 1, thrustAbK: 1, pitchK: 1, rollK: 1, dragK: 1, stallAoaAdd: 0, stealthK: 1, radarLockK: 1, tvc: false },
   F22A: { id: 'F22A', name: 'F-22A RAPTOR', short: 'F-22A', glb: 'assets/angels_zero_f22.glb?v=fa7c479b', eye: [0, -0.054, -7.334],
     livery: false, interiorMat: /^Cabin_black/i, bellyHideY: -1.97, tipY: [-1.6, -0.6],
-    gMaxClean: 9.0, gMaxHeavy: 7.0, gMin: -3.0, headBox: { x: 0.06, yMin: -0.08, yMax: 0.04, zMin: -0.05, zMax: 0.07 },
+    gMaxClean: 9.0, gMaxHeavy: 9.0, gMin: -3.0, headBox: { x: 0.06, yMin: -0.08, yMax: 0.04, zMin: -0.05, zMax: 0.07 },
     nav: { finL: [-3.19, 1.98, 3.57], finR: [3.19, 1.98, 3.57], belly: [0, -1.96, 1.2], dorsal: [0, -0.27, 1.0], bellyBeacon: [0, -1.96, -0.6] },
-    thrustDryK: 1.35, thrustAbK: 1.18, pitchK: 1.22, rollK: 1.15, dragK: 0.90, stallAoaAdd: 5, stealthK: 0.62, radarLockK: 1.35 }
+    thrustDryK: 1.35, thrustAbK: 1.18, pitchK: 1.22, rollK: 1.15, dragK: 0.90, stallAoaAdd: 5, stealthK: 0.62, radarLockK: 1.35, tvc: true }
 };
 const AIRCRAFT_KEY = 'angelsZero_aircraft';
 const selectedAircraft = (() => {
@@ -4646,9 +4646,12 @@ function updateCameraAndVisuals(dt, now) {
     flash: weather.flash || 0, cinematic: nvg.cinematic });
   updateNavLights(simTime);
   world.update(dt, simTime, Math.max(0.1, navLevel), renderer, camera);
-  if (surfaces) surfaces.update(dt, { pitch: state.ctl.pitch, roll: state.ctl.roll, yaw: state.ctl.yaw, airbrake: state.ctl.airbrake,
-    kts: state.speed * 1.94384, mach: state.mach, alpha: state.alpha, throttle: state.throttle, afterburner: state.afterburner,
-    active: flightMode === 'FLY' || appMode === 'MENU' });
+  if (surfaces) {
+    surfaces.update(dt, { pitch: state.ctl.pitch, roll: state.ctl.roll, yaw: state.ctl.yaw, airbrake: state.ctl.airbrake,
+      kts: state.speed * 1.94384, mach: state.mach, alpha: state.alpha, throttle: state.throttle, afterburner: state.afterburner,
+      active: flightMode === 'FLY' || appMode === 'MENU' });
+    combat.bayOpen = surfaces.bayOpen || 0;
+  }
   if (landingGear) landingGear.pose(state.gear, state.onGround ? state.groundSpeed : 0, dt);
   if (DEBUG_OVERVIEW) {                                // test hook: ?overview[=height] top-down map camera
     camera.position.set(WORLD.CX, DEBUG_OVERVIEW, WORLD.CZ + 1); camera.up.set(0, 0, -1);
@@ -5168,6 +5171,7 @@ function onSfx(type, pos, scale = 1) {
   else if (type === 'stall') audio.compressorStall();
   else if (type === 'ecm') audio.ecm(scale > 0);
   else if (type === 'overheat') audio.overheat();
+  else if (type === 'bay') audio.bayDoor();
   else if (type === 'flameout') audio.flameout();
   else if (type === 'caution') audio.masterCaution();
   else if (type === 'mfd') audio.mfdClick();
@@ -5341,6 +5345,7 @@ const DIFF_FORCED = DEBUG && Q.has('difficulty') && DIFFICULTY_PRESETS[Q.get('di
 const tele = createTelemetry();                             // one fixed buffer set for the whole session
 let ambient = null;                                     // set after combatSys exists; onSmoke closure reads it later
 const combatSys = createCombat(THREE, { scene, camera, renderer, state, combat, jet, groundLevel, terrainHeight, waveHeight: (x, z) => oceanSys.waveHeight(x, z), onRadio, runway: world.runway, blast,
+  aircraft: AC.id, onBayOpen: kind => { if (surfaces && surfaces.openBay) surfaces.openBay(kind); },
   difficulty: DIFF_FORCED || loadDifficulty(),
   stealthK: AC.stealthK, radarLockK: AC.radarLockK,
   cloudDensity: p => vfx.cloudDensity(p),
@@ -6003,7 +6008,7 @@ async function onAirframeGltf(gltf) {
   combatSys.init(model, nozzleLocal, fleetModel, fleetNozzles);
   applyCarrierDebugPose();
   model.updateMatrixWorld(true);
-  surfaces = createSurfaces(THREE, model);              // Ctrl_* hinges + Nozzle_L/R (after the fleet clone)
+  surfaces = createSurfaces(THREE, model, { isF22: AC.id === 'F22A' });              // Ctrl_* hinges + Nozzle_L/R + F-22A bays (after the fleet clone)
   landingGear = createGear(THREE, model, GEAR_UNITS[AC.id] || GEAR_UNITS.F15C);   // procedural tricycle gear (after the fleet clone)
   landingGear.pose(1, 0, 0);
   const jetPos = jet.position.clone(); jet.position.set(0, 0, 0); jet.updateMatrixWorld(true);
