@@ -565,7 +565,7 @@
 <link rel="modulepreload" href="./src/noise.js?v=6d065a5a" />
 <link rel="modulepreload" href="./src/nvg.js?v=93a1b7d4" />
 <link rel="modulepreload" href="./src/ocean.js?v=51d1a37a" />
-<link rel="modulepreload" href="./src/patchnotes.js?v=1e552311" />
+<link rel="modulepreload" href="./src/patchnotes.js?v=6a7b8fcd" />
 <link rel="modulepreload" href="./src/profile.js?v=c94b37d6" />
 <link rel="modulepreload" href="./src/profile_sync.js?v=feca3eb4" />
 <link rel="modulepreload" href="./src/radio.js?v=8d5eff09" />
@@ -577,8 +577,8 @@
 <link rel="modulepreload" href="./src/telemetry.js?v=5a0b684b" />
 <link rel="modulepreload" href="./src/terrainpack.js?v=b20438d5" />
 <link rel="modulepreload" href="./src/training.js?v=09136de6" />
-<link rel="modulepreload" href="./src/vfx.js?v=8fa79d89" />
-<link rel="modulepreload" href="./src/weather.js?v=bbb32743" />
+<link rel="modulepreload" href="./src/vfx.js?v=2b5103f1" />
+<link rel="modulepreload" href="./src/weather.js?v=0d9e06d5" />
 <link rel="modulepreload" href="./src/wetdeck.js?v=287119cf" />
 <link rel="modulepreload" href="./src/wingmen.js?v=5fdcf826" />
 <link rel="modulepreload" href="./src/ytmusic.js?v=4f50a174" />
@@ -952,7 +952,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // Bump the ?v= build tag on every release so CDN edges never mix module versions.
-import { createVFX } from './src/vfx.js?v=8fa79d89';
+import { createVFX } from './src/vfx.js?v=2b5103f1';
 import { createAmbient } from './src/ambient.js?v=75fc01a5';
 import { createStormFX } from './src/stormfx.js?v=11e4310b';
 import { createWetDeck } from './src/wetdeck.js?v=287119cf';
@@ -975,12 +975,12 @@ import { createWorld, WORLD, CORE } from './src/world.js?v=2e834734';
 import { mulberry32, createNoise2D, fbm } from './src/noise.js?v=6d065a5a';
 import { loadTerrainPack, loadTerrainMeta } from './src/terrainpack.js?v=b20438d5';
 import { createSurfaces } from './src/surfaces.js?v=da09a941';
-import { createWeather, WEATHER, WEATHER_ORDER } from './src/weather.js?v=bbb32743';
+import { createWeather, WEATHER, WEATHER_ORDER } from './src/weather.js?v=0d9e06d5';
 import { createFreeLook } from './src/freelook.js?v=cc9a66c2';
 import { createCanopyGlass } from './src/canopyglass.js?v=0be17ab0';
 import { DIFFICULTY_PRESETS, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from './src/difficulty.js?v=99f3cb09';
 import { SPW, SQUADRON, MODES, ROLES, ROLE_LABELS, loadSPW, saveSPW, loadLivery, saveLivery, loadMode, saveMode, loadRoles, saveRoles } from './src/loadout.js?v=50e8bb23';
-import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=1e552311';
+import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=6a7b8fcd';
 import { RADIO_LINES, RADIO_BY_EVENT, RADIO_SPEAKERS, RADIO_HERO, RADIO_EVENTS } from './src/radioScript.js?v=2f05327f';
 import { createTelemetry, EV, EV_MAX } from './src/telemetry.js?v=5a0b684b';
 import { createRadioQueue } from './src/radioQueue.js?v=26851b63';

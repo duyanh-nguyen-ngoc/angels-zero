@@ -1606,10 +1606,10 @@ export function createVFX(THREE, env) {
   const runway = env.runway || null;
   const cr = rng(31337);
   const ARENA = { x: 0, z: -3000, r: 12500 };
-  // Deck slab: 9,000-13,000 ft normally; in DAYLIGHT // CLOUD SEA it drops to the
-  // 3,500-5,800 ft cloud-sea band and opens a soft hole over the arena (where the
+  // Deck slab: 12,500-17,000 ft normally; in DAYLIGHT // CLOUD SEA it drops to the
+  // 5,800-8,500 ft cloud-sea band and opens a soft hole over the arena (where the
   // instanced cloud-sea banks take over), so the sea runs on to the horizon haze.
-  const DECK_HI = [9000 * FT, 4000 * FT], DECK_SEA = [3300 * FT, 4200 * FT];
+  const DECK_HI = [12500 * FT, 4500 * FT], DECK_SEA = [5500 * FT, 4500 * FT];
   let deckBase = DECK_HI[0], deckThick = DECK_HI[1];
   const DECK_SCALE = 9000;
   // Sea mode: the deck fills the whole band, with feathered sky windows (list set below).
@@ -1894,7 +1894,7 @@ export function createVFX(THREE, env) {
     const W = 1800 + cr() * 1800, D = W * (0.45 + cr() * 0.35), H = 350 + cr() * 500;
     if (runway && Math.abs(x - runway.x) < 1500 + W / 2 && z > runway.z0 - 2500 && z < runway.z1 + 7000) continue;   // airbase approach open
     if (banks.some(b => Math.hypot(b.x - x, b.z - z) < (b.W + W) / 2 + 700)) continue;                             // >= 700 m corridors
-    const base = 1800 * FT + cr() * Math.max(0, 7500 * FT - 1800 * FT - H);
+    const base = 4800 * FT + cr() * Math.max(0, 11500 * FT - 4800 * FT - H);
     const yaw = cr() * Math.PI;
     const shear = 0.72 + 0.50 * Math.min(1, Math.max(0, (base - 550) / 2000));
     banks.push({ x, z, W, D, H, base, yaw, c: Math.cos(yaw), s: Math.sin(yaw), rank: cr(), on: true, shear, wx: 0, wz: 0, edgeAlpha: 1 });
@@ -1915,11 +1915,11 @@ export function createVFX(THREE, env) {
         str: low ? 1.35 + cr() * 0.35 : 1.0 + cr() * 0.2, al: 1, bi });
     }
   }
-  // --- (2b) DAYLIGHT // CLOUD SEA: 34 broad overlapping cumulus decks, 3,500-5,800 ft.
+  // --- (2b) DAYLIGHT // CLOUD SEA: 34 broad overlapping cumulus decks, 5,800-8,500 ft.
   // Clustered into sweeping fields around 6 field centres; every deck is 3-5x wider
   // than tall; three sky "windows" stay open over ARCHIPELAGO AFB, the Bridge Strait
   // and the NW Canyon. Pre-built at load (hidden) so switching presets only flips flags.
-  const SEA_LO = 3500 * FT, SEA_HI = 5800 * FT;
+  const SEA_LO = 5800 * FT, SEA_HI = 8500 * FT;
   const SEA_WINDOWS = [
     { x: runway ? runway.x : 900, z: runway ? (runway.z0 + runway.z1) / 2 : 100, r: 2600 },   // ARCHIPELAGO AFB
     { x: -4350, z: -3880, r: 2000 },                                                         // Bridge Strait (bridge A)

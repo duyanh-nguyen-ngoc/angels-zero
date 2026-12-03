@@ -3,6 +3,9 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.38', title: 'HIGHER CLOUD DECK & CUMULUS ALTITUDES', bullets: [
+    'Raised cumulus banks (4,800-11,500 ft), Cloud Sea decks (5,800-8,500 ft), and the upper cloud deck (12,500-17,000 ft) well clear of islands and the sea surface, with rain ceiling adjusted to match.'
+  ] },
   { version: 'v1.2.37', title: 'DYNAMIC MENU SHUFFLING & AVIONICS SFX', bullets: [
     'Added autoplay-safe tactical avionics sound effects when shuffling across Standby/Pause menu rows (dynamic pitch & rapid-scroll ratchet), cycling values, and confirming or dismissing panels.',
     'Added a smooth sliding highlight rail, directional value-flip animations, 110 ms key-hold repeat shuffling, and a subtle hangar camera nudge when changing mission, loadout, livery, or weather.'

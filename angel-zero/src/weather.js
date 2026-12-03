@@ -29,7 +29,7 @@ export const WEATHER = {
 export const WEATHER_ORDER = ['CLOUD_SEA', 'CLEAR', 'SCATTERED', 'OVERCAST_RAIN', 'THUNDERSTORM', 'STORM_OPS'];
 const NUM = ['coverage', 'overcast', 'fogMul', 'rain', 'chop', 'turb', 'storm'];
 const FT = 0.3048;
-const RAIN_TOP = 6200 * FT, RAIN_FADE = 600 * FT;
+const RAIN_TOP = 8500 * FT, RAIN_FADE = 800 * FT;
 
 export function createWeather(THREE, env) {
   const { scene, camera } = env;
