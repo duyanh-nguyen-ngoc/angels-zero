@@ -158,7 +158,7 @@ export function createNVG(THREE, renderer, post) {
         uniforms: {
           tDiffuse: { value: null },
           tDistort: { value: null },   // assigned after ShaderPass clones the uniforms
-          uScale: { value: 0.045 }
+          uScale: { value: 0.0055 }
         },
         vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
         fragmentShader: `
@@ -168,6 +168,7 @@ export function createNVG(THREE, renderer, post) {
           varying vec2 vUv;
           void main() {
             vec4 d = texture2D(tDistort, vUv);
+            if (d.a < 0.002) { gl_FragColor = texture2D(tDiffuse, vUv); return; }
             vec2 off = (d.rg - 0.5) * 2.0 * d.a * uScale;
             vec2 uv2 = clamp(vUv + off, vec2(0.001), vec2(0.999));
             gl_FragColor = texture2D(tDiffuse, uv2);

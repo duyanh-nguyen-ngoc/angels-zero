@@ -131,7 +131,7 @@ export function createVFX(THREE, env) {
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, fog: false
   });
   const glowCoreGeo = new THREE.CircleGeometry(0.46, 32);
-  const heatGeo = new THREE.CylinderGeometry(0.45, 1.45, 1, 16, 12, true);
+  const heatGeo = new THREE.CylinderGeometry(0.38, 0.92, 1, 16, 12, true);
   heatGeo.rotateX(Math.PI / 2);
   heatGeo.translate(0, 0, 0.5);
   const heatMat = new THREE.ShaderMaterial({
@@ -156,13 +156,13 @@ export function createVFX(THREE, env) {
       varying vec2 vUv; varying vec3 vN; varying vec3 vV; varying float vSide;
       void main() {
         float facing = mix(0.78, pow(abs(dot(normalize(vN), normalize(vV))), 1.5), smoothstep(0.15, 0.6, vSide));
-        float along = smoothstep(0.0, 0.14, vUv.y) * (1.0 - smoothstep(0.45, 1.0, vUv.y));
+        float along = smoothstep(0.06, 0.24, vUv.y) * (1.0 - smoothstep(0.45, 1.0, vUv.y));
         float spd = mix(34.0, 11.0, uBuoy);
-        float w1 = sin(vUv.y * 28.0 - uTime * spd + vUv.x * 12.566);
-        float w2 = cos(vUv.y * 47.0 - uTime * (spd * 1.48) - vUv.x * 18.849);
-        vec2 off = vec2(w1 * 0.7 + w2 * 0.3, w2 * 0.7 - w1 * 0.3) * 0.55;
+        float w1 = sin(vUv.y * 52.0 - uTime * spd + vUv.x * 18.85);
+        float w2 = cos(vUv.y * 83.0 - uTime * (spd * 1.48) - vUv.x * 25.13);
+        vec2 off = vec2(w1 * 0.7 + w2 * 0.3, w2 * 0.7 - w1 * 0.3) * 0.42;
         float str = facing * along * uStr;
-        gl_FragColor = vec4(0.5 + off.x, 0.5 + off.y, 0.0, clamp(str, 0.0, 0.92));
+        gl_FragColor = vec4(0.5 + off.x, 0.5 + off.y, 0.0, clamp(str, 0.0, 0.65));
       }`,
     transparent: true, depthWrite: false, side: THREE.DoubleSide
   });
@@ -178,7 +178,9 @@ export function createVFX(THREE, env) {
     finL.position.set(-1.55, 1.4, 5.6); finL.rotation.z = isF22 ? 0.42 : 0.06;
     const finR = new THREE.Mesh(new THREE.BoxGeometry(0.22, 3.2, 2.8), occlMat);
     finR.position.set(1.55, 1.4, 5.6); finR.rotation.z = isF22 ? -0.42 : -0.06;
-    for (const m of [body, wing, finL, finR]) { m.renderOrder = -10; m.frustumCulled = false; jetOcclGroup.add(m); }
+    const stab = new THREE.Mesh(new THREE.BoxGeometry(isF22 ? 8.2 : 8.6, 0.28, 2.8), occlMat);
+    stab.position.set(0, -0.1, 6.4);
+    for (const m of [body, wing, stab, finL, finR]) { m.renderOrder = -10; m.frustumCulled = false; jetOcclGroup.add(m); }
     jetOcclGroup.visible = false;
     distortScene.add(jetOcclGroup);
 
@@ -273,9 +275,9 @@ export function createVFX(THREE, env) {
     const buoy = 1 - smooth(s.speed || 0, 10, 85);
     heatMat.uniforms.uTime.value = now;
     heatMat.uniforms.uBuoy.value = buoy;
-    heatMat.uniforms.uStr.value = Math.max(0.42 + 0.45 * t + 0.65 * ab, maxSoak * 0.45) * engSpool;
+    heatMat.uniforms.uStr.value = Math.max(0.22 + 0.32 * t + 0.46 * ab, maxSoak * 0.28) * engSpool;
     const heatLen = 4.5 + 5.5 * t + 7.5 * ab;
-    const heatRad = 1.25 + 0.45 * ab;
+    const heatRad = 0.95 + 0.35 * ab;
     if (jetOcclGroup) {
       jetOcclGroup.visible = cinematic && visible && !firstPerson;
       if (jetOcclGroup.visible) {

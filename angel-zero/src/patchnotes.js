@@ -3,6 +3,10 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.34', title: 'EXHAUST HEAT-HAZE DISTORTION FIX', bullets: [
+    'Toned down jet exhaust heat-shimmer distortion to a subtle high-frequency air shimmer instead of warping the tail and terrain behind the aircraft.',
+    'Added a horizontal tailplane occluder and tightened the exhaust distortion cone so the nozzles and elevators stay crisp from chase camera angles.'
+  ] },
   { version: 'v1.2.33', title: 'SECURITY, SAFER DEPLOY & FASTER COLD BOOT', bullets: [
     'Leaderboard rows are now built with safe DOM nodes, scores validate rank/date, and the public APIs use a strict origin allowlist, per-IP rate limits and protected profile writes.',
     'Production headers add X-Content-Type-Options, Referrer-Policy, X-Frame-Options, Permissions-Policy and a game-safe Content-Security-Policy.',
