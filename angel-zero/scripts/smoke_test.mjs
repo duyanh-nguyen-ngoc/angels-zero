@@ -14,11 +14,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');   // angel-zero/
+const SRC_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');   // angel-zero/
+const ROOT = process.env.SMOKE_ROOT ? path.resolve(process.env.SMOKE_ROOT) : SRC_ROOT;
 const PORT = Number(process.env.SMOKE_PORT) || 8791;
 const BASE = `http://127.0.0.1:${PORT}/index.html`;
 // Release consistency: the chip shown in-game must match PATCH_NOTES[0].version.
-const patchSrc = fs.readFileSync(path.join(ROOT, 'src', 'patchnotes.js'), 'utf8');
+const patchSrc = fs.readFileSync(path.join(SRC_ROOT, 'src', 'patchnotes.js'), 'utf8');
 const versionMatch = patchSrc.match(/version:\s*'(v\d+\.\d+\.\d+)'/);
 const RELEASE_VERSION = versionMatch ? versionMatch[1] : '';
 
@@ -26,8 +27,8 @@ const RELEASE_VERSION = versionMatch ? versionMatch[1] : '';
 // shipped source before the browser ever loads it (PLAN.md/archives are excluded).
 const MOJIBAKE = /[\u00C2\u00C3\u00E2][\u0080-\u00FF\u2013\u2014\u2018\u2019\u201C\u201D\u2020\u2021\u2022\u2030\u02C6\u02DC\u20AC]/;
 function checkEncoding() {
-  const src = path.join(ROOT, 'src');
-  const files = [path.join(ROOT, 'index.html')].concat(
+  const src = path.join(SRC_ROOT, 'src');
+  const files = [path.join(SRC_ROOT, 'index.html')].concat(
     fs.readdirSync(src).filter(f => f.endsWith('.js')).map(f => path.join(src, f)));
   const bad = [];
   for (const file of files) {

@@ -43,6 +43,18 @@ function hashSfxDir() {
   return h.digest('hex').slice(0, 8);
 }
 
+// Combined SHA-1 across all terrain pack files (sorted by relative path), same
+// pattern as the SFX hash. Both hard-coded terrain tags in index.html follow it.
+function hashTerrainDir() {
+  const files = listFiles(path.join(ROOT, 'assets', 'terrain'), ['.bin', '.json']).sort();
+  const h = crypto.createHash('sha1');
+  for (const f of files) {
+    h.update(path.relative(ROOT, f).replace(/\\/g, '/'));
+    h.update(fs.readFileSync(f));
+  }
+  return h.digest('hex').slice(0, 8);
+}
+
 const srcFiles = listFiles(path.join(ROOT, 'src'), ['.js']).map(p => path.relative(ROOT, p).replace(/\\/g, '/')).sort();
 const assetGlbs = [
   'assets/angels_zero_jet.glb',
@@ -71,6 +83,7 @@ const vendorAddons = [
 // Bottom-up stamp: src/*.js files import other src/*.js files, so stamp src/*.js in passes
 // until their hashes stabilize, then stamp index.html.
 const sfxHash = hashSfxDir();
+const terrainHash = hashTerrainDir();
 const glbHashes = Object.fromEntries(assetGlbs.map(g => [g, hashFile(g)]));
 
 function rewriteContent(relFile, text, srcHashes) {
@@ -87,7 +100,12 @@ function rewriteContent(relFile, text, srcHashes) {
     const h = glbHashes[spec];
     return h ? `${q}${spec}?v=${h}${q}` : m;
   });
-  // 3. Rewrite audio.js SFX ver default
+  // 3. Rewrite the two hard-coded terrain tags in index.html.
+  if (isRoot) {
+    out = out.replace(/(tQ = '\?v=)[A-Za-z0-9_-]+(')/, `$1${terrainHash}$2`);
+    out = out.replace(/(const TERRAIN_PACK_TAG = ')[A-Za-z0-9_-]+(')/, `$1${terrainHash}$2`);
+  }
+  // 4. Rewrite audio.js SFX ver default
   if (relFile === 'src/audio.js') {
     out = out.replace(/(function preload\(base = 'assets\/sfx\/', onProgress, ver = ')[A-Za-z0-9_-]+('\))/, `$1${sfxHash}$2`);
   }
@@ -146,4 +164,4 @@ if (CHECK) {
 for (const rel of dirty) {
   fs.writeFileSync(path.join(ROOT, rel), working.get(rel), 'utf8');
 }
-console.log(`[STAMP] Updated ${dirty.length} file(s); sfx=${sfxHash}, f15=${glbHashes['assets/angels_zero_jet.glb']}, f22=${glbHashes['assets/angels_zero_f22.glb']}`);
+console.log(`[STAMP] Updated ${dirty.length} file(s); sfx=${sfxHash}, terrain=${terrainHash}, f15=${glbHashes['assets/angels_zero_jet.glb']}, f22=${glbHashes['assets/angels_zero_f22.glb']}`);

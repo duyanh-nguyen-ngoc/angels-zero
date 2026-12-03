@@ -81,4 +81,3 @@ The frame loop runs in this order:
   - Repaint only on change.
 - HUD style: green `#00ff66`, `'Share Tech Mono'`.
 - Leave combat HUD fields `undefined` until the backing system exists; don't show placeholder numbers.
-- `prototype_flight_index.html` is a preserved prototype; do not delete it.

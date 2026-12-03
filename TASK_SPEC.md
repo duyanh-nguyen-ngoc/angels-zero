@@ -576,7 +576,7 @@ The `new THREE.*` calls in `notchat` are **debug-only, inside the headless warp 
 8. **Cockpit and canopy.** Leave the `CanvasTexture` gauge throttling (`src/cockpit3d.js`), the canopy glass and the startup `renderer.compile` / `compileAsync` / `gpuWarm` alone. **No new materials or shaders**: the program count must stay identical to the pre-change count.
 9. **Flight physics.** Leave the 6-DOF model alone. The notch reads `S.velocity` / `S.radalt` only.
 10. **Missile flight.** Leave missile kinematics, guidance objects, fuse ranges, damage and the high-G break odds alone.
-11. **Size and assets.** Add no binary assets; stay under **25 MB**. Don't touch `assets/angels_zero_jet.glb` or `prototype_flight_index.html`.
+11. **Size and assets.** Add no binary assets; stay under **25 MB**. Don't touch `assets/angels_zero_jet.glb`.
 12. **Allocation.** No new `new THREE.*` allocations per frame in shipped code paths. Per key-press allocations in `dispenseChaff` are allowed. Debug-only warp hooks are exempt.
 
 ## 5. OpenCode Verification Checklist

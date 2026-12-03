@@ -82,7 +82,6 @@ procedural ocean archipelago with a 2D HUD, cockpit MFDs and combat.
   (`nvg.render`), HDR target + bloom + green-phosphor composite when active.
 - `src/audio.js` — `createAudio`: procedural Web Audio (engines, gun, seeker,
   alert, explosions); the AudioContext starts only inside the LAUNCH click.
-- `prototype_flight_index.html` — preserved v1.1 prototype (do not delete).
 
 ## Conventions
 - Axes: aircraft nose = **-Z**, up = **+Y**, right wing = **+X** (metres).

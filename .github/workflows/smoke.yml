@@ -15,14 +15,18 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
-      - name: Install Playwright Chromium
+      - name: Install Playwright and esbuild
         run: |
-          npm install --no-save playwright
+          npm install --no-save --no-package-lock playwright esbuild
           npx playwright install chromium --with-deps
       - name: Verify content-hash version stamps
         run: node angel-zero/scripts/stamp_versions.mjs --check
-      - name: Run headless smoke tests
+      - name: Build production dist (bundled)
+        run: node angel-zero/scripts/build_dist.mjs
+      - name: Run headless smoke tests on bundled dist
         run: node angel-zero/scripts/smoke_test.mjs
+        env:
+          SMOKE_ROOT: ${{ github.workspace }}/angel-zero/dist
 
   deploy:
     needs: smoke
@@ -35,8 +39,14 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
+      - name: Build production dist (bundled)
+        run: |
+          npm install --no-save --no-package-lock esbuild
+          node scripts/build_dist.mjs
+        working-directory: angel-zero
       - name: Deploy to Cloudflare Pages
-        run: npx wrangler@4.164.0 pages deploy angel-zero --project-name=angels-zero --branch=main
+        run: npx wrangler@4.164.0 pages deploy dist --project-name=angels-zero --branch=main
+        working-directory: angel-zero
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

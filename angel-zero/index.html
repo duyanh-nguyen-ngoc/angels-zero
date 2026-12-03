@@ -534,7 +534,7 @@
 <link rel="modulepreload" href="./src/canopy.js?v=d22b17ca" />
 <link rel="modulepreload" href="./src/canopyglass.js?v=596d4aeb" />
 <link rel="modulepreload" href="./src/clipmap.js?v=0f7910d2" />
-<link rel="modulepreload" href="./src/clutter.js?v=99af87d7" />
+<link rel="modulepreload" href="./src/clutter.js?v=731848c9" />
 <link rel="modulepreload" href="./src/difficulty.js?v=99f3cb09" />
 <link rel="modulepreload" href="./src/drones.js?v=5887898c" />
 <link rel="modulepreload" href="./src/eject.js?v=956f2679" />
@@ -556,9 +556,9 @@
 <link rel="modulepreload" href="./src/maps.js?v=50cb4b9b" />
 <link rel="modulepreload" href="./src/missions.js?v=85df9de9" />
 <link rel="modulepreload" href="./src/noise.js?v=6d065a5a" />
-<link rel="modulepreload" href="./src/nvg.js?v=d21907ce" />
+<link rel="modulepreload" href="./src/nvg.js?v=26fdd5ed" />
 <link rel="modulepreload" href="./src/ocean.js?v=5da6fe1c" />
-<link rel="modulepreload" href="./src/patchnotes.js?v=7070b843" />
+<link rel="modulepreload" href="./src/patchnotes.js?v=b9e3bd85" />
 <link rel="modulepreload" href="./src/profile.js?v=c94b37d6" />
 <link rel="modulepreload" href="./src/profile_sync.js?v=feca3eb4" />
 <link rel="modulepreload" href="./src/radio.js?v=8d5eff09" />
@@ -607,7 +607,7 @@
     }
     return pump();
   }).catch(function () { return null; });
-  var tBase = 'assets/terrain/archipelago/', tQ = '?v=s10can8';
+  var tBase = 'assets/terrain/archipelago/', tQ = '?v=db0134da';
   boot.terrain = {
     meta: fetch(tBase + 'meta.json' + tQ),
     height: fetch(tBase + 'height16.bin' + tQ),
@@ -962,8 +962,8 @@ import { createLivery } from './src/livery.js?v=aa0191b6';
 import { createGear, GEAR_H, GEAR_PTS, GEAR_UNITS, setGearPoints } from './src/gear.js?v=6decdf2b';
 import { createAtmosphere, PRESETS } from './src/atmosphere.js?v=46626290';
 import { createCanopyFX } from './src/canopy.js?v=d22b17ca';
-import { createNVG } from './src/nvg.js?v=d21907ce';
-import { createWorld, WORLD, CORE } from './src/world.js?v=a3d3dd4f';
+import { createNVG } from './src/nvg.js?v=26fdd5ed';
+import { createWorld, WORLD, CORE } from './src/world.js?v=2e834734';
 import { mulberry32, createNoise2D, fbm } from './src/noise.js?v=6d065a5a';
 import { loadTerrainPack, loadTerrainMeta } from './src/terrainpack.js?v=b20438d5';
 import { createSurfaces } from './src/surfaces.js?v=d3691a56';
@@ -972,7 +972,7 @@ import { createFreeLook } from './src/freelook.js?v=cc9a66c2';
 import { createCanopyGlass } from './src/canopyglass.js?v=596d4aeb';
 import { DIFFICULTY_PRESETS, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from './src/difficulty.js?v=99f3cb09';
 import { SPW, SQUADRON, MODES, ROLES, ROLE_LABELS, loadSPW, saveSPW, loadLivery, saveLivery, loadMode, saveMode, loadRoles, saveRoles } from './src/loadout.js?v=50e8bb23';
-import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=7070b843';
+import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=b9e3bd85';
 import { RADIO_LINES, RADIO_BY_EVENT, RADIO_SPEAKERS, RADIO_HERO, RADIO_EVENTS } from './src/radioScript.js?v=2f05327f';
 import { createTelemetry, EV, EV_MAX } from './src/telemetry.js?v=5a0b684b';
 import { createRadioQueue } from './src/radioQueue.js?v=26851b63';
@@ -1021,9 +1021,11 @@ let postBootStarted = false;
 function startPostBootPrefetch() {
   if (postBootStarted) return;
   postBootStarted = true;
-  startAudioPreload();
+  // SFX and the F-22A cockpit are not needed for the first frame: defer them so
+  // cold boot stays under the production request budget.
+  setTimeout(startAudioPreload, 4000);
   if (cockpit && cockpit.loadCockpit) cockpit.loadCockpit();
-  setTimeout(() => { world.prepare({ heightFn: 'gorge' }).catch(() => {}); world.prepare({ heightFn: 'strait' }).catch(() => {}); }, 1500);
+  setTimeout(() => { world.prepare({ heightFn: 'gorge' }).catch(() => {}); world.prepare({ heightFn: 'strait' }).catch(() => {}); }, 4500);
 }
 function finishBoot() {
   bootMs = Math.round(performance.now() - bootT0);
@@ -1158,7 +1160,7 @@ const _wt0 = performance.now();
 // Terrain v2: the archipelago pack (baked 2048^2 heightfield + splat, ~3 MB) is needed before
 // boot-time prop placement; gorge / strait packs are fetched lazily (prefetched after boot,
 // awaited by startSortie) — see world.prepare().
-const TERRAIN_PACK_TAG = 's10can8';
+const TERRAIN_PACK_TAG = 'db0134da';
 const [terrainPackArch, metaGorge, metaStrait] = await Promise.all([
   loadTerrainPack('archipelago', 'assets/terrain', TERRAIN_PACK_TAG),
   loadTerrainMeta('gorge', 'assets/terrain', TERRAIN_PACK_TAG), loadTerrainMeta('strait', 'assets/terrain', TERRAIN_PACK_TAG)   // v3.1 DEM landmarks
@@ -3214,13 +3216,35 @@ document.getElementById('dbBoardBtn').addEventListener('click', async e => {
   const rows = document.getElementById('lbRows');
   rows.textContent = 'LOADING…';
   const list = await fetchLeaderboard(missionId);
-  rows.innerHTML = list.length
-    ? list.map((r, i) => `<div style="display:flex;gap:10px;border-bottom:1px solid rgba(82,255,156,.18);padding:3px 0"><span>${String(i + 1).padStart(2, '0')}</span><span style="flex:1">${r.callsign}</span><span>${r.aircraft === 'F22A' ? 'F-22A' : 'F-15C'}</span><span>${r.rank}</span><span>${r.score}</span><span>${r.kills} K</span>${r.replay ? `<button type="button" class="lbWatch" data-token="${r.replay}">WATCH</button>` : ''}</div>`).join('')
-    : '<div>NO SCORES YET — BE THE FIRST.</div>';
-  for (const b of rows.querySelectorAll('.lbWatch')) b.addEventListener('click', async () => {
-    const decoded = await decodeReplay(b.dataset.token);
-    if (decoded) { lbOverlay.hidden = true; openSharedReplay(decoded); }
-  });
+  // DOM-safe: leaderboard rows come from a public KV store, never from innerHTML.
+  rows.replaceChildren();
+  if (!list.length) {
+    const empty = document.createElement('div');
+    empty.textContent = 'NO SCORES YET — BE THE FIRST.';
+    rows.appendChild(empty);
+  } else {
+    for (let i = 0; i < list.length; i++) {
+      const r = list[i], row = document.createElement('div');
+      row.style.cssText = 'display:flex;gap:10px;border-bottom:1px solid rgba(82,255,156,.18);padding:3px 0';
+      const cell = (text, style) => { const s = document.createElement('span'); s.textContent = text; if (style) s.style.cssText = style; row.appendChild(s); };
+      cell(String(i + 1).padStart(2, '0'));
+      cell(String(r.callsign ?? ''), 'flex:1');
+      cell(r.aircraft === 'F22A' ? 'F-22A' : 'F-15C');
+      cell(String(r.rank ?? ''));
+      cell(String(r.score ?? 0));
+      cell(`${r.kills ?? 0} K`);
+      if (r.replay) {
+        const watch = document.createElement('button');
+        watch.type = 'button'; watch.className = 'lbWatch'; watch.textContent = 'WATCH';
+        watch.addEventListener('click', async () => {
+          const decoded = await decodeReplay(r.replay);
+          if (decoded) { lbOverlay.hidden = true; openSharedReplay(decoded); }
+        });
+        row.appendChild(watch);
+      }
+      rows.appendChild(row);
+    }
+  }
 });
 
 /** Open a decoded shared replay directly into the debrief trace map. */

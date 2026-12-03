@@ -3,6 +3,11 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.33', title: 'SECURITY, SAFER DEPLOY & FASTER COLD BOOT', bullets: [
+    'Leaderboard rows are now built with safe DOM nodes, scores validate rank/date, and the public APIs use a strict origin allowlist, per-IP rate limits and protected profile writes.',
+    'Production headers add X-Content-Type-Options, Referrer-Policy, X-Frame-Options, Permissions-Policy and a game-safe Content-Security-Policy.',
+    'Deploy now ships a clean, bundled dist folder: internal docs/scripts and raw source models stay off the live site, the terrain pack tags are content-hashed, and cold boot needs only 22 requests.'
+  ] },
   { version: 'v1.2.32', title: 'DYNAMIC COCKPIT TURN & ROLL HEAD LOOK', bullets: [
     'Pilots now automatically glance toward the turn direction on roll-in and look up through the upper canopy during banked pulls, barrel rolls, and inverted maneuvers — no Alt hold required.',
     'Head tracking smoothly centers when firing guns, lining up a boresight target, using manual Free Look / Padlock, or can be toggled via [ AUTO LOOK: ON / OFF ].'

@@ -58,7 +58,8 @@ export function createClutter(THREE, env) {
     [new THREE.IcosahedronGeometry(3.0, 0), mtx(1.6, 9.6, -0.8, 1.1, 1, 0.85, 1), [1.0, 1.04, 0.86]]
   ]);
   const boulderGeo = (() => {
-    const g = new THREE.DodecahedronGeometry(1, 0).toNonIndexed(), p = g.attributes.position;
+    const g0 = new THREE.DodecahedronGeometry(1, 0), g = g0.index ? g0.toNonIndexed() : g0;
+    const p = g.attributes.position;
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + 0.22 * Math.sin(x * 4.1 + z * 2.3) * Math.cos(y * 3.7);
       p.setXYZ(i, x * k * 1.25, y * k * 0.62, z * k);

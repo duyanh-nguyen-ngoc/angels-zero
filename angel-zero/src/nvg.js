@@ -157,7 +157,7 @@ export function createNVG(THREE, renderer, post) {
       distortPass = new post.ShaderPass({
         uniforms: {
           tDiffuse: { value: null },
-          tDistort: { value: distortRT.texture },
+          tDistort: { value: null },   // assigned after ShaderPass clones the uniforms
           uScale: { value: 0.045 }
         },
         vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
@@ -173,6 +173,9 @@ export function createNVG(THREE, renderer, post) {
             gl_FragColor = texture2D(tDiffuse, uv2);
           }`
       });
+      // ShaderPass clones its uniforms with UniformsUtils; assigning a render-target
+      // texture before that clone emits a warning and can share the wrong texture.
+      distortPass.uniforms.tDistort.value = distortRT.texture;
       distortPass.enabled = false;
     }
     // Storm Realism Pass: threshold 0.88 (>= 0.85) so sunlit cloud crowns and the sky
