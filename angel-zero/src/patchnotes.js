@@ -3,6 +3,10 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.37', title: 'DYNAMIC MENU SHUFFLING & AVIONICS SFX', bullets: [
+    'Added autoplay-safe tactical avionics sound effects when shuffling across Standby/Pause menu rows (dynamic pitch & rapid-scroll ratchet), cycling values, and confirming or dismissing panels.',
+    'Added a smooth sliding highlight rail, directional value-flip animations, 110 ms key-hold repeat shuffling, and a subtle hangar camera nudge when changing mission, loadout, livery, or weather.'
+  ] },
   { version: 'v1.2.36', title: 'F-22A INTERNAL WEAPONS BAYS & 2D THRUST VECTORING', bullets: [
     'F-22A Raptor now snaps open its ventral or side internal weapons bay doors (0.20 s pneumatic sequence with bay audio, cockpit BAY OPEN // RCS warning, and a brief radar-signature spike) before launching missiles or bombs, while keeping the full 9.0 G internal-stores limit.',
     'F-22A 2D exhaust nozzles now deflect +/-20 deg in pitch with matching plume vectoring, and thrust-vectoring authority keeps the Raptor responsive at low airspeed and in post-stall nose-pointing maneuvers.'

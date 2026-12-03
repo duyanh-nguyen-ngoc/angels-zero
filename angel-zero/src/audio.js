@@ -1422,6 +1422,89 @@ export function createAudio(opts = {}) {
     o.connect(og).connect(cockpitLP); o.start(t); o.stop(t + 0.021);
   }
 
+  // Standby / Pause menu UI synth (lazy, gesture-unlocked, zero engine loops).
+  let uiCtx = null, uiNoise = null, uiLastTick = 0, uiStreak = 0, uiLastCycle = 0, uiCycleStreak = 0;
+  function unlockUi() {
+    if (ready && ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return ctx; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!uiCtx) {
+      uiCtx = new AC();
+      uiNoise = uiCtx.createBuffer(1, Math.floor(uiCtx.sampleRate * 0.12), uiCtx.sampleRate);
+      const d = uiNoise.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    if (uiCtx.state === 'suspended') uiCtx.resume().catch(() => {});
+    return uiCtx;
+  }
+  function uiActiveCtx() {
+    if (ready && ctx && ctx.state === 'running') return ctx;
+    return uiCtx && uiCtx.state === 'running' ? uiCtx : null;
+  }
+  function uiTone(ac, dest, type, f0, f1, delay, dur, amp) {
+    const t0 = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t0);
+    if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(40, f1), t0 + dur);
+    g.gain.setValueAtTime(Math.max(0.0005, amp), t0);
+    g.gain.exponentialRampToValueAtTime(0.0005, t0 + dur);
+    o.connect(g).connect(dest); o.start(t0); o.stop(t0 + dur + 0.01);
+  }
+  function menuTick(opts = {}) {
+    if (muted || volume <= 0.001) return;
+    const ac = uiActiveCtx(); if (!ac) return;
+    const nowMs = performance.now();
+    if (nowMs - uiLastTick < 28) return;
+    uiStreak = (nowMs - uiLastTick < 150) ? Math.min(8, uiStreak + 1) : 0;
+    uiLastTick = nowMs;
+    const dest = ac === ctx && N.body ? N.body : ac.destination;
+    const v = ac === ctx ? 1 : volume;
+    const idx = opts.idx || 0, total = Math.max(1, opts.total || 10), dir = opts.dir || 0;
+    const posK = 1 - Math.min(1, idx / total);
+    const freq = (940 + posK * 240 + uiStreak * 42 + (dir < 0 ? 55 : dir > 0 ? -35 : 0)) * (0.985 + Math.random() * 0.03);
+    const buf = ac === ctx ? N.whiteBuf : uiNoise;
+    if (buf) {
+      const t = ac.currentTime, s = ac.createBufferSource(), bp = ac.createBiquadFilter(), g = ac.createGain();
+      s.buffer = buf; bp.type = 'bandpass'; bp.frequency.value = 3400; bp.Q.value = 2.4;
+      g.gain.setValueAtTime(0.18 * v, t); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.016);
+      s.connect(bp).connect(g).connect(dest); s.start(t, Math.random() * 0.06, 0.005); s.stop(t + 0.018);
+    }
+    uiTone(ac, dest, 'triangle', freq, freq * 0.92, 0, 0.026, 0.09 * v);
+  }
+  function menuCycle(dir = 1) {
+    if (muted || volume <= 0.001) return;
+    const ac = unlockUi(); if (!ac || ac.state !== 'running') return;
+    const nowMs = performance.now();
+    uiCycleStreak = (nowMs - uiLastCycle < 260) ? Math.min(6, uiCycleStreak + 1) : 0;
+    uiLastCycle = nowMs;
+    const dest = ac === ctx && N.body ? N.body : ac.destination;
+    const v = ac === ctx ? 1 : volume;
+    const lift = uiCycleStreak * 35;
+    uiTone(ac, dest, 'triangle', 220, 140, 0, 0.035, 0.11 * v);
+    if (dir >= 0) {
+      uiTone(ac, dest, 'sine', 820 + lift, 860 + lift, 0, 0.022, 0.10 * v);
+      uiTone(ac, dest, 'sine', 1180 + lift, 1220 + lift, 0.020, 0.030, 0.11 * v);
+    } else {
+      uiTone(ac, dest, 'sine', 1080 + lift, 1020 + lift, 0, 0.022, 0.10 * v);
+      uiTone(ac, dest, 'sine', 740 + lift, 700 + lift, 0.020, 0.030, 0.11 * v);
+    }
+  }
+  function menuConfirm(kind = 'open') {
+    if (muted || volume <= 0.001) return;
+    const ac = unlockUi(); if (!ac || ac.state !== 'running') return;
+    const dest = ac === ctx && N.body ? N.body : ac.destination;
+    const v = ac === ctx ? 1 : volume;
+    if (kind === 'launch' || kind === 'resume') {
+      uiTone(ac, dest, 'triangle', 130, 68, 0, 0.15, 0.22 * v);
+      uiTone(ac, dest, 'sine', 660, 660, 0, 0.06, 0.12 * v);
+      uiTone(ac, dest, 'sine', 990, 990, 0.045, 0.11, 0.14 * v);
+    } else if (kind === 'back') {
+      uiTone(ac, dest, 'sine', 840, 560, 0, 0.065, 0.11 * v);
+    } else {
+      uiTone(ac, dest, 'sine', 760, 760, 0, 0.035, 0.10 * v);
+      uiTone(ac, dest, 'sine', 1140, 1140, 0.032, 0.055, 0.11 * v);
+    }
+  }
+
   // Arrestor cable: band-passed tearing noise + falling square whine + hull thump.
   function cableScreech() {
     if (!ready) return;
@@ -2461,7 +2544,7 @@ export function createAudio(opts = {}) {
     burnerThump, get burnerCount() { return burnerCount; }, get windQuiet() { return N.windQuiet || 1; },
     silenceFlight, get flightSilent() { return !!N.flightSilent; },
     get engineGains() { return N.E ? { out: +N.E.out.gain.value.toFixed(4), choir: +N.E.choir[0].bus.gain.value.toFixed(4), crack: +N.E.crackG.gain.value.toFixed(4), params: N.silenceParams ? N.silenceParams.length : -1 } : null; },
-    tyreChirp, noseThump, shuttleClank, bayDoor,
+    tyreChirp, noseThump, shuttleClank, bayDoor, unlockUi, menuTick, menuCycle, menuConfirm,
     get feelCounts() { return { tyre: tyreCount, nose: noseCount, clank: clankCount }; },    get snapCount() { return N.snapCount || 0; }, get cockpitLP() { return cockpitLP ? cockpitLP.frequency.value : 0; }, get cockpitLPTarget() { return N.cockpitLPTarget || 0; }, get breathGainLevel() { return N.breathGain ? N.breathGain.gain.value : 0; }, get engine() { return N.engineDbg || null; },
     vws: { say: vwsSay }, get vwsLast() { return { ...vwsLast }; }, get sfx() { return { ...sfxState }; },
     incomingMissile(clock) {

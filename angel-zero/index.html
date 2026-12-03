@@ -423,14 +423,21 @@
 
   /* --- | STANDBY | menu (top-left) --- */
   #sbMenu { position:fixed; left:54px; top:56px; width:300px; }
+  #sbRail { position:absolute; left:0; right:0; top:0; height:34px; pointer-events:none;
+    background:rgba(255,255,255,0.16); box-shadow:inset 3px 0 0 #fff, 0 0 14px rgba(82,255,156,0.22);
+    transition:transform 110ms cubic-bezier(0.2, 0.9, 0.25, 1), opacity 120ms ease; will-change:transform; opacity:0; }
   .sbTitle { margin:0 0 14px 12px; font-size:26px; font-weight:300; letter-spacing:0.14em; line-height:1.1; }
   .sbRow { position:relative; display:flex; align-items:center; justify-content:space-between; gap:8px;
     width:100%; height:34px; padding:0 12px 0 24px; box-sizing:border-box; text-align:left;
-    font-size:18px; line-height:34px; }
+    font-size:18px; line-height:34px; transition:transform 110ms cubic-bezier(0.2, 0.9, 0.25, 1), color 100ms ease; }
   .sbRow[hidden] { display:none; }
-  .sbRow::before { content:'▷'; position:absolute; left:6px; top:50%; transform:translateY(-50%); font-size:14px; opacity:0; }
-  .sbRow.active { background:rgba(255,255,255,0.16); box-shadow:inset 3px 0 0 #fff; }
-  .sbRow.active::before { opacity:1; }
+  .sbRow::before { content:'▷'; position:absolute; left:6px; top:50%; transform:translate(-4px,-50%); font-size:14px; opacity:0; transition:opacity 100ms, transform 110ms cubic-bezier(0.2,0.9,0.25,1); }
+  .sbRow.active { transform:translateX(5px); }
+  .sbRow.active::before { opacity:1; transform:translate(0,-50%); }
+  @keyframes sbFlipR { 0% { opacity:0.2; transform:translateX(12px); color:#52ff9c; } 100% { opacity:0.8; transform:translateX(0); } }
+  @keyframes sbFlipL { 0% { opacity:0.2; transform:translateX(-12px); color:#52ff9c; } 100% { opacity:0.8; transform:translateX(0); } }
+  .sbValFlipR { animation:sbFlipR 135ms cubic-bezier(0.2, 0.9, 0.25, 1); }
+  .sbValFlipL { animation:sbFlipL 135ms cubic-bezier(0.2, 0.9, 0.25, 1); }
   .sbLabel { flex:0 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .sbValue { flex:0 0 auto; max-width:44%; font-size:12px; opacity:0.8; text-align:right; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 
@@ -529,7 +536,7 @@
 <link rel="modulepreload" href="./src/ace_bfm.js?v=62f3462e" />
 <link rel="modulepreload" href="./src/ambient.js?v=75fc01a5" />
 <link rel="modulepreload" href="./src/atmosphere.js?v=46626290" />
-<link rel="modulepreload" href="./src/audio.js?v=b3889ff8" />
+<link rel="modulepreload" href="./src/audio.js?v=dabe1dbd" />
 <link rel="modulepreload" href="./src/blastfx.js?v=229331b8" />
 <link rel="modulepreload" href="./src/canopy.js?v=d22b17ca" />
 <link rel="modulepreload" href="./src/canopyglass.js?v=0be17ab0" />
@@ -558,7 +565,7 @@
 <link rel="modulepreload" href="./src/noise.js?v=6d065a5a" />
 <link rel="modulepreload" href="./src/nvg.js?v=93a1b7d4" />
 <link rel="modulepreload" href="./src/ocean.js?v=51d1a37a" />
-<link rel="modulepreload" href="./src/patchnotes.js?v=5b319577" />
+<link rel="modulepreload" href="./src/patchnotes.js?v=1e552311" />
 <link rel="modulepreload" href="./src/profile.js?v=c94b37d6" />
 <link rel="modulepreload" href="./src/profile_sync.js?v=feca3eb4" />
 <link rel="modulepreload" href="./src/radio.js?v=8d5eff09" />
@@ -775,6 +782,7 @@
   <div id="sbUI" hidden>
     <nav id="sbMenu" aria-label="Standby menu">
       <div class="sbTitle" id="sbTitle">| STANDBY |</div>
+      <div id="sbRail" aria-hidden="true"></div>
       <button class="sbRow active" data-k="launch" type="button"><span class="sbLabel">LAUNCH SORTIE</span><span class="sbValue"></span></button>
       <button class="sbRow" data-k="resume" type="button" hidden><span class="sbLabel">RESUME SORTIE</span><span class="sbValue"></span></button>
       <button class="sbRow" data-k="restart" type="button" hidden><span class="sbLabel">RESTART</span><span class="sbValue"></span></button>
@@ -954,7 +962,7 @@ import { createCockpit3D } from './src/cockpit3d.js?v=64c7e430';
 import { createCockpitF22 } from './src/cockpit_f22.js?v=7753b1b3';
 import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=40a62bf0';
 import { createEjection } from './src/eject.js?v=956f2679';
-import { createAudio } from './src/audio.js?v=b3889ff8';
+import { createAudio } from './src/audio.js?v=dabe1dbd';
 import { createYouTubeMusic } from './src/ytmusic.js?v=4f50a174';
 import { createRadio } from './src/radio.js?v=8d5eff09';
 import { createProfile, LIVERIES, liveryById, BW_KEY } from './src/profile.js?v=c94b37d6';
@@ -972,7 +980,7 @@ import { createFreeLook } from './src/freelook.js?v=cc9a66c2';
 import { createCanopyGlass } from './src/canopyglass.js?v=0be17ab0';
 import { DIFFICULTY_PRESETS, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from './src/difficulty.js?v=99f3cb09';
 import { SPW, SQUADRON, MODES, ROLES, ROLE_LABELS, loadSPW, saveSPW, loadLivery, saveLivery, loadMode, saveMode, loadRoles, saveRoles } from './src/loadout.js?v=50e8bb23';
-import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=5b319577';
+import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=1e552311';
 import { RADIO_LINES, RADIO_BY_EVENT, RADIO_SPEAKERS, RADIO_HERO, RADIO_EVENTS } from './src/radioScript.js?v=2f05327f';
 import { createTelemetry, EV, EV_MAX } from './src/telemetry.js?v=5a0b684b';
 import { createRadioQueue } from './src/radioQueue.js?v=26851b63';
@@ -3537,14 +3545,24 @@ addEventListener('keydown', e => {
   }
   if (appMode === 'MENU' || appMode === 'PAUSED') {
     if (uiModal) {                                       // a modal owns the keys until it closes
-      if ((k === 'escape' || k === 'h') && !e.repeat) { e.preventDefault(); setPatchOpen(false); setCtrlOpen(false); }
+      if ((k === 'escape' || k === 'h') && !e.repeat) { e.preventDefault(); audio.menuConfirm('back'); setPatchOpen(false); setCtrlOpen(false); }
       else if (k === 'm' && !e.repeat) { audio.toggleMute(); syncAudioUI(); }
       else if (k === 'k' && !e.repeat) toggleMusic();
       return;
     }
-    if (k === 'arrowup' || k === 'arrowdown') { e.preventDefault(); if (!e.repeat) sbMove(k === 'arrowdown' ? 1 : -1); return; }
-    if (k === 'arrowleft' || k === 'arrowright') { e.preventDefault(); if (!e.repeat) sbCycle(k === 'arrowright' ? 1 : -1); return; }
-    if (k === 'enter') { e.preventDefault(); if (!e.repeat) sbConfirm(); return; }   // replaces the old launch shortcut
+    if (k === 'arrowup' || k === 'arrowdown') {
+      e.preventDefault();
+      const nowMs = performance.now();
+      if (!e.repeat || nowMs - sbKeyRepeatT >= 110) { sbKeyRepeatT = nowMs; audio.unlockUi(); sbMove(k === 'arrowdown' ? 1 : -1); }
+      return;
+    }
+    if (k === 'arrowleft' || k === 'arrowright') {
+      e.preventDefault();
+      const nowMs = performance.now();
+      if (!e.repeat || nowMs - sbKeyRepeatT >= 110) { sbKeyRepeatT = nowMs; audio.unlockUi(); sbCycle(k === 'arrowright' ? 1 : -1); }
+      return;
+    }
+    if (k === 'enter') { e.preventDefault(); if (!e.repeat) { audio.unlockUi(); sbConfirm(); } return; }   // replaces the old launch shortcut
     if ((k === 'h' || k === 'escape') && appMode === 'PAUSED' && !e.repeat) resumeSim();
     else if (k === 'm' && !e.repeat) { audio.toggleMute(); syncAudioUI(); }
     else if (k === 'k' && !e.repeat) toggleMusic();
@@ -4359,6 +4377,7 @@ function updateCameraAndVisuals(dt, now) {
       cockpit.update(dt, now, _cv.eye.copy(EYE).applyQuaternion(q).add(state.position), q);
     } else {
       // Title screen: slow cinematic orbit around the jet circling the archipelago (zero per-frame allocs).
+      menuT += sbOrbitNudge * dt; sbOrbitNudge *= Math.exp(-dt * 7);
       const ca = menuT * 0.11;
       camera.up.set(0, 1, 0);
       camera.position.copy(state.position).add(_mcOff.set(Math.sin(ca) * 30, 6 + 4 * Math.sin(menuT * 0.27), Math.cos(ca) * 30));
@@ -6959,20 +6978,34 @@ const SB_DESC = {
   patch: 'What changed in this build.'
 };
 const sbMenuEl = document.getElementById('sbMenu');
+const sbRailEl = document.getElementById('sbRail');
 const sbRows = Array.from(sbMenuEl.querySelectorAll('.sbRow'));
-let sbActive = 0, sbRoleIdx = 0;
+let sbActive = 0, sbRoleIdx = 0, sbKeyRepeatT = 0, sbOrbitNudge = 0;
 const sbVisibleRows = () => sbRows.filter(r => !r.hidden);
-function sbSetActive(i) {
+function sbSetActive(i, opts = {}) {
   const vis = sbVisibleRows(); if (!vis.length) return;
+  const prevRow = vis[sbActive];
   sbActive = ((i % vis.length) + vis.length) % vis.length;
-  sbRows.forEach(r => r.classList.toggle('active', r === vis[sbActive]));
-  const key = vis[sbActive].dataset.k;
+  const activeRow = vis[sbActive];
+  sbRows.forEach(r => r.classList.toggle('active', r === activeRow));
+  if (sbRailEl) { sbRailEl.style.transform = 'translateY(' + activeRow.offsetTop + 'px)'; sbRailEl.style.opacity = '1'; }
+  if (!opts.silent && activeRow !== prevRow) audio.menuTick({ idx: sbActive, total: vis.length, dir: opts.dir || 0 });
+  const key = activeRow.dataset.k;
   const m = mission();
   document.getElementById('sbDesc').textContent = key === 'mission'
     ? `${m.title} — ${m.brief}  MAP: ${m.mapTag}  RTB: ${m.rtbType || '—'}`
     : SB_DESC[key] || '';
 }
-function sbMove(dir) { sbSetActive(sbActive + dir); }
+function sbMove(dir) { sbSetActive(sbActive + dir, { dir }); }
+function sbFlashVal(k, dir) {
+  const el = sbMenuEl.querySelector(`.sbRow[data-k="${k}"] .sbValue`);
+  if (el) {
+    el.classList.remove('sbValFlipR', 'sbValFlipL');
+    void el.offsetWidth;
+    el.classList.add(dir < 0 ? 'sbValFlipL' : 'sbValFlipR');
+  }
+  if (k === 'mission' || k === 'spw' || k === 'liv' || k === 'wx') sbOrbitNudge = (dir < 0 ? -1 : 1) * 1.4;
+}
 function syncSBCam() {
   document.getElementById('sbCamOrbit').classList.toggle('active', !menuPreviewCockpit);
   document.getElementById('sbCamCockpit').classList.toggle('active', menuPreviewCockpit);
@@ -7009,17 +7042,19 @@ function syncSBMenu(paused) {
   const wx = (document.getElementById('wxChip')?.textContent || '').replace(/^WX:\s*/, '').split(' // ')[0];
   const tod = ((document.getElementById('todChip')?.textContent || '').match(/TIME:\s*([\d:]+)/) || [])[1] || '--:--';
   document.getElementById('sbWxVal').textContent = wx + ' // ' + tod;
-  sbSetActive(sbActive); syncSBCam(); syncSBRoster(); syncSBBenchmark();
+  sbSetActive(sbActive, { silent: true }); syncSBCam(); syncSBRoster(); syncSBBenchmark();
 }
 function sbAction(k, dir) {
+  const d = dir || 1;
   switch (k) {
-    case 'launch': launchSortie(); break;
-    case 'resume': resumeSim(); break;
-    case 'restart': restartBtn.click(); break;
-    case 'mission': cycleMission(dir || 1); break;
+    case 'launch': audio.menuConfirm('launch'); launchSortie(); break;
+    case 'resume': audio.menuConfirm('launch'); resumeSim(); break;
+    case 'restart': audio.menuConfirm('open'); restartBtn.click(); break;
+    case 'mission': audio.menuCycle(d); cycleMission(d); break;
     case 'aircraft': {
       if (appMode !== 'MENU') break;
-      const ids = Object.keys(AIRCRAFT), next = ids[(ids.indexOf(AC.id) + (dir || 1) + ids.length) % ids.length];
+      audio.menuCycle(d);
+      const ids = Object.keys(AIRCRAFT), next = ids[(ids.indexOf(AC.id) + d + ids.length) % ids.length];
       try { localStorage.setItem(AIRCRAFT_KEY, next); } catch (e) { /* storage unavailable: stays on this airframe */ break; }
       document.getElementById('sbAircraftVal').textContent = AIRCRAFT[next].name + '  // LOADING…';
       const u = new URL(location.href); u.searchParams.delete('aircraft');   // a debug override must not pin the old jet
@@ -7027,43 +7062,49 @@ function sbAction(k, dir) {
       return;
     }
     case 'ffcity': {
+      audio.menuCycle(d);
       const ids = Object.keys(FREE_FLIGHT_PRESETS), i = ids.indexOf(selectedFfCity);
-      selectedFfCity = ids[(i + (dir || 1) + ids.length) % ids.length];
+      selectedFfCity = ids[(i + d + ids.length) % ids.length];
       saveFreeFlightCity(selectedFfCity);
       break;
     }
     case 'role': {
+      audio.menuCycle(d);
       const key = sbRoleIdx === 0 ? 'w2' : 'w3';
       selectedRoles[key] = ROLES[(ROLES.indexOf(selectedRoles[key]) + 1) % ROLES.length];
       saveRoles(selectedRoles); combatSys.setWingRoles(selectedRoles); syncSBRoster(); break;
     }
-    case 'diff': diffBtn.click(); break;
+    case 'diff': audio.menuCycle(d); diffBtn.click(); break;
     case 'spw': {
+      audio.menuCycle(d);
       const ids = Object.keys(SPW), i = ids.indexOf(selectedSPW);
-      const id = ids[(i + (dir || 1) + ids.length) % ids.length];
+      const id = ids[(i + d + ids.length) % ids.length];
       selectedSPW = id; saveSPW(id); combatSys.setSPW(id); renderHangar(); break;
     }
     case 'liv': {
+      audio.menuCycle(d);
       const ids = Object.keys(SQUADRON), i = ids.indexOf(selectedLivery);
-      const id = ids[(i + (dir || 1) + ids.length) % ids.length];
+      const id = ids[(i + d + ids.length) % ids.length];
       selectedLivery = id; saveLivery(id); profile.data.selectedLivery = id; setLivery(id); renderHangar(); break;
     }
-    case 'wx': (dir < 0 ? todBtn : wxBtn).click(); break;
-    case 'ctrl': setCtrlOpen(true); break;
-    case 'patch': setPatchOpen(true); break;
+    case 'wx': audio.menuCycle(d); (d < 0 ? todBtn : wxBtn).click(); break;
+    case 'ctrl': audio.menuConfirm('open'); setCtrlOpen(true); break;
+    case 'patch': audio.menuConfirm('open'); setPatchOpen(true); break;
   }
   syncSBMenu();
+  if (k !== 'launch' && k !== 'resume' && k !== 'restart' && k !== 'ctrl' && k !== 'patch') sbFlashVal(k, d);
 }
 function sbConfirm() { const k = sbVisibleRows()[sbActive]?.dataset.k; if (k) sbAction(k, 1); }
 function sbCycle(dir) {
   const k = sbVisibleRows()[sbActive]?.dataset.k; if (!k) return;
-  if (k === 'wx') { (dir < 0 ? todBtn : wxBtn).click(); syncSBMenu(); return; }
-  if (k === 'role') { sbRoleIdx = ((sbRoleIdx || 0) + (dir > 0 ? 1 : -1) + 2) % 2; syncSBMenu(); return; }
+  if (k === 'wx') { audio.menuCycle(dir); (dir < 0 ? todBtn : wxBtn).click(); syncSBMenu(); sbFlashVal('wx', dir); return; }
+  if (k === 'role') { audio.menuCycle(dir); sbRoleIdx = ((sbRoleIdx || 0) + (dir > 0 ? 1 : -1) + 2) % 2; syncSBMenu(); sbFlashVal('role', dir); return; }
   sbAction(k, dir);
 }
+document.getElementById('sbUI').addEventListener('pointerdown', () => audio.unlockUi(), { capture: true });
 for (const r of sbRows) {
   r.addEventListener('mouseenter', () => sbSetActive(sbVisibleRows().indexOf(r)));
-  r.addEventListener('click', e => { e.stopPropagation(); sbSetActive(sbVisibleRows().indexOf(r)); sbConfirm(); });
+  r.addEventListener('click', e => { e.stopPropagation(); audio.unlockUi(); sbSetActive(sbVisibleRows().indexOf(r), { silent: true }); sbConfirm(); });
 }
 
 /* ---- Free Flight: any-city / airport search ---- */
@@ -7087,7 +7128,7 @@ async function runFfSearch() {
 document.getElementById('ffCityGo').addEventListener('click', e => { e.stopPropagation(); runFfSearch(); });
 ffCityInput.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); runFfSearch(); } });
 for (const [id, legacy] of [['sbCamOrbit', camOrbitBtn], ['sbCamCockpit', camCockpitBtn]]) {
-  document.getElementById(id).addEventListener('click', e => { e.stopPropagation(); legacy.click(); syncSBCam(); });
+  document.getElementById(id).addEventListener('click', e => { e.stopPropagation(); audio.unlockUi(); audio.menuCycle(1); legacy.click(); syncSBCam(); });
 }
 syncSBMenu(false); syncCtrlUI();
 
