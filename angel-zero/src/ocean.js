@@ -121,21 +121,53 @@ export function createOcean(THREE, env) {
   }
 
   // ---- wave spectrum (CPU side: float64 wrapped phases) ----
-  const WIND = 1.05;                                         // wind heading (rad), roughly along the swell
+  let windAngle = 1.05, targetWindAngle = 1.05;            // live wind heading (rad)
   const waves = WAVE_SPECTRUM.map(([L, A, deg, Q], i) => {
-    const k = TAU / L, hd = WIND + deg * Math.PI / 180;
-    return { L, A, Q, k, omega: Math.sqrt(9.81 * k), dx: Math.sin(hd), dz: Math.cos(hd), QA: Q / k, seed: (i * 2.39) % TAU };
+    const k = TAU / L, rad = deg * Math.PI / 180, hd = windAngle + rad;
+    return { L, A, Q, k, rad, omega: Math.sqrt(9.81 * k), dx: Math.sin(hd), dz: Math.cos(hd), QA: Q / k, seed: (i * 2.39) % TAU };
   });
   const waveDir = waves.map(w => new THREE.Vector4(w.dx, w.dz, w.k, w.A));
   const waveQ = waves.map(w => new THREE.Vector4(w.QA, w.L, 0, 0));
   const wavePhase = new Float32Array(waves.length);
-  const shipA = [], shipB = [];
+  const shipA = [], shipB = [], ripples = [];
   for (let i = 0; i < MAX_SHIPS; i++) { shipA.push(new THREE.Vector4()); shipB.push(new THREE.Vector4()); }
+  for (let i = 0; i < 4; i++) ripples.push(new THREE.Vector4(0, 0, 99, 0));
+  let rippleIdx = 0;
 
-  // Camera-following ocean: a 116 km plane re-centred on the camera in 1 km snaps; all
-  // shading is in world XZ (waves relative to the snap origin with CPU phase offsets), so
-  // nothing swims when it snaps. It dissolves radially into the shared fog / sky horizon.
-  const OCEAN_SPAN = 116000, OCEAN_SNAP = 1000;
+  // Camera-following radial 3D ocean: 64x80 concentric rings (10k tris, 1 draw call)
+  // re-centred on a 64 m grid around the camera so inner rings (~1.5-3 m) keep crisp
+  // 3D wave silhouettes while float64 wrapped phases prevent vertex swimming.
+  const OCEAN_SPAN = 116000, OCEAN_SNAP = 64;
+  function buildRadialOceanGeo(RINGS = 64, SEGS = 80) {
+    const vertCount = 1 + RINGS * SEGS;
+    const pos = new Float32Array(vertCount * 3);
+    const maxR = OCEAN_SPAN * 0.5;
+    for (let r = 1; r <= RINGS; r++) {
+      const rad = r === RINGS ? maxR : Math.min(maxR, 1.8 * (Math.pow(1.175, r) - 1));
+      for (let s = 0; s < SEGS; s++) {
+        const a = (s / SEGS) * TAU;
+        const idx = (1 + (r - 1) * SEGS + s) * 3;
+        pos[idx] = Math.cos(a) * rad; pos[idx + 1] = 0; pos[idx + 2] = Math.sin(a) * rad;
+      }
+    }
+    const indices = [];
+    for (let s = 0; s < SEGS; s++) {
+      const s1 = (s + 1) % SEGS;
+      indices.push(0, 1 + s1, 1 + s);                    // +Y upward winding
+    }
+    for (let r = 1; r < RINGS; r++) {
+      const base0 = 1 + (r - 1) * SEGS, base1 = 1 + r * SEGS;
+      for (let s = 0; s < SEGS; s++) {
+        const s1 = (s + 1) % SEGS;
+        const a = base0 + s, b = base0 + s1, c = base1 + s, d = base1 + s1;
+        indices.push(a, b, c, b, d, c);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setIndex(indices);
+    return g;
+  }
   const aniso = renderer ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 1;
   const oceanUniforms = {
     uTime: { value: 0 },
@@ -164,31 +196,77 @@ export function createOcean(THREE, env) {
     uCloudShadowK: { value: 1.0 },
     // v1.2.9 ultra water
     uWaveDir: { value: waveDir }, uWaveQ: { value: waveQ }, uWavePhase: { value: wavePhase },
-    uAmp: { value: 1 }, uSteep: { value: 1 },
+    uAmp: { value: 1 }, uSteep: { value: 1 }, uDispK: { value: 1 },
     uOrigin: { value: new THREE.Vector2() },
     uDetOffA: { value: new THREE.Vector2() }, uDetOffB: { value: new THREE.Vector2() },
     uFoamOff: { value: new THREE.Vector2() }, uFoamOff2: { value: new THREE.Vector2() },
     uRefl: { value: null }, uReflMat: { value: new THREE.Matrix4() }, uReflOn: { value: 0 },
     uShipA: { value: shipA }, uShipB: { value: shipB }, uShipN: { value: 0 },
+    uRipple: { value: ripples },
     uJetPos: { value: new THREE.Vector4(0, 0, 0, 0) },
     uJetDir: { value: new THREE.Vector4(0, -1, 0, 0) }
   };
   void aniso;
   const NW = waves.length;
-  const ocean = new THREE.Mesh(new THREE.PlaneGeometry(OCEAN_SPAN, OCEAN_SPAN, 1, 1), new THREE.ShaderMaterial({
+  const ocean = new THREE.Mesh(buildRadialOceanGeo(64, 80), new THREE.ShaderMaterial({
     uniforms: oceanUniforms,
     vertexShader: `
       #include <common>
       #include <logdepthbuf_pars_vertex>
-      varying vec3 vWorldPos;
-      void main() { vec4 wp = modelMatrix * vec4(position, 1.0); vWorldPos = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp;
+      #define NW ${NW}
+      uniform vec4 uWaveDir[NW]; uniform vec4 uWaveQ[NW]; uniform float uWavePhase[NW];
+      uniform float uAmp, uSteep, uDispK, uTime, uChop, uSwell;
+      uniform vec2 uOrigin; uniform vec3 uCam, uTerr; uniform sampler2D uDepth;
+      uniform vec4 uRipple[4];
+      varying vec3 vWorldPos; varying float vWaveH;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        float dispY = 0.0;
+        if (uDispK > 0.001) {
+          float dist = length(uCam.xz - wp.xz);
+          float distDamp = 1.0 - smoothstep(1800.0, 5200.0, dist);
+          if (distDamp > 0.001) {
+            vec2 tuv = (wp.xz - uTerr.xy) / uTerr.z + 0.5;
+            float dm = 200.0;
+            if (tuv.x > 0.0 && tuv.x < 1.0 && tuv.y > 0.0 && tuv.y < 1.0) {
+              dm = texture2D(uDepth, tuv).r * 60.0;
+            }
+            float dk = uDispK * smoothstep(1.2, 14.0, dm) * distDamp;
+            vec2 q = wp.xz - uOrigin;
+            vec3 off = vec3(0.0);
+            for (int i = 0; i < 4; i++) {
+              vec4 w = uWaveDir[i];
+              float A = w.w * uAmp, QA = uWaveQ[i].x * uSteep;
+              float th = w.z * dot(w.xy, q) + uWavePhase[i];
+              float s = sin(th), c = cos(th);
+              off.x += QA * w.x * c; off.y += A * s; off.z += QA * w.y * c;
+            }
+            float tw = uTime * (1.0 + 0.9 * uChop);
+            float sw = (1.0 + 0.8 * uChop) * uSwell;
+            float k1 = 6.2831853 / 210.0, k2 = 6.2831853 / 118.0;
+            off.y += 0.55 * sw * sin(k1 * dot(normalize(vec2(0.83, 0.56)), wp.xz) - sqrt(9.81 * k1) * tw);
+            off.y += 0.32 * sw * sin(k2 * dot(normalize(vec2(0.38, 0.92)), wp.xz) - sqrt(9.81 * k2) * tw);
+            for (int i = 0; i < 4; i++) {
+              float age = uRipple[i].z, str = uRipple[i].w;
+              if (str <= 0.001 || age > 10.0) continue;
+              float r = length(wp.xz - uRipple[i].xy);
+              float ring = sin(r * 0.35 - age * 14.0) * exp(-r * 0.018) * exp(-age * 0.65) * smoothstep(0.0, 3.0, r);
+              off.y += ring * str * 1.1;
+            }
+            wp.xyz += off * dk;
+            dispY = off.y * dk;
+          }
+        }
+        vWorldPos = wp.xyz;
+        vWaveH = dispY;
+        gl_Position = projectionMatrix * viewMatrix * wp;
         #include <logdepthbuf_vertex>
       }`,
     fragmentShader: `
       #include <logdepthbuf_pars_fragment>
       #define NW ${NW}
       #define MAXS ${MAX_SHIPS}
-      varying vec3 vWorldPos;
+      varying vec3 vWorldPos; varying float vWaveH;
       uniform float uTime; uniform sampler2D uN1; uniform sampler2D uN2; uniform sampler2D uDepth; uniform sampler2D uDetail;
       uniform vec3 uTerr; uniform vec3 uSun; uniform vec3 uSunColor; uniform vec3 uSky;
       uniform vec3 uFog; uniform float uFogD; uniform vec2 uFade; uniform vec3 uCam;
@@ -201,6 +279,7 @@ export function createOcean(THREE, env) {
       uniform vec2 uDetOffA, uDetOffB, uFoamOff, uFoamOff2;
       uniform sampler2D uRefl; uniform mat4 uReflMat; uniform float uReflOn;
       uniform vec4 uShipA[MAXS]; uniform vec4 uShipB[MAXS]; uniform int uShipN;
+      uniform vec4 uRipple[4];
       uniform vec4 uJetPos; uniform vec4 uJetDir;
 
       // Gerstner sum with analytic partial derivatives; each wave fades at its own footprint.
@@ -299,6 +378,22 @@ export function createOcean(THREE, env) {
             kg += uJetDir.xy * (jRip * 0.35);
           }
         }
+        // Bomb / missile / splashdown concentric ripples.
+        if (dist < 2600.0) {
+          for (int i = 0; i < 4; i++) {
+            float age = uRipple[i].z, str = uRipple[i].w;
+            if (str <= 0.001 || age > 10.0) continue;
+            vec2 rr = p - uRipple[i].xy;
+            float r = length(rr);
+            if (r > 320.0) continue;
+            float env = exp(-r * 0.018) * exp(-age * 0.65) * smoothstep(0.0, 3.0, r) * str;
+            float ph = r * 0.35 - age * 14.0;
+            float sl = cos(ph) * 0.35 * env;
+            vec2 rdir = rr / max(r, 0.1);
+            kg += rdir * (sl * 0.55);
+            wk.r = max(wk.r, max(0.0, sin(ph)) * env * 0.75);
+          }
+        }
 
         // Normal detail: mid / far octaves (unchanged look from altitude) + baked micro tile.
         float nearK = 1.0 - smoothstep(350.0, 4000.0, dist);
@@ -339,7 +434,7 @@ export function createOcean(THREE, env) {
         vec3 deepC = uDeep * (0.84 + 0.34 * NdV) * cShad;
         vec2 lh = normalize(L.xz + vec2(1e-5));
         float toward = pow(max(dot(-V.xz / max(length(V.xz), 1e-4), lh), 0.0), 2.0);
-        float hk = smoothstep(-0.6, 1.0, hgt);
+        float hk = smoothstep(-0.6, 1.0, mix(hgt, vWaveH, 0.5));
         float face = clamp(1.0 - Ng.y, 0.0, 1.0);
         float sssK = (0.25 + 0.75 * toward) * hk * (0.35 + face * 4.0) * step(0.0, L.y);
         deepC += vec3(0.035, 0.30, 0.27) * sssK * (0.4 + 0.6 * NdL + toward * 0.6) * 0.32 * cShad;
@@ -419,7 +514,6 @@ export function createOcean(THREE, env) {
         #include <colorspace_fragment>
       }`
   }));
-  ocean.rotation.x = -Math.PI / 2;
   ocean.frustumCulled = false;
   scene.add(ocean);
 
@@ -434,7 +528,24 @@ export function createOcean(THREE, env) {
     const U = oceanUniforms, t = U.uTime.value, chop = U.uChop.value;
     let dt = lastT < 0 ? 0 : t - lastT; lastT = t;
     if (!(dt >= 0 && dt < 0.25)) dt = 0;
+    let dAng = targetWindAngle - windAngle;
+    while (dAng > Math.PI) dAng -= TAU;
+    while (dAng < -Math.PI) dAng += TAU;
+    if (Math.abs(dAng) > 1e-4) {
+      windAngle += dAng * Math.min(1, dt * 0.35);
+      for (let i = 0; i < NW; i++) {
+        const w = waves[i], hd = windAngle + w.rad;
+        w.dx = Math.sin(hd); w.dz = Math.cos(hd);
+        waveDir[i].x = w.dx; waveDir[i].y = w.dz;
+      }
+    }
     waveT += dt * (1 + 0.9 * chop);                           // wind speeds the sea up without phase jumps
+    for (let i = 0; i < 4; i++) {
+      if (ripples[i].w > 0.001) {
+        ripples[i].z += dt;
+        if (ripples[i].z > 10) ripples[i].w = 0;
+      }
+    }
     U.uOrigin.value.set(ox, oz);
     for (let i = 0; i < NW; i++) {
       const w = waves[i];
@@ -442,10 +553,10 @@ export function createOcean(THREE, env) {
       ph %= TAU; if (ph < 0) ph += TAU;
       wavePhase[i] = ph;
     }
-    const amp = U.uSwell.value * (1 + 0.8 * chop) * 0.85;
+    const amp = U.uSwell.value * (0.45 + 1.45 * chop);
     U.uAmp.value = amp;
     U.uSteep.value = Math.min(amp, 0.95 / SUM_Q);
-    const wx = Math.sin(WIND), wz = Math.cos(WIND);
+    const wx = Math.sin(windAngle), wz = Math.cos(windAngle);
     U.uDetOffA.value.set(fract(ox / 19 + waveT * 0.021 * wx), fract(oz / 19 + waveT * 0.021 * wz));
     U.uDetOffB.value.set(fract(oz / 7.3 + waveT * 0.043), fract(-ox / 7.3 - waveT * 0.017));
     U.uFoamOff.value.set(fract(ox / 9 + waveT * 0.004), fract(oz / 9 + waveT * 0.003));
@@ -508,6 +619,23 @@ export function createOcean(THREE, env) {
     return true;
   }
 
+  const SW1_X = 0.83 / Math.hypot(0.83, 0.56), SW1_Z = 0.56 / Math.hypot(0.83, 0.56), SW1_K = TAU / 210, SW1_W = Math.sqrt(9.81 * SW1_K);
+  const SW2_X = 0.38 / Math.hypot(0.38, 0.92), SW2_Z = 0.92 / Math.hypot(0.38, 0.92), SW2_K = TAU / 118, SW2_W = Math.sqrt(9.81 * SW2_K);
+  function waveHeight(x, z) {
+    const ox = ocean.position.x, oz = ocean.position.z, a = oceanUniforms.uAmp.value;
+    const sw = (1 + 0.8 * oceanUniforms.uChop.value) * oceanUniforms.uSwell.value;
+    let h = 0;
+    for (let i = 0; i < NW; i++) { const w = waves[i]; h += w.A * a * Math.sin(w.k * (w.dx * (x - ox) + w.dz * (z - oz)) + wavePhase[i]); }
+    h += 0.55 * sw * Math.sin(SW1_K * (SW1_X * x + SW1_Z * z) - SW1_W * waveT);
+    h += 0.32 * sw * Math.sin(SW2_K * (SW2_X * x + SW2_Z * z) - SW2_W * waveT);
+    return h;
+  }
+  function waveNormal(x, z, out) {
+    const eps = 1.5;
+    const hx = waveHeight(x + eps, z) - waveHeight(x - eps, z);
+    const hz = waveHeight(x, z + eps) - waveHeight(x, z - eps);
+    return out.set(-hx, 2 * eps, -hz).normalize();
+  }
   return {
     ocean, oceanUniforms, followOcean, OCEAN_SNAP, REFLECT_LAYER,
     markReflect, renderReflection,
@@ -515,16 +643,18 @@ export function createOcean(THREE, env) {
       oceanUniforms.uJetPos.value.set(x, z, k, ab);
       oceanUniforms.uJetDir.value.set(fx, fz, spd, 0);
     },
+    addRipple(x, z, strength = 1) {
+      ripples[rippleIdx].set(x, z, 0, Math.min(2, Math.max(0.2, strength)));
+      rippleIdx = (rippleIdx + 1) % 4;
+    },
+    setWind(wx, wz) {
+      if (wx * wx + wz * wz > 0.01) targetWindAngle = Math.atan2(wx, wz);
+    },
+    setDisplacement(on) { oceanUniforms.uDispK.value = on ? 1 : 0; },
     setReflection(on, scale) { reflEnabled = !!on; if (scale) reflScale = scale; if (!reflEnabled) oceanUniforms.uReflOn.value = 0; },
     get reflectionOn() { return reflEnabled && oceanUniforms.uReflOn.value > 0.5; },
     reflectionCamera: reflCam, reflectionTarget: reflRT,
-    // CPU twin of the rendered spectrum (heave for floating props / debug).
-    waveHeight(x, z) {
-      const ox = ocean.position.x, oz = ocean.position.z, a = oceanUniforms.uAmp.value;
-      let h = 0;
-      for (let i = 0; i < NW; i++) { const w = waves[i]; h += w.A * a * Math.sin(w.k * (w.dx * (x - ox) + w.dz * (z - oz)) + wavePhase[i]); }
-      return h;
-    },
+    waveHeight, waveNormal,
     shipSlots: MAX_SHIPS
   };
 }

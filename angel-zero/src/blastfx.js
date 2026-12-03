@@ -470,6 +470,7 @@ export function createBlastFX(THREE, env) {
       addShake(x, 2, z, 0.65 * k);
       geyser(x, z, Math.min(1.3, k));
       sparkBurst(x, 2, z, 8, ZERO_V, _n.set(0, 1, 0), 0.6);
+      if (env.onWaterSplash) env.onWaterSplash(x, z, Math.min(1.6, k));
       return kind;
     }
     if (kind === 'ground' || kind === 'ship') {

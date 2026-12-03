@@ -389,9 +389,10 @@ export function createCanopyGlass(THREE, env) {
   // o: { dt, time, rain 0..1, cloud 0..1, kts, rollRate, sunCol, sunK, sky, gain, nvg, visible }
   function update(o) {
     U.uTime.value = o.time;
-    // Cloud moisture: ramps in while inCloud > 0.3, evaporates ~2.5 s after breaking out.
-    const target = o.cloud > 0.3 ? Math.min(1, o.cloud * 1.2) : 0;
-    moist = target > moist ? moist + (target - moist) * Math.min(1, o.dt * 3) : Math.max(target, moist - o.dt / 2.5);
+    // Cloud moisture: ramps in quickly on cloud entry, clears faster with airspeed on breakout.
+    const target = o.cloud > 0.25 ? Math.min(1, o.cloud * 1.25) : 0;
+    const dryT = 2.4 - 1.1 * ss(o.kts, 150, 500);
+    moist = target > moist ? moist + (target - moist) * Math.min(1, o.dt * 5.5) : Math.max(target, moist - o.dt / dryT);
     U.uMoist.value = o.visible ? moist : 0;
     U.uRain.value = o.visible ? o.rain : 0;
     U.uFrost.value = o.visible ? (o.frost || 0) : 0;

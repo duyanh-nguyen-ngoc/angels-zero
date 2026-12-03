@@ -3,6 +3,11 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.35', title: 'DYNAMIC 3D SEA & INTERACTIVE CLOUDS', bullets: [
+    'Upgraded the ocean to a camera-centered radial 3D Gerstner mesh with coastal shoaling, Beaufort sea-state swells, wave-relative sea-skimming, expanding bomb/missile water ripples, and ship heave, pitch, and roll.',
+    'Cumulus banks now drift with altitude wind shear and wrap continuously across the theatre while slowly billowing and keeping ocean shadows synchronized.',
+    'Flying through clouds now carves temporary wake tunnels through both 3D cumulus banks and the upper cloud deck, sweeps 3D vapor sheets past the canopy, triggers breakout wingtip vortices, and adds convective turbulence.'
+  ] },
   { version: 'v1.2.34', title: 'EXHAUST HEAT-HAZE DISTORTION FIX', bullets: [
     'Toned down jet exhaust heat-shimmer distortion to a subtle high-frequency air shimmer instead of warping the tail and terrain behind the aircraft.',
     'Added a horizontal tailplane occluder and tightened the exhaust distortion cone so the nozzles and elevators stay crisp from chase camera angles.'

@@ -1672,7 +1672,12 @@ export function createVFX(THREE, env) {
   };
 
   // --- deck density (GLSL + exact JS twin) ------------------------------
-  let deckThr = 0.4;                                     // coverage threshold (weather)
+  let deckThr = 0.4, deckMorph = 0;                      // coverage threshold & living billow phase
+  const CARVE_N = 8;
+  const carvePos = Array.from({ length: CARVE_N }, () => new THREE.Vector4(0, -1e5, 0, 1));
+  const carveMeta = Array.from({ length: CARVE_N }, () => new THREE.Vector4(0, 0, 0, 0));
+  let carveIdx = 0;
+  const _lastCarve = new THREE.Vector3(0, -1e5, 0), _carveDir = new THREE.Vector3();
   const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   function deckDensity(x, y, z) {
     const h = (y - deckBase) / deckThick;
@@ -1682,15 +1687,15 @@ export function createVFX(THREE, env) {
     if (hole <= 0) return 0;
     const u = (x + windOff.x) / DECK_SCALE, v = (z + windOff.z) / DECK_SCALE;
     // Coverage field + two-tier cumulus turret mask + pseudo-3-D billows / erosion.
-    const s = 0.56 * samp(nR, u, v) + 0.30 * slice3(nG, u * 2.6 + 0.37, v * 2.6 + 0.61, h * 3.8)
-      + 0.14 * (slice3(nG, u * 5.9, v * 5.9, h * 3.4) - 0.5);
+    const s = 0.56 * samp(nR, u, v) + 0.30 * slice3(nG, u * 2.6 + 0.37, v * 2.6 + 0.61, h * 3.8 + deckMorph)
+      + 0.14 * (slice3(nG, u * 5.9, v * 5.9, h * 3.4 - deckMorph * 0.7) - 0.5);
     const tRaw = Math.min(1, Math.max(0, 0.65 * samp(nR, u * 1.35 + 0.21, v * 1.35 + 0.73) + 0.35 * samp(nG, u * 2.1, v * 2.1)));
     const turret = Math.pow(tRaw, 1.85);
     const lift = deckThr + 0.28 * h * h - 0.24 * turret * ss(0.15, 0.85, h);
     const cov = ss(lift, lift + 0.16, s);
     if (cov <= 0) return 0;
     let d = cov * ss(0, 0.16, h) * ss(1.0, 0.78, h);
-    d -= slice3(nB, u * 8.5, v * 8.5, h * 3.6) * 0.24 * (1 - 0.25 * h);
+    d -= slice3(nB, u * 8.5, v * 8.5, h * 3.6 + deckMorph * 1.1) * 0.24 * (1 - 0.25 * h);
     return Math.min(1, Math.max(0, d * 1.75)) * hole;
   }
   // Pseudo-3-D noise: blend two 2-D slices (hashed offsets) by the fractional depth z.
@@ -1705,7 +1710,8 @@ export function createVFX(THREE, env) {
   }
   const isGL2 = !!(renderer && renderer.capabilities && renderer.capabilities.isWebGL2);
   const DECK_GLSL = `
-    uniform sampler2D uNoise; uniform float uThr; uniform vec3 uWind;
+    uniform sampler2D uNoise; uniform float uThr; uniform vec3 uWind; uniform float uMorph;
+    uniform vec4 uCarvePos[${CARVE_N}]; uniform vec4 uCarveMeta[${CARVE_N}];
     uniform vec2 uDeckY;                                   // base, thickness (m)
     uniform vec3 uWin[3];                                  // sky windows: centre xz, radius (sea mode)
     uniform float uHoleK;
@@ -1730,21 +1736,29 @@ export function createVFX(THREE, env) {
       vec2 uv = (p.xz + uWind.xz) / ${DECK_SCALE.toFixed(1)};
       // v1.2.1: half the slice frequency on the detail terms (fewer pseudo-3-D slice
       // boundaries across the slab = no wavy bands on the underside); JS twin matches.
-      float s = 0.56 * NOISE(uv).r + 0.30 * slice3(uv * 2.6 + vec2(0.37, 0.61), h * 3.8).g
-        + 0.14 * (slice3(uv * 5.9, h * 3.4).g - 0.5);
+      float s = 0.56 * NOISE(uv).r + 0.30 * slice3(uv * 2.6 + vec2(0.37, 0.61), h * 3.8 + uMorph).g
+        + 0.14 * (slice3(uv * 5.9, h * 3.4 - uMorph * 0.7).g - 0.5);
       float turret = pow(clamp(0.65 * NOISE(uv * 1.35 + vec2(0.21, 0.73)).r + 0.35 * NOISE(uv * 2.1).g, 0.0, 1.0), 1.85);
       float lift = uThr + 0.28 * h * h - 0.24 * turret * ssf(0.15, 0.85, h);
       float cov = ssf(lift, lift + 0.16, s);
       if (cov <= 0.0) return 0.0;
       float d = cov * ssf(0.0, 0.16, h) * ssf(1.0, 0.78, h);
-      d -= slice3(uv * 8.5, h * 3.6).b * 0.24 * (1.0 - 0.25 * h);
+      d -= slice3(uv * 8.5, h * 3.6 + uMorph * 1.1).b * 0.24 * (1.0 - 0.25 * h);
+      for (int i = 0; i < ${CARVE_N}; i++) {
+        if (uCarveMeta[i].x > 0.01) {
+          float cd = length(p - uCarvePos[i].xyz);
+          float r = uCarvePos[i].w * 1.3;
+          if (cd < r) d -= ssf(r, uCarvePos[i].w * 0.35, cd) * uCarveMeta[i].x * 1.35;
+        }
+      }
       return clamp(d * 1.75, 0.0, 1.0) * hole;
     }`;
 
   // --- (1) raymarched sky deck -------------------------------------------
   const deckMat = new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
-      uNoise: { value: null }, uThr: { value: deckThr }, uWind: { value: new THREE.Vector3() },
+      uNoise: { value: null }, uThr: { value: deckThr }, uWind: { value: new THREE.Vector3() }, uMorph: { value: 0 },
+      uCarvePos: { value: carvePos }, uCarveMeta: { value: carveMeta },
       uDeckY: { value: new THREE.Vector2(DECK_HI[0], DECK_HI[1]) }, uWin: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] }, uHoleK: { value: 0 },
       uCap: { value: 8 },
       uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) },
@@ -1882,7 +1896,8 @@ export function createVFX(THREE, env) {
     if (banks.some(b => Math.hypot(b.x - x, b.z - z) < (b.W + W) / 2 + 700)) continue;                             // >= 700 m corridors
     const base = 1800 * FT + cr() * Math.max(0, 7500 * FT - 1800 * FT - H);
     const yaw = cr() * Math.PI;
-    banks.push({ x, z, W, D, H, base, yaw, c: Math.cos(yaw), s: Math.sin(yaw), rank: cr(), on: true });
+    const shear = 0.72 + 0.50 * Math.min(1, Math.max(0, (base - 550) / 2000));
+    banks.push({ x, z, W, D, H, base, yaw, c: Math.cos(yaw), s: Math.sin(yaw), rank: cr(), on: true, shear, wx: 0, wz: 0, edgeAlpha: 1 });
   }
   for (const [bi, b] of banks.entries()) {
     const n = 25 + Math.floor(cr() * 21);
@@ -1937,7 +1952,8 @@ export function createVFX(THREE, env) {
       if (sea.some(b => Math.hypot(b.x - x, b.z - z) < (b.W + W) * 0.28)) continue;   // overlap, but no stacking
       const base = SEA_LO + sr() * Math.max(0, SEA_HI - SEA_LO - Math.min(H, 680));
       const yaw = f.yaw + (sr() - 0.5) * 0.9;
-      sea.push({ x, z, W, D, H, base, yaw, c: Math.cos(yaw), s: Math.sin(yaw), rank: sr(), on: false, sea: true, tower });
+      const shear = 0.72 + 0.50 * Math.min(1, Math.max(0, (base - 550) / 2000));
+      sea.push({ x, z, W, D, H, base, yaw, c: Math.cos(yaw), s: Math.sin(yaw), rank: sr(), on: false, sea: true, tower, shear, wx: 0, wz: 0, edgeAlpha: 1 });
     }
     for (const b of sea) {
       banks.push(b);
@@ -1960,12 +1976,12 @@ export function createVFX(THREE, env) {
   }
   const seaCount = banks.length - seaStart;
   // Debug slot: a reserved bank (hidden until placed) for deterministic tests.
-  const DBG_N = 36, dbgStart = puffs.length, dbgBank = { x: 0, z: 0, W: 1, D: 1, H: 1, base: -1e5, yaw: 0, c: 1, s: 0, rank: 0, on: false, dbg: true };
+  const DBG_N = 36, dbgStart = puffs.length, dbgBank = { x: 0, z: 0, W: 1, D: 1, H: 1, base: -1e5, yaw: 0, c: 1, s: 0, rank: 0, on: false, dbg: true, shear: 0, wx: 0, wz: 0, edgeAlpha: 1 };
   banks.push(dbgBank);
   for (let i = 0; i < DBG_N; i++) puffs.push({ x: 0, y: -1e5, z: 0, s: 0, h: 0.5, rot: 0, tile: 0, str: 1, al: 1, bi: banks.length - 1 });
   function placeDebugCloud(center, rx = 1100, ry = 260, rz = 700) {
     const r = rng(4242);
-    Object.assign(dbgBank, { x: center.x - windOff.x, z: center.z - windOff.z, W: rx * 2, D: rz * 2, H: ry * 2, base: center.y - ry, on: true });
+    Object.assign(dbgBank, { x: center.x, z: center.z, wx: 0, wz: 0, edgeAlpha: 1, W: rx * 2, D: rz * 2, H: ry * 2, base: center.y - ry, on: true });
     for (let i = 0; i < DBG_N; i++) {
       const low = i < DBG_N * 0.4, h = low ? 0.12 + r() * 0.22 : 0.35 + r() * 0.5, ang = r() * 6.283, rad = Math.sqrt(r()) * (low ? 0.92 : 0.8);
       Object.assign(puffs[dbgStart + i], { x: dbgBank.x + Math.cos(ang) * rad * rx * 0.85, y: dbgBank.base + h * ry * 2, z: dbgBank.z + Math.sin(ang) * rad * rz * 0.85,
@@ -2024,7 +2040,8 @@ export function createVFX(THREE, env) {
   cloudGeo.instanceCount = NP;
   const cloudMat = new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
-      uAtlas: { value: null }, uWind: { value: new THREE.Vector3() }, uOpacity: { value: 0.96 },
+      uAtlas: { value: null }, uWind: { value: new THREE.Vector3() }, uMorph: { value: 0 }, uOpacity: { value: 0.96 },
+      uCarvePos: { value: carvePos }, uCarveMeta: { value: carveMeta },
       uTop: { value: new THREE.Color(0xffffff) }, uBelly: { value: new THREE.Color(0x6e89a8) }, uGain: { value: 1 }, uFlash: { value: 0 },
       uSunV: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uNear: { value: new THREE.Vector2(NEAR0, NEAR1) },
       uCap: { value: 8 }
@@ -2034,16 +2051,34 @@ export function createVFX(THREE, env) {
       #include <fog_pars_vertex>
       #include <logdepthbuf_pars_vertex>
       attribute vec3 aOff; attribute vec4 aData; attribute vec2 aExt;
-      uniform vec3 uWind;
+      uniform vec3 uWind; uniform float uMorph;
+      uniform vec4 uCarvePos[${CARVE_N}]; uniform vec4 uCarveMeta[${CARVE_N}];
       varying vec2 vUv; varying vec2 vQ; varying float vH; varying float vAlpha; varying vec3 vView;
       void main() {
         float tile = aData.w;
         vUv = (uv * 0.98 + 0.01) * 0.5 + vec2(mod(tile, 2.0), floor(tile / 2.0)) * 0.5;
-        vH = aData.y; vAlpha = aExt.y;
-        float c = cos(aData.z), s = sin(aData.z);
+        vH = aData.y;
+        float rot = aData.z + uMorph * 0.22 * (mod(tile, 2.0) * 2.0 - 1.0);
+        float c = cos(rot), s = sin(rot);
         vec2 corner = position.xy * 2.0;                                   // -1..1 across the puff
         vQ = mat2(c, s, -s, c) * corner;                                   // same rotation as the card
-        vec4 mvPosition = modelViewMatrix * vec4(aOff + uWind, 1.0);
+        vec3 wp = aOff + uWind;
+        wp.y += sin(uMorph * 1.4 + aOff.x * 0.002) * 8.0;
+        float carveFade = 1.0;
+        for (int i = 0; i < ${CARVE_N}; i++) {
+          if (uCarveMeta[i].x > 0.01) {
+            vec3 d = wp - uCarvePos[i].xyz;
+            float dist = length(d);
+            float rad = uCarvePos[i].w + aData.x * 0.45;
+            if (dist < rad) {
+              float k = (1.0 - dist / rad) * uCarveMeta[i].x;
+              wp += normalize(d + vec3(0.0, 1.0, 0.0)) * k * 58.0;
+              carveFade *= 1.0 - k * 0.65;
+            }
+          }
+        }
+        vAlpha = aExt.y * carveFade;
+        vec4 mvPosition = modelViewMatrix * vec4(wp, 1.0);
         mvPosition.xy += mat2(c, s, -s, c) * (position.xy * vec2(aData.x * aExt.x, aData.x));
         vView = mvPosition.xyz;
         gl_Position = projectionMatrix * mvPosition;
@@ -2108,14 +2143,14 @@ export function createVFX(THREE, env) {
     sortTimer -= dt;
     if (sortTimer > 0 && !force) return;
     sortTimer = 0.2;
-    const p = camera.position, wx = windOff.x, wz = windOff.z;
-    for (let i = 0; i < NP; i++) { const q = puffs[i]; dist[i] = (q.x + wx - p.x) ** 2 + (q.y - p.y) ** 2 + (q.z + wz - p.z) ** 2; }
+    const p = camera.position;
+    for (let i = 0; i < NP; i++) { const q = puffs[i], b = banks[q.bi]; dist[i] = (q.x + b.wx - p.x) ** 2 + (q.y - p.y) ** 2 + (q.z + b.wz - p.z) ** 2; }
     order.sort((a, b) => dist[b] - dist[a]);
     for (let k = 0; k < NP; k++) {
-      const q = puffs[order[k]];
-      aOff.array[k * 3] = q.x; aOff.array[k * 3 + 1] = q.y; aOff.array[k * 3 + 2] = q.z;
-      aData.array[k * 4] = banks[q.bi].on ? q.s : 0; aData.array[k * 4 + 1] = q.h; aData.array[k * 4 + 2] = q.rot; aData.array[k * 4 + 3] = q.tile;
-      aExt.array[k * 2] = q.str; aExt.array[k * 2 + 1] = q.al;
+      const q = puffs[order[k]], b = banks[q.bi];
+      aOff.array[k * 3] = q.x + b.wx; aOff.array[k * 3 + 1] = q.y; aOff.array[k * 3 + 2] = q.z + b.wz;
+      aData.array[k * 4] = b.on ? q.s : 0; aData.array[k * 4 + 1] = q.h; aData.array[k * 4 + 2] = q.rot; aData.array[k * 4 + 3] = q.tile;
+      aExt.array[k * 2] = q.str; aExt.array[k * 2 + 1] = q.al * (b.edgeAlpha === undefined ? 1 : b.edgeAlpha);
     }
     aOff.needsUpdate = true; aData.needsUpdate = true; aExt.needsUpdate = true;
   }
@@ -2150,17 +2185,16 @@ export function createVFX(THREE, env) {
     cloudSea = !!on;
     applyCloudLayout();
   }
-  // 0 outside .. 1 deep inside a bank or the deck (wind-drifted).
+  // 0 outside .. 1 deep inside a bank or the deck (wind-drifted + sheared).
   function cloudDensity(p) {
     let best = 0;
-    const px = p.x - windOff.x, pz = p.z - windOff.z;
     for (const b of banks) {
       if (!b.on) continue;
-      const dx = px - b.x, dz = pz - b.z;
+      const dx = p.x - (b.x + b.wx), dz = p.z - (b.z + b.wz);
       const lx = (dx * b.c + dz * b.s) / (b.W * 0.47), lz = (-dx * b.s + dz * b.c) / (b.D * 0.47);
       const ly = (p.y - (b.base + b.H * 0.5)) / (b.H * 0.62);
       const d2 = lx * lx + ly * ly + lz * lz;
-      if (d2 < 1) best = Math.max(best, smooth(1 - Math.sqrt(d2), 0, 0.45));
+      if (d2 < 1) best = Math.max(best, smooth(1 - Math.sqrt(d2), 0, 0.45) * (b.edgeAlpha === undefined ? 1 : b.edgeAlpha));
     }
     if (p.y > deckBase && p.y < deckBase + deckThick) best = Math.max(best, Math.min(1, deckDensity(p.x, p.y, p.z) * 1.4));
     return best;
@@ -2174,7 +2208,7 @@ export function createVFX(THREE, env) {
       const b = banks[i];
       if (!b.on) continue;
       const rx = b.W * 0.47, rz = b.D * 0.47, ry = b.H * 0.62;
-      const dxw = camPos.x - windOff.x - b.x, dzw = camPos.z - windOff.z - b.z;
+      const dxw = camPos.x - (b.x + b.wx), dzw = camPos.z - (b.z + b.wz);
       const ox = (dxw * b.c + dzw * b.s) / rx, oz = (-dxw * b.s + dzw * b.c) / rz;
       const oy = (camPos.y - (b.base + b.H * 0.5)) / ry;
       const sx = (sunDir.x * b.c + sunDir.z * b.s) / rx, sz = (-sunDir.x * b.s + sunDir.z * b.c) / rz, sy = sunDir.y / ry;
@@ -2200,7 +2234,63 @@ export function createVFX(THREE, env) {
     }
     return t;
   }
-  let mist = 0, cloudTime = 0, frame = 0;
+  let mist = 0, cloudTime = 0, frame = 0, prevWindX = 0, prevWindZ = 0;
+  const R_WRAP = ARENA.r + 2200, SPAN_WRAP = R_WRAP * 2;
+  // ---- 3D rushing in-cloud vapor sheets (camera-local 110 m wrap box, zero allocation) ----
+  const VAPOR_N = 24, VAPOR_BOX = 110;
+  let vaporMax = 24;
+  const vaporGeo = new THREE.InstancedBufferGeometry();
+  vaporGeo.index = quad.index;
+  vaporGeo.setAttribute('position', quad.attributes.position);
+  vaporGeo.setAttribute('uv', quad.attributes.uv);
+  const aVOff = new THREE.InstancedBufferAttribute(new Float32Array(VAPOR_N * 3), 3);
+  const aVData = new THREE.InstancedBufferAttribute(new Float32Array(VAPOR_N * 4), 4);   // size, rot, tile, alpha
+  vaporGeo.setAttribute('aVOff', aVOff); vaporGeo.setAttribute('aVData', aVData);
+  vaporGeo.instanceCount = VAPOR_N;
+  const vaporPts = new Float32Array(VAPOR_N * 3), vaporMeta = new Float32Array(VAPOR_N * 3);
+  {
+    const vr = rng(7741);
+    for (let i = 0; i < VAPOR_N; i++) {
+      vaporPts[i * 3] = (vr() - 0.5) * VAPOR_BOX; vaporPts[i * 3 + 1] = (vr() - 0.5) * VAPOR_BOX; vaporPts[i * 3 + 2] = (vr() - 0.5) * VAPOR_BOX;
+      vaporMeta[i * 3] = 22 + vr() * 24; vaporMeta[i * 3 + 1] = vr() * Math.PI * 2; vaporMeta[i * 3 + 2] = Math.floor(vr() * 4);
+    }
+  }
+  const vaporCloudMat = new THREE.ShaderMaterial({
+    uniforms: { uAtlas: { value: atlasTex }, uCol: { value: new THREE.Color(0.9, 0.94, 1.0) }, uOp: { value: 0 } },
+    vertexShader: `
+      #include <common>
+      #include <logdepthbuf_pars_vertex>
+      attribute vec3 aVOff; attribute vec4 aVData;
+      varying vec2 vUv; varying float vAl;
+      void main() {
+        float tile = aVData.z;
+        vUv = (uv * 0.96 + 0.02) * 0.5 + vec2(mod(tile, 2.0), floor(tile / 2.0)) * 0.5;
+        vAl = aVData.w;
+        float c = cos(aVData.y), s = sin(aVData.y);
+        vec4 mv = modelViewMatrix * vec4(aVOff, 1.0);
+        mv.xy += mat2(c, s, -s, c) * (position.xy * aVData.x);
+        gl_Position = projectionMatrix * mv;
+        #include <logdepthbuf_vertex>
+      }`,
+    fragmentShader: `
+      #include <common>
+      #include <logdepthbuf_pars_fragment>
+      uniform sampler2D uAtlas; uniform vec3 uCol; uniform float uOp;
+      varying vec2 vUv; varying float vAl;
+      void main() {
+        #include <logdepthbuf_fragment>
+        float a = texture2D(uAtlas, vUv).a * vAl * uOp;
+        if (a < 0.008) discard;
+        gl_FragColor = vec4(uCol, a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+    transparent: true, depthWrite: false, fog: false
+  });
+  const vaporCloudMesh = new THREE.Mesh(vaporGeo, vaporCloudMat);
+  vaporCloudMesh.frustumCulled = false; vaporCloudMesh.renderOrder = 3; vaporCloudMesh.visible = false;
+  scene.add(vaporCloudMesh);
+
   function updateMist(dt) {
     let target = Math.max(cloudDensity(camera.position), mistBoost);
     if (force.mist) target = 1;
@@ -2219,8 +2309,22 @@ export function createVFX(THREE, env) {
   function updateWind(dt) {
     cloudTime += dt;
     if (!windDriven) windOff.copy(WIND).multiplyScalar(cloudTime);
-    cloudMat.uniforms.uWind.value.copy(windOff);
+    const dwx = windOff.x - prevWindX, dwz = windOff.z - prevWindZ;
+    prevWindX = windOff.x; prevWindZ = windOff.z;
+    for (let i = 0; i < banks.length; i++) {
+      const b = banks[i];
+      if (b.dbg) continue;
+      b.wx += dwx * b.shear; b.wz += dwz * b.shear;
+      let rx = b.x + b.wx - ARENA.x, rz = b.z + b.wz - ARENA.z;
+      if (rx > R_WRAP) { b.wx -= SPAN_WRAP; rx -= SPAN_WRAP; } else if (rx < -R_WRAP) { b.wx += SPAN_WRAP; rx += SPAN_WRAP; }
+      if (rz > R_WRAP) { b.wz -= SPAN_WRAP; rz -= SPAN_WRAP; } else if (rz < -R_WRAP) { b.wz += SPAN_WRAP; rz += SPAN_WRAP; }
+      b.edgeAlpha = smooth(R_WRAP - Math.hypot(rx, rz), 0, 1600);
+    }
+    deckMorph = cloudTime * 0.035;
+    cloudMat.uniforms.uWind.value.set(0, 0, 0);
+    cloudMat.uniforms.uMorph.value = deckMorph;
     deckMat.uniforms.uWind.value.copy(windOff);
+    deckMat.uniforms.uMorph.value = deckMorph;
     deckMat.uniforms.uFrame.value = (frame++ % 64);
     syncCamera();
   }
@@ -2363,21 +2467,59 @@ export function createVFX(THREE, env) {
   }
 
   const _w = new THREE.Vector3();
+  let prevCloud = 0, cloudVortexT = 0;
   function update(dt, now, s, opts) {
     const q = s.quaternion;
     const engSpool = opts.engSpool === undefined ? 1 : Math.max(0, Math.min(1, opts.engSpool));
     updatePlumes(s, now, opts.visible, dt, opts.firstPerson, engSpool);
     updateMachCone(dt, s.mach, opts.firstPerson, s);
 
+    // Jet wake cloud-carving ring buffer (heals over ~9 s) + 3D rushing in-cloud vapor sheets.
+    for (let i = 0; i < CARVE_N; i++) {
+      if (carveMeta[i].x > 0) carveMeta[i].x = Math.max(0, carveMeta[i].x - dt * 0.11);
+    }
+    const inCloud = opts.cloud || 0;
+    if (opts.visible && inCloud > 0.12 && s.position.distanceToSquared(_lastCarve) > 75 * 75) {
+      const sp = Math.max(1, s.speed || 1);
+      _carveDir.copy(s.velocity).multiplyScalar(1 / sp);
+      carvePos[carveIdx].set(s.position.x, s.position.y, s.position.z, 62 + 32 * (s.afterburner || 0));
+      carveMeta[carveIdx].set(1.0, _carveDir.x, _carveDir.y, _carveDir.z);
+      _lastCarve.copy(s.position);
+      carveIdx = (carveIdx + 1) % CARVE_N;
+    }
+    const vaporVis = inCloud > 0.12 && vaporMax > 0;
+    vaporCloudMesh.visible = vaporVis;
+    if (vaporVis) {
+      const cam = camera.position, halfB = VAPOR_BOX * 0.5;
+      vaporGeo.instanceCount = vaporMax;
+      vaporCloudMat.uniforms.uCol.value.copy(cloudMat.uniforms.uTop.value).lerp(cloudMat.uniforms.uBelly.value, 0.35);
+      vaporCloudMat.uniforms.uOp.value = 0.28 * smooth(inCloud, 0.12, 0.45);
+      for (let i = 0; i < vaporMax; i++) {
+        let x = vaporPts[i * 3], y = vaporPts[i * 3 + 1], z = vaporPts[i * 3 + 2];
+        x = ((x - cam.x) % VAPOR_BOX + VAPOR_BOX * 1.5) % VAPOR_BOX - halfB + cam.x;
+        y = ((y - cam.y) % VAPOR_BOX + VAPOR_BOX * 1.5) % VAPOR_BOX - halfB + cam.y;
+        z = ((z - cam.z) % VAPOR_BOX + VAPOR_BOX * 1.5) % VAPOR_BOX - halfB + cam.z;
+        vaporPts[i * 3] = x; vaporPts[i * 3 + 1] = y; vaporPts[i * 3 + 2] = z;
+        const d = Math.hypot(x - cam.x, y - cam.y, z - cam.z);
+        const a = smooth(d, 8, 22) * (1 - smooth(d, 38, halfB));
+        aVOff.array[i * 3] = x; aVOff.array[i * 3 + 1] = y; aVOff.array[i * 3 + 2] = z;
+        aVData.array[i * 4] = vaporMeta[i * 3]; aVData.array[i * 4 + 1] = vaporMeta[i * 3 + 1] + now * 0.25;
+        aVData.array[i * 4 + 2] = vaporMeta[i * 3 + 2]; aVData.array[i * 4 + 3] = a;
+      }
+      aVOff.needsUpdate = true; aVData.needsUpdate = true;
+    }
+    if ((prevCloud <= 0.25 && inCloud > 0.25) || (prevCloud > 0.25 && inCloud <= 0.25)) cloudVortexT = 1.0;
+    else cloudVortexT = Math.max(0, cloudVortexT - dt * 0.45);
+    prevCloud = inCloud;
+
     // Wingtip condensation: brisk pulls / banks (> 2 G, |AoA| > 7.5 deg, |roll| > 1.2 rad/s)
     // above 160 kt; +40 % in humid / overcast / rain air or inside cloud; dries out above 22,000 ft.
     const kts = s.speed * 1.94384, altFt = s.position.y / FT;
     const aoaDeg = Math.abs(s.alpha || 0) * 57.2958;
     const pull = Math.max(smooth(s.gLoad, 2.0, 5.5), smooth(aoaDeg, 7.5, 15), 0.6 * smooth(Math.abs(s.rollRate), 1.2, 2.6));
-    const inCloud = opts.cloud || 0;
     const humid = Math.max(smooth(coverage, 0.6, 1.0), Math.min(1, opts.rain || 0), inCloud > 0.25 ? 1 : 0);
     const dry = 1 - smooth(altFt, 18000, 26000);
-    let vT = opts.visible ? Math.min(1, pull * (0.72 + 0.28 * (s.highG ? 1 : 0))) * smooth(kts, 160, 200) * (1 + 0.4 * humid) * (0.25 + 0.75 * dry) : 0;
+    let vT = opts.visible ? Math.min(1, Math.max(pull * (0.72 + 0.28 * (s.highG ? 1 : 0)), cloudVortexT * 0.85)) * smooth(kts, 160, 200) * (1 + 0.4 * humid) * (0.25 + 0.75 * dry) : 0;
     if (force.vapor && opts.visible) vT = 1;
     if (aoaDeg > 35 && opts.visible) vT = 1;                 // post-stall: dense wingtip vapor
     vT = Math.min(1, vT);
@@ -2450,8 +2592,10 @@ export function createVFX(THREE, env) {
     update,
     get mist() { return mist; },
     // ambient.js owns cloud drift + deck punch-through; both are scalar-only writes.
-    setWind(x, z) { windDriven = true; windOff.set(x, 0, z); cloudMat.uniforms.uWind.value.copy(windOff); deckMat.uniforms.uWind.value.copy(windOff); },
+    setWind(x, z) { windDriven = true; windOff.set(x, 0, z); deckMat.uniforms.uWind.value.copy(windOff); },
     get windOffset() { return windOff; },
+    setCloudQuality(high) { vaporMax = high ? VAPOR_N : 8; },
+    get carveActiveCount() { let n = 0; for (let i = 0; i < CARVE_N; i++) if (carveMeta[i].x > 0.01) n++; return n; },
     setMistBoost(k) { mistBoost = Math.max(0, Math.min(1, k)); },
     makeRibbon(opts) { return new Ribbon(opts); },
     cloudDensity, sampleCloudSun, placeDebugCloud,
@@ -2470,7 +2614,7 @@ export function createVFX(THREE, env) {
         deck: { base: Math.round(deckBase / FT), top: Math.round((deckBase + deckThick) / FT), windows: deckWin.k, thr: deckThr } };
     },
     // Debug: bank layout (centre, width x depth x height, base, yaw) and the deck threshold.
-    get cloudBanks() { return banks.filter(b => !b.dbg).map(b => ({ x: Math.round(b.x), z: Math.round(b.z), W: Math.round(b.W), D: Math.round(b.D), H: Math.round(b.H), base: Math.round(b.base), on: b.on })); },
+    get cloudBanks() { return banks.filter(b => !b.dbg).map(b => ({ x: Math.round(b.x + b.wx), z: Math.round(b.z + b.wz), W: Math.round(b.W), D: Math.round(b.D), H: Math.round(b.H), base: Math.round(b.base), on: b.on })); },
     get deckThreshold() { return deckThr; },
     get puffCount() { return NP; },
     setCloudGain(k) { cloudMat.uniforms.uGain.value = k; deckMat.uniforms.uGain.value = k; },

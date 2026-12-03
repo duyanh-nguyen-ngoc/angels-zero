@@ -97,7 +97,20 @@ export function createCombat(THREE, env) {
     const o = _spo; o.x = x; o.y = y; o.z = z; o.vx = vx; o.vy = vy; o.vz = vz; o.life = life; o.s0 = s0; o.s1 = s1;
     o.r = r; o.g = g; o.b = b; o.a = a; o.drag = drag; o.rise = rise; return o;
   }
-  const { scene, camera, renderer, state: S, combat: C, jet, groundLevel, terrainHeight } = env;
+  const { scene, camera, renderer, state: S, combat: C, jet, groundLevel, terrainHeight, waveHeight } = env;
+  function applyShipWaves(t, x, z, fx, fz) {
+    if (!waveHeight || !t.g) return;
+    const halfL = Math.max(22, (t.len || 130) * 0.38), halfB = 9;
+    const hc = waveHeight(x, z);
+    const hb = waveHeight(x + fx * halfL, z + fz * halfL);
+    const hs = waveHeight(x - fx * halfL, z - fz * halfL);
+    const hp = waveHeight(x - fz * halfB, z + fx * halfB);
+    const hq = waveHeight(x + fz * halfB, z - fx * halfB);
+    t.g.rotation.order = 'YXZ';
+    t.g.position.y = hc * 0.65;
+    t.g.rotation.x = clamp((hb - hs) / (2 * halfL), -0.08, 0.08);
+    t.g.rotation.z = clamp((hp - hq) / (2 * halfB), -0.09, 0.09);
+  }
   const clamp = THREE.MathUtils.clamp, D2R = Math.PI / 180;
   const rand = Math.random;
 
@@ -4584,6 +4597,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
           t.pos.set(t.center.x + Math.cos(t.ang) * t.orbitR, 0, t.center.z + Math.sin(t.ang) * t.orbitR);
           t.vel.set(-Math.sin(t.ang) * t.speed, 0, Math.cos(t.ang) * t.speed);
           t.g.position.copy(t.pos); t.g.rotation.y = Math.PI - t.ang;              // bow (-Z local) along the direction of travel
+          applyShipWaves(t, t.pos.x, t.pos.z, -Math.sin(t.ang), Math.cos(t.ang));
           if (rand() < dt * 6) {                                                    // bow wave / stern wake foam
             const back = new THREE.Vector3(0, 0, 71).applyQuaternion(t.g.quaternion).add(t.pos);
             smoke.spawn(spo(back.x + (rand() - 0.5) * 10, 1, back.z + (rand() - 0.5) * 10, 0, 0.3, 0, 6, 8, 26, 0.92, 0.95, 0.97, 0.45, 0.2));
@@ -5260,6 +5274,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
       if (!t.alive) continue;
       if (t.staged && t.stagePos) {
         t.g.position.copy(t.stagePos); t.g.rotation.set(0, Math.PI, 0);
+        applyShipWaves(t, t.stagePos.x, t.stagePos.z, 0, 1);
         t.pos.set(t.stagePos.x, t.aimH, t.stagePos.z);
         t.vel.set(0, 0, 8); t.fwd.set(0, 0, 1);
         continue;
@@ -5268,6 +5283,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
       const z = _fp.z + _fu.z * FLEET_A * c + _fn.z * FLEET_B * s + _ft.z * t.slot.along + _flat.z * t.slot.lat;
       t.g.position.set(x, 0, z);
       t.g.rotation.set(0, Math.atan2(-_ft.x, -_ft.z), 0);
+      applyShipWaves(t, x, z, _ft.x, _ft.z);
       t.pos.set(x, t.aimH, z); t.vel.copy(_ft).multiplyScalar(FLEET_SPEED); t.fwd.copy(_ft);
     }
   }

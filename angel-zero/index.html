@@ -530,9 +530,9 @@
 <link rel="modulepreload" href="./src/ambient.js?v=75fc01a5" />
 <link rel="modulepreload" href="./src/atmosphere.js?v=46626290" />
 <link rel="modulepreload" href="./src/audio.js?v=08de3bc6" />
-<link rel="modulepreload" href="./src/blastfx.js?v=826b1ced" />
+<link rel="modulepreload" href="./src/blastfx.js?v=229331b8" />
 <link rel="modulepreload" href="./src/canopy.js?v=d22b17ca" />
-<link rel="modulepreload" href="./src/canopyglass.js?v=596d4aeb" />
+<link rel="modulepreload" href="./src/canopyglass.js?v=0be17ab0" />
 <link rel="modulepreload" href="./src/clipmap.js?v=0f7910d2" />
 <link rel="modulepreload" href="./src/clutter.js?v=731848c9" />
 <link rel="modulepreload" href="./src/difficulty.js?v=99f3cb09" />
@@ -557,8 +557,8 @@
 <link rel="modulepreload" href="./src/missions.js?v=85df9de9" />
 <link rel="modulepreload" href="./src/noise.js?v=6d065a5a" />
 <link rel="modulepreload" href="./src/nvg.js?v=93a1b7d4" />
-<link rel="modulepreload" href="./src/ocean.js?v=5da6fe1c" />
-<link rel="modulepreload" href="./src/patchnotes.js?v=0981a151" />
+<link rel="modulepreload" href="./src/ocean.js?v=51d1a37a" />
+<link rel="modulepreload" href="./src/patchnotes.js?v=c48c4cc2" />
 <link rel="modulepreload" href="./src/profile.js?v=c94b37d6" />
 <link rel="modulepreload" href="./src/profile_sync.js?v=feca3eb4" />
 <link rel="modulepreload" href="./src/radio.js?v=8d5eff09" />
@@ -570,7 +570,7 @@
 <link rel="modulepreload" href="./src/telemetry.js?v=5a0b684b" />
 <link rel="modulepreload" href="./src/terrainpack.js?v=b20438d5" />
 <link rel="modulepreload" href="./src/training.js?v=09136de6" />
-<link rel="modulepreload" href="./src/vfx.js?v=f8077e06" />
+<link rel="modulepreload" href="./src/vfx.js?v=0f877d96" />
 <link rel="modulepreload" href="./src/weather.js?v=bbb32743" />
 <link rel="modulepreload" href="./src/wetdeck.js?v=287119cf" />
 <link rel="modulepreload" href="./src/wingmen.js?v=5fdcf826" />
@@ -944,15 +944,15 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // Bump the ?v= build tag on every release so CDN edges never mix module versions.
-import { createVFX } from './src/vfx.js?v=f8077e06';
+import { createVFX } from './src/vfx.js?v=0f877d96';
 import { createAmbient } from './src/ambient.js?v=75fc01a5';
 import { createStormFX } from './src/stormfx.js?v=11e4310b';
 import { createWetDeck } from './src/wetdeck.js?v=287119cf';
-import { createBlastFX } from './src/blastfx.js?v=826b1ced';
+import { createBlastFX } from './src/blastfx.js?v=229331b8';
 import { createHUD } from './src/hud.js?v=54cc8424';
 import { createCockpit3D } from './src/cockpit3d.js?v=64c7e430';
 import { createCockpitF22 } from './src/cockpit_f22.js?v=5ee3b1ac';
-import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=ed6891e7';
+import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=a1c1661c';
 import { createEjection } from './src/eject.js?v=956f2679';
 import { createAudio } from './src/audio.js?v=08de3bc6';
 import { createYouTubeMusic } from './src/ytmusic.js?v=4f50a174';
@@ -969,10 +969,10 @@ import { loadTerrainPack, loadTerrainMeta } from './src/terrainpack.js?v=b20438d
 import { createSurfaces } from './src/surfaces.js?v=d3691a56';
 import { createWeather, WEATHER, WEATHER_ORDER } from './src/weather.js?v=bbb32743';
 import { createFreeLook } from './src/freelook.js?v=cc9a66c2';
-import { createCanopyGlass } from './src/canopyglass.js?v=596d4aeb';
+import { createCanopyGlass } from './src/canopyglass.js?v=0be17ab0';
 import { DIFFICULTY_PRESETS, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from './src/difficulty.js?v=99f3cb09';
 import { SPW, SQUADRON, MODES, ROLES, ROLE_LABELS, loadSPW, saveSPW, loadLivery, saveLivery, loadMode, saveMode, loadRoles, saveRoles } from './src/loadout.js?v=50e8bb23';
-import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=0981a151';
+import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=c48c4cc2';
 import { RADIO_LINES, RADIO_BY_EVENT, RADIO_SPEAKERS, RADIO_HERO, RADIO_EVENTS } from './src/radioScript.js?v=2f05327f';
 import { createTelemetry, EV, EV_MAX } from './src/telemetry.js?v=5a0b684b';
 import { createRadioQueue } from './src/radioQueue.js?v=26851b63';
@@ -985,7 +985,7 @@ import { fetchLeaderboard, submitScore } from './src/leaderboard.js?v=e16399c7';
 import { collectPilotSnapshot, applyPilotSnapshot, exportPilotCode, importPilotCode, generateSyncId, getSyncId, setSyncId, isSyncEnabled, setSyncEnabled, pushCloudProfile, pullCloudProfile, syncNow, setRefreshCallback } from './src/profile_sync.js?v=feca3eb4';
 import { createTraining } from './src/training.js?v=09136de6';
 import { createInputExt } from './src/input_ext.js?v=1f1d00fe';
-import { createOcean } from './src/ocean.js?v=5da6fe1c';
+import { createOcean } from './src/ocean.js?v=51d1a37a';
 import { createWingmenFlight } from './src/wingmen.js?v=5fdcf826';
 import { createFlightPhysics } from './src/flight.js?v=c8c7130f';
 import { createGForce } from './src/gforce.js?v=c7f53b6d';
@@ -4314,7 +4314,8 @@ function updateCameraAndVisuals(dt, now) {
   updateWingmanFlight(dt);
 
   // --- sea-skim rooster tail + jet-wash water pickup ---
-  const skimAlt = state.position.y, skimKt = state.speed * 1.94384;
+  const seaY = oceanSys.waveHeight(state.position.x, state.position.z);
+  const skimAlt = Math.max(0, state.position.y - seaY), skimKt = state.speed * 1.94384;
   skimTgt = THREE.MathUtils.clamp(1 - skimAlt / 55, 0, 1) * THREE.MathUtils.clamp((skimKt - 110) / 220, 0, 1);
   skimTgt = Math.min(1, skimTgt * (1 + 0.75 * THREE.MathUtils.clamp((25 - skimAlt) / 25, 0, 1)) * (1 + 0.35 * (state.afterburner || 0)));
   if (appMode !== 'PLAY' || flightMode !== 'FLY' || carrier.phase || autoland.on || autoland.ph) skimTgt = 0;
@@ -4598,11 +4599,16 @@ function updateCameraAndVisuals(dt, now) {
     vfx.updateContrails(contrailEm, now);
   }
   ambient.update(dt, now);
-  // Cloud droplets on the canopy: ease in/out so a cloud pass streaks the glass, then clears.
+  // Cloud droplets on the canopy + convective in-cloud turbulence.
   {
     const cd = flightMode === 'FLY' ? Math.max(combat.playerCloud || 0, vfx.mist) : 0;
     const tgt = firstPerson && cd > 0.25 ? 0.75 * THREE.MathUtils.smoothstep(cd, 0.25, 0.7) : 0;
     cloudWet += (tgt - cloudWet) * (1 - Math.exp(-dt / (tgt > cloudWet ? 0.25 : 0.83)));
+    if (cd > 0.25 && appMode === 'PLAY' && !state.onGround && !carrier.phase) {
+      const ck = THREE.MathUtils.smoothstep(cd, 0.25, 0.85) * (0.35 + 0.65 * (weather.current.turb || 0));
+      state.rollRate += Math.sin(now * 2.9 + Math.sin(now * 1.1)) * 0.28 * ck * dt;
+      state.pitchRate += Math.cos(now * 3.7 + Math.sin(now * 1.6)) * 0.14 * ck * dt;
+    }
   }
   // Weather: rain volume, lightning, gusts; overcast / haze / flash feed the atmosphere, clouds and sea.
   weather.update(dt, state.velocity, Math.min(1, navLevel), firstPerson && flightMode === 'FLY');
@@ -4628,7 +4634,7 @@ function updateCameraAndVisuals(dt, now) {
   }
   // Cloud fly-through: white-out fog + sky horizon around the camera (src/atmosphere.js).
   atmosphere.update(dt, vfx.mist, nvg.active);
-  { const wo = vfx.windOffset; world.setCloudOffset(wo.x, wo.z); oceanUniforms.uCloudOff.value.set(wo.x, wo.z); }
+  { const wo = vfx.windOffset, wv = vfx.wind; world.setCloudOffset(wo.x, wo.z); oceanUniforms.uCloudOff.value.set(wo.x, wo.z); oceanSys.setWind(wv.x, wv.z); }
   stormFx.update(dt, SUN_DIR);
   // 3D bubble canopy glass: glare / sheen lighting + water driven by rain, cloud and airspeed.
   canopyGlass.update({ dt, time: simTime, rain: flightMode === 'FLY' ? Math.max(weather.rainHere, cloudWet, ambient.rain) : 0,
@@ -5210,7 +5216,7 @@ function onRadio(kind, d) {
   else if (radioSys) radioSys.event(kind, d);                  // legacy CRT chatter
 }
 // Pooled impact detonations (Visual Pass 5): fireballs, rings, sparks, debris, hanging smoke, geysers, shockwaves, flash lights.
-blast = createBlastFX(THREE, { scene, camera, terrainHeight, sunDir: SUN_DIR, wind: vfx.wind, sunLight, hemiLight, distortScene: nvg.distortScene });
+blast = createBlastFX(THREE, { scene, camera, terrainHeight, sunDir: SUN_DIR, wind: vfx.wind, sunLight, hemiLight, distortScene: nvg.distortScene, onWaterSplash: (x, z, p) => oceanSys.addRipple(x, z, p) });
 {
   const CIN_KEY = 'angelsZero_cinematicFx';
   let cinOn = !(DEBUG && Q.has('nocinematic'));
@@ -5275,6 +5281,8 @@ function applyGfx() {
   nvg.setDistortion(!low);
   nvg.setPostEnabled(!low);                 // LOW bypasses the whole EffectComposer chain
   oceanReflAllowed = !low && lv < 3;
+  oceanSys.setDisplacement(!low);
+  vfx.setCloudQuality(!low);
   const b = document.getElementById('gfxBtn');
   if (b) b.textContent = `[ GRAPHICS: ${gfx.mode} ]`;
 }
@@ -5332,7 +5340,7 @@ setTimeout(applyTextureQuality, 4000);
 const DIFF_FORCED = DEBUG && Q.has('difficulty') && DIFFICULTY_PRESETS[Q.get('difficulty').toUpperCase()] ? Q.get('difficulty').toUpperCase() : null;
 const tele = createTelemetry();                             // one fixed buffer set for the whole session
 let ambient = null;                                     // set after combatSys exists; onSmoke closure reads it later
-const combatSys = createCombat(THREE, { scene, camera, renderer, state, combat, jet, groundLevel, terrainHeight, onRadio, runway: world.runway, blast,
+const combatSys = createCombat(THREE, { scene, camera, renderer, state, combat, jet, groundLevel, terrainHeight, waveHeight: (x, z) => oceanSys.waveHeight(x, z), onRadio, runway: world.runway, blast,
   difficulty: DIFF_FORCED || loadDifficulty(),
   stealthK: AC.stealthK, radarLockK: AC.radarLockK,
   cloudDensity: p => vfx.cloudDensity(p),
