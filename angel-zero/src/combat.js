@@ -6503,7 +6503,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
         ground: { tgts: surface.map(t => t.id + (t.alive ? '' : 'x')).join(' '), tgt: C.groundTgt ? C.groundTgt.label : null,
           ccrp: C.ccrp ? { along: Math.round(C.ccrp.along), cross: Math.round(C.ccrp.cross), ttr: +C.ccrp.ttr.toFixed(1), rng: Math.round(C.ccrp.range) } : null,
           armed: !!C.ccrpArmed, rel: C.ccrpRelease || null },
-        dmg: { pct: Math.round(100 - C.health), hyd: !!C.hydraulic, out: C.engineOut || null, fire: !!C.engineFire, crack: C.crackLevel, seed: C.crackSeed, zones: C.zones },
+        dmg: { pct: Math.round(100 - C.health), hyd: !!C.hydraulic, out: C.engineOut || null, fire: !!C.engineFire, crack: C.crackLevel, seed: C.crackSeed, zones: { ...C.zones } },
         dmgTrails: env.dmgTrails && env.dmgTrails.stats ? env.dmgTrails.stats : { active: 0, peak: 0 },
         eng: { L: C.engL, R: C.engR, side: C.engSide, fireT: +C.fireT.toFixed(1), relightT: +C.relightT.toFixed(2), used: C.relightUsed, result: C.relightResult, p: +(C.relightP || 0).toFixed(2), armed: C.fireArmed },
         zone: { sector: C.sector ? C.sector.code : null, terrainBreaks: C.terrainBreaks || 0, baseHits: C.baseHits || 0, baseKills: C.baseKills || 0,

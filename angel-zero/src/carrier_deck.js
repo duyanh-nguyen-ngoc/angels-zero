@@ -74,9 +74,9 @@ export function createCarrierDeck(THREE, env) {
   shooter.root.rotation.y = -0.32;
   crewGroup.add(shooter.root);
 
-  const hookCrew = buildCrewFigure(0x1fa84f); // Green shirt — Hook-up / Holdback
-  hookCrew.root.position.set(-1.6, 0, -68);
-  hookCrew.root.rotation.y = 0.45;
+  const hookCrew = buildCrewFigure(0x1fa84f); // Green shirt — Hook-up / Holdback (port catwalk)
+  hookCrew.root.position.set(-11.2, 0, -68);
+  hookCrew.root.rotation.y = -0.35;
   crewGroup.add(hookCrew.root);
 
   const planeCap = buildCrewFigure(0x7c4a21); // Brown shirt — Plane Captain
@@ -296,7 +296,7 @@ export function createCarrierDeck(THREE, env) {
 
       const wantClear = ph === 'LAUNCH' || (ph === 'HOLD' && arm > 0.2) ? 1 : 0;
       hookClearK += (wantClear - hookClearK) * Math.min(1, dt * 4);
-      hookCrew.root.position.x = THREE.MathUtils.lerp(-1.6, 1.8, hookClearK);
+      hookCrew.root.position.x = THREE.MathUtils.lerp(-11.2, -13.4, hookClearK);
       hookCrew.body.position.y = THREE.MathUtils.lerp(0.32, 0.54, hookClearK);
 
       // Subtle idle motion on deck crew + LSO
@@ -321,10 +321,14 @@ export function createCarrierDeck(THREE, env) {
       _invQ.copy(mountedAlly.root.quaternion).invert();
       _locP.copy(state.position).sub(mountedAlly.root.position).applyQuaternion(_invQ);
 
-      const aftDist = Math.max(1, _locP.z - 102);
-      const horiz = Math.hypot(_locP.x, aftDist);
-      const gsDeg = Math.atan2(_locP.y - deckY, horiz) * (180 / Math.PI);
-      ballErr = THREE.MathUtils.clamp((gsDeg - 3.5) / 1.5, -1, 1);
+      if (_locP.z > 110) {
+        const aftDist = _locP.z - 102;
+        const horiz = Math.hypot(_locP.x, aftDist);
+        const gsDeg = Math.atan2(_locP.y - deckY, horiz) * (180 / Math.PI);
+        ballErr = THREE.MathUtils.clamp((gsDeg - 3.5) / 1.5, -1, 1);
+      } else {
+        ballErr = 0;
+      }
 
       meatball.position.y = ballErr * 1.15;
       ballMat.color.setHex(ballErr < -0.55 ? 0xff2e3a : 0xffb820);

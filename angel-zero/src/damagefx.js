@@ -126,8 +126,8 @@ export function createDamageFX(THREE, env) {
     transparent: true,
     opacity: 0.92,
     depthWrite: false,
-    frustumCulled: false,
   });
+  const _smokeOpt = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, size: 1, life: 1, grow: 5, r: 0.3, g: 0.3, b: 0.3, a: 0.4, drag: 0.9, fade: 0.6 };
   const cockpitSparks = new THREE.Points(spGeo, spMat);
   cockpitSparks.frustumCulled = false;
   cockpitSparks.visible = false;
@@ -222,16 +222,14 @@ export function createDamageFX(THREE, env) {
               state.velocity.y * 0.42 + (Math.random() - 0.5) * 1.8,
               state.velocity.z * 0.42 + (Math.random() - 0.5) * 2.2
             );
-            emitSmoke({
-              x: _wPos.x, y: _wPos.y, z: _wPos.z,
-              vx: _wVel.x, vy: _wVel.y, vz: _wVel.z,
-              size: isFuel ? 1.1 + Math.random() * 0.7 : 1.3 + sev * 1.8,
-              life: isFuel ? 0.9 + Math.random() * 0.4 : 1.4 + sev * 1.2,
-              grow: isFuel ? 4.5 : 5 + sev * 5,
-              r: g, g: g * 0.97, b: g * 0.94,
-              a: isFuel ? 0.38 : 0.35 + sev * 0.32,
-              drag: 0.9, fade: 0.6,
-            });
+            _smokeOpt.x = _wPos.x; _smokeOpt.y = _wPos.y; _smokeOpt.z = _wPos.z;
+            _smokeOpt.vx = _wVel.x; _smokeOpt.vy = _wVel.y; _smokeOpt.vz = _wVel.z;
+            _smokeOpt.size = isFuel ? 1.1 + Math.random() * 0.7 : 1.3 + sev * 1.8;
+            _smokeOpt.life = isFuel ? 0.9 + Math.random() * 0.4 : 1.4 + sev * 1.2;
+            _smokeOpt.grow = isFuel ? 4.5 : 5 + sev * 5;
+            _smokeOpt.r = g; _smokeOpt.g = g * 0.97; _smokeOpt.b = g * 0.94;
+            _smokeOpt.a = isFuel ? 0.38 : 0.35 + sev * 0.32;
+            emitSmoke(_smokeOpt);
           }
         }
 

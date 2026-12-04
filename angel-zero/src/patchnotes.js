@@ -3,6 +3,11 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.47', title: 'SYSTEMATIC BUG-HUNT FIXES', bullets: [
+    'Removed invalid frustumCulled property from PointsMaterial in damagefx.js (eliminating Three.js console warning) and hoisted smoke options to eliminate per-frame heap allocations.',
+    'Moved carrier hook-up crew onto the port catapult catwalk clear of Bow Cat 1/2 wings and gated the Fresnel meatball to astern approach trajectories.',
+    'Mounted living carrier deck immediately on combatSys.init(), restored F-22A MFD brightness when exiting cockpit mid-glitch, and made combat damage-zone snapshots immutable.'
+  ] },
   { version: 'v1.2.46', title: 'LIVING CARRIER DECK & NAVAL POLISH', bullets: [
     'Added articulated flight-deck crew with color-coded jerseys, animated catapult shooter launch pose, hook-up crew clearance, and stern LSO.',
     'Added a working Fresnel Lens Optical Landing System (IFLOLS "Meatball") with live 3.5-deg glideslope tracking and flashing red wave-off lamps.',

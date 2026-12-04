@@ -474,7 +474,11 @@ export function createCockpitF22(THREE, env) {
   function missionClock() { return '00:00'; }
   function setActive(on) {
     active = on; rig.visible = on; sunLight.castShadow = false;
-    if (!on) { glareT = 0; glareK = 0; matShroud.emissiveIntensity = 0; }
+    if (!on) {
+      glareT = 0; glareK = 0; matShroud.emissiveIntensity = 0;
+      wasGlitching = false;
+      for (const key in SCREENS) SCREENS[key].mat.color.setScalar(1.4 * power);
+    }
   }
 
   function update(dt, now, eyeWorld, jetQuat) {
