@@ -3,6 +3,10 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.52', title: 'SLENDER ENGINE-DAMAGE SMOKE RIBBON', bullets: [
+    'Reduced damaged-engine exhaust smoke spawn rate, puff expansion, velocity carry, and opacity so engine fires/seizures trail a crisp ribbon instead of obscuring the chase camera.',
+    'Fixed s0/s1 particle size keys in damagefx.js localized wing/fuselage smoke emitters.'
+  ] },
   { version: 'v1.2.51', title: 'CINEMATIC DOGFIGHT VISUALS & MINIMAL CHASE HUD', bullets: [
     'Tuned CLOUD_SEA and DAYLIGHT fill/ambient balance for high-contrast aircraft silhouettes against sunlit clouds.',
     'Thickened persistent dusty-white missile smoke plumes and sharpened thin high-G wingtip vortices.',

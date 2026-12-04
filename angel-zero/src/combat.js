@@ -5821,12 +5821,12 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     // orange flame; RELIGHTING -> thin white unburned-fuel vapour; EXTINGUISHED /
     // SEIZED -> thin grey wisps.
     const p = nozzleWorld(C.engSide, _nzp, 1.2), fireOn = C.engState === 'ON_FIRE', crank = C.engState === 'RELIGHTING';
-    dmgSmokeAcc += dt * (fireOn ? 70 : crank ? 40 : 16);
+    dmgSmokeAcc += dt * (fireOn ? 26 : crank ? 16 : 9);
     while (dmgSmokeAcc >= 1) {
       dmgSmokeAcc -= 1;
       const g = fireOn ? 0.04 + rand() * 0.05 : crank ? 0.86 + rand() * 0.08 : 0.42 + rand() * 0.12;
-      // Carries ~40 % of the jet's velocity at first (drag 0.9/s) so the ribbon trails visibly behind the nacelle.
-      smoke.spawn(spo(p.x, p.y, p.z, S.velocity.x * 0.42 + (rand() - 0.5) * 2, S.velocity.y * 0.42 + rand(), S.velocity.z * 0.42 + (rand() - 0.5) * 2, fireOn ? 4.5 + rand() * 2.5 : 2 + rand() * 1.5, fireOn ? 2.6 : 1.2, fireOn ? 16 + rand() * 7 : 6 + rand() * 3, g, g * 0.97, g * 0.94, fireOn ? 0.82 : crank ? 0.42 : 0.35, 0.9, 0.6));
+      // Carries ~18 % of the jet's velocity so the slender ribbon trails cleanly behind the nacelle without filling the chase camera.
+      smoke.spawn(spo(p.x, p.y, p.z, S.velocity.x * 0.18 + (rand() - 0.5) * 1.5, S.velocity.y * 0.18 + rand() * 0.8, S.velocity.z * 0.18 + (rand() - 0.5) * 1.5, fireOn ? 2.2 + rand() * 1.0 : 1.1 + rand() * 0.6, fireOn ? 1.1 : 0.65, fireOn ? 4.2 + rand() * 1.8 : 2.1 + rand() * 0.9, g, g * 0.97, g * 0.94, fireOn ? 0.58 : crank ? 0.24 : 0.20, 0.9, 0.5));
       if (fireOn && rand() < 0.8) fire.spawn(spo(p.x, p.y, p.z, S.velocity.x * 0.6 + (rand() - 0.5) * 10, S.velocity.y * 0.6 + (rand() - 0.5) * 10, S.velocity.z * 0.6 + (rand() - 0.5) * 10, 0.2 + rand() * 0.3, 2.4 + rand() * 3, 0.6, 1, 0.45 + rand() * 0.35, 0.1, 1, 1.4));
     }
   }

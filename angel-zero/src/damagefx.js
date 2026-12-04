@@ -127,7 +127,7 @@ export function createDamageFX(THREE, env) {
     opacity: 0.92,
     depthWrite: false,
   });
-  const _smokeOpt = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, size: 1, life: 1, grow: 5, r: 0.3, g: 0.3, b: 0.3, a: 0.4, drag: 0.9, fade: 0.6 };
+  const _smokeOpt = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s0: 0.5, s1: 1.8, life: 0.9, r: 0.3, g: 0.3, b: 0.3, a: 0.22, drag: 0.9, rise: 0.4 };
   const cockpitSparks = new THREE.Points(spGeo, spMat);
   cockpitSparks.frustumCulled = false;
   cockpitSparks.visible = false;
@@ -210,7 +210,7 @@ export function createDamageFX(THREE, env) {
         const sev = zones[a.zone] || 0;
         if (sev <= 0.18) continue;
 
-        zoneAcc[i] += dt * (6 + sev * 26);
+        zoneAcc[i] += dt * (4 + sev * 10);
         if (zoneAcc[i] >= 1) {
           zoneAcc[i] -= 1;
           zoneWorldPos(i, _wPos);
@@ -218,17 +218,17 @@ export function createDamageFX(THREE, env) {
             const isFuel = a.isWing && sev >= 0.45 && Math.random() < 0.35;
             const g = isFuel ? 0.86 + Math.random() * 0.1 : 0.22 + (1 - sev) * 0.25;
             _wVel.set(
-              state.velocity.x * 0.42 + (Math.random() - 0.5) * 2.2,
-              state.velocity.y * 0.42 + (Math.random() - 0.5) * 1.8,
-              state.velocity.z * 0.42 + (Math.random() - 0.5) * 2.2
+              state.velocity.x * 0.18 + (Math.random() - 0.5) * 1.6,
+              state.velocity.y * 0.18 + (Math.random() - 0.5) * 1.2,
+              state.velocity.z * 0.18 + (Math.random() - 0.5) * 1.6
             );
             _smokeOpt.x = _wPos.x; _smokeOpt.y = _wPos.y; _smokeOpt.z = _wPos.z;
             _smokeOpt.vx = _wVel.x; _smokeOpt.vy = _wVel.y; _smokeOpt.vz = _wVel.z;
-            _smokeOpt.size = isFuel ? 1.1 + Math.random() * 0.7 : 1.3 + sev * 1.8;
-            _smokeOpt.life = isFuel ? 0.9 + Math.random() * 0.4 : 1.4 + sev * 1.2;
-            _smokeOpt.grow = isFuel ? 4.5 : 5 + sev * 5;
+            _smokeOpt.s0 = isFuel ? 0.45 + Math.random() * 0.25 : 0.5 + sev * 0.45;
+            _smokeOpt.s1 = isFuel ? 1.4 + Math.random() * 0.5 : 1.6 + sev * 1.1;
+            _smokeOpt.life = isFuel ? 0.7 + Math.random() * 0.3 : 0.9 + sev * 0.5;
             _smokeOpt.r = g; _smokeOpt.g = g * 0.97; _smokeOpt.b = g * 0.94;
-            _smokeOpt.a = isFuel ? 0.38 : 0.35 + sev * 0.32;
+            _smokeOpt.a = isFuel ? 0.20 : 0.18 + sev * 0.14;
             emitSmoke(_smokeOpt);
           }
         }
