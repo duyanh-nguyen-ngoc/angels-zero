@@ -27,6 +27,7 @@
 <link rel="modulepreload" href="./src/blastfx.js?v=229331b8" />
 <link rel="modulepreload" href="./src/canopy.js?v=d22b17ca" />
 <link rel="modulepreload" href="./src/canopyglass.js?v=8797546c" />
+<link rel="modulepreload" href="./src/carrier_deck.js?v=538ec52b" />
 <link rel="modulepreload" href="./src/clipmap.js?v=0f7910d2" />
 <link rel="modulepreload" href="./src/clutter.js?v=731848c9" />
 <link rel="modulepreload" href="./src/damagefx.js?v=52054a90" />
@@ -53,7 +54,7 @@
 <link rel="modulepreload" href="./src/noise.js?v=6d065a5a" />
 <link rel="modulepreload" href="./src/nvg.js?v=06217c70" />
 <link rel="modulepreload" href="./src/ocean.js?v=abe9f30b" />
-<link rel="modulepreload" href="./src/patchnotes.js?v=4ca116ba" />
+<link rel="modulepreload" href="./src/patchnotes.js?v=5b7e8aa5" />
 <link rel="modulepreload" href="./src/profile.js?v=c94b37d6" />
 <link rel="modulepreload" href="./src/profile_sync.js?v=feca3eb4" />
 <link rel="modulepreload" href="./src/radio.js?v=8d5eff09" />
@@ -450,7 +451,7 @@ import { createBlastFX } from './src/blastfx.js?v=229331b8';
 import { createHUD } from './src/hud.js?v=54cc8424';
 import { createCockpit3D } from './src/cockpit3d.js?v=1c14249e';
 import { createCockpitF22 } from './src/cockpit_f22.js?v=ee4bf153';
-import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=3f7fcca1';
+import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=10ef782a';
 import { createEjection } from './src/eject.js?v=956f2679';
 import { createAudio } from './src/audio.js?v=524e9b36';
 import { createYouTubeMusic } from './src/ytmusic.js?v=4f50a174';
@@ -469,11 +470,12 @@ import { createWeather, WEATHER, WEATHER_ORDER } from './src/weather.js?v=0d9e06
 import { createFreeLook } from './src/freelook.js?v=cc9a66c2';
 import { createCanopyGlass } from './src/canopyglass.js?v=8797546c';
 import { createDamageFX } from './src/damagefx.js';
+import { createCarrierDeck } from './src/carrier_deck.js';
 import { createSocialUI } from './src/ui_social.js';
 import { createRadioUI } from './src/ui_radio.js';
 import { DIFFICULTY_PRESETS, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from './src/difficulty.js?v=99f3cb09';
 import { SPW, SQUADRON, MODES, ROLES, ROLE_LABELS, loadSPW, saveSPW, loadLivery, saveLivery, loadMode, saveMode, loadRoles, saveRoles } from './src/loadout.js?v=50e8bb23';
-import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=4ca116ba';
+import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=5b7e8aa5';
 import { RADIO_LINES, RADIO_BY_EVENT, RADIO_SPEAKERS, RADIO_HERO, RADIO_EVENTS } from './src/radioScript.js?v=2f05327f';
 import { createTelemetry, EV, EV_MAX } from './src/telemetry.js?v=5a0b684b';
 import { createRadioQueue } from './src/radioQueue.js?v=26851b63';
@@ -4060,6 +4062,7 @@ function updateCameraAndVisuals(dt, now) {
   _glassOpts.flash = weather.flash || 0; _glassOpts.cinematic = nvg.cinematic;
   canopyGlass.update(_glassOpts);
   if (damageFX) damageFX.update(dt, firstPerson, flightMode === 'FLY' && appMode === 'PLAY');
+  if (carrierDeck) carrierDeck.update(dt, simTime);
   if (flightMode === 'FLY' && appMode === 'PLAY' && !combat.dead && (100 - combat.health) >= 35 && Math.abs(state.gLoad || 1) >= 4.5) {
     audio.airframeStress(Math.abs(state.gLoad), 100 - combat.health, firstPerson);
   }
@@ -4667,8 +4670,11 @@ ambient = createAmbient(THREE, { scene, camera, renderer, state, combat, world, 
 combatReady = true;
 // Boot-time carrier load: the 1.9 MB GLB is mounted and ray-cast before any launch path.
 carrierLoadPromise = Promise.resolve(gpuWarm.pending).then(() => combatSys.loadCarrier(combatSys.CARRIER_GLB)).then(() => carrierReady);
+const carrierDeck = createCarrierDeck(THREE, { state, combat, getCat: () => cat, getWaveoff: () => waveoff });
+if (combat.ally) carrierDeck.mount(combat.ally);
 combatSys.onCarrierMounted(a => {
   wetDeck.bind(a);
+  carrierDeck.mount(a);
   const m = mission(), def = MAPS[m.mapTag] && MAPS[m.mapTag].carrier;
   if (def && (cat.ph === 'HOLD' || cat.ph === 'WAIT')) { combatSys.placeCarrier(def); catSnapAll(); }
   if (DEBUG) carrierDiag('mount');

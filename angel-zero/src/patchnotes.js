@@ -3,6 +3,11 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.46', title: 'LIVING CARRIER DECK & NAVAL POLISH', bullets: [
+    'Added articulated flight-deck crew with color-coded jerseys, animated catapult shooter launch pose, hook-up crew clearance, and stern LSO.',
+    'Added a working Fresnel Lens Optical Landing System (IFLOLS "Meatball") with live 3.5-deg glideslope tracking and flashing red wave-off lamps.',
+    'Replaced placeholder deck boxes with 4 wing-folded procedural naval fighters, tow tractors with rotating amber beacons, crash crane, and catapult ICC status light.'
+  ] },
   { version: 'v1.2.45', title: 'ARCHITECTURE CLEANUP WAVE 1', bullets: [
     'Extracted index.html inline stylesheet into styles.css, shareable replay/leaderboard/cloud-sync UI into src/ui_social.js, and Tactical Voice Box + Reactive Radio watcher into src/ui_radio.js (zero gameplay changes).'
   ] },
