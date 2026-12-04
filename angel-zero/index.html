@@ -565,7 +565,7 @@
 <link rel="modulepreload" href="./src/noise.js?v=6d065a5a" />
 <link rel="modulepreload" href="./src/nvg.js?v=06217c70" />
 <link rel="modulepreload" href="./src/ocean.js?v=abe9f30b" />
-<link rel="modulepreload" href="./src/patchnotes.js?v=1f085961" />
+<link rel="modulepreload" href="./src/patchnotes.js?v=1cb23f05" />
 <link rel="modulepreload" href="./src/profile.js?v=c94b37d6" />
 <link rel="modulepreload" href="./src/profile_sync.js?v=feca3eb4" />
 <link rel="modulepreload" href="./src/radio.js?v=8d5eff09" />
@@ -980,7 +980,7 @@ import { createFreeLook } from './src/freelook.js?v=cc9a66c2';
 import { createCanopyGlass } from './src/canopyglass.js?v=0be17ab0';
 import { DIFFICULTY_PRESETS, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from './src/difficulty.js?v=99f3cb09';
 import { SPW, SQUADRON, MODES, ROLES, ROLE_LABELS, loadSPW, saveSPW, loadLivery, saveLivery, loadMode, saveMode, loadRoles, saveRoles } from './src/loadout.js?v=50e8bb23';
-import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=1f085961';
+import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=1cb23f05';
 import { RADIO_LINES, RADIO_BY_EVENT, RADIO_SPEAKERS, RADIO_HERO, RADIO_EVENTS } from './src/radioScript.js?v=2f05327f';
 import { createTelemetry, EV, EV_MAX } from './src/telemetry.js?v=5a0b684b';
 import { createRadioQueue } from './src/radioQueue.js?v=26851b63';
@@ -2079,6 +2079,11 @@ function alToLocal(a, p, out) { return out.copy(p).sub(a.root.position).applyQua
 function alToWorld(a, p, out) { return out.copy(p).applyQuaternion(a.root.quaternion).add(a.root.position); }
 // Glideslope point `d` metres behind the touchdown point (local frame).
 function alSlope(a, d, out) { return out.set(0, a.deckY + GEAR_H + Math.max(0, d) * AL_TAN, a.len / 2 - AL_TD_DZ + d); }
+function alSafeFloor(x, z, seaClear, landClear) {
+  const th = world.heightAt(x, z);
+  const seaH = oceanSys.waveHeight(x, z);
+  return th > 0.5 ? th + landClear : Math.max(seaH, 0) + seaClear;
+}
 function autolandPrompt() {
   const a = combat.ally;
   alSternDist = Infinity;
@@ -2115,11 +2120,21 @@ function engageAutoland() {
   const dAstern = _alLocal.z - tdZ;
   autoland.fwd.set(0, 0, -1).applyQuaternion(state.quaternion).normalize();
   const align = autoland.fwd.dot(a.fwd);
-  const side = _alLocal.x >= 0 ? 1 : -1;
+  let side = _alLocal.x >= 0 ? 1 : -1;
   const needPattern = dAstern < 1300 || Math.abs(_alLocal.x) > 1000 || align < 0.55;
   let ph = 'GLIDE', wpCount = 0;
   if (needPattern) {
     ph = 'PATTERN';
+    const sideMaxH = sgn => {
+      let mh = -1e5;
+      for (const [lx, lz] of [[sgn * 1550, tdZ + 800], [sgn * 1350, tdZ + 2900]]) {
+        _alTgtL.set(lx, 0, lz); alToWorld(a, _alTgtL, _alTgtW);
+        mh = Math.max(mh, world.heightAt(_alTgtW.x, _alTgtW.z));
+      }
+      return mh;
+    };
+    const hCur = sideMaxH(side), hOpp = sideMaxH(-side);
+    if (hCur > 120 && hOpp < hCur - 60) side = -side;
     if (dAstern < 1100) {
       autoland.wps[0].set(side * 1550, 340, tdZ + 800);
       autoland.wps[1].set(side * 1350, 260, tdZ + 2900);
@@ -2129,6 +2144,10 @@ function engageAutoland() {
       autoland.wps[0].set(side * 1100, 240, tdZ + Math.max(2500, dAstern + 400));
       autoland.wps[1].set(0, a.deckY + GEAR_H + 2400 * AL_TAN, tdZ + 2400);
       wpCount = 2;
+    }
+    for (let i = 0; i < wpCount; i++) {
+      alToWorld(a, autoland.wps[i], _alTgtW);
+      autoland.wps[i].y = Math.max(autoland.wps[i].y, alSafeFloor(_alTgtW.x, _alTgtW.z, 70, 140));
     }
   }
   Object.assign(autoland, { on: true, ph, t: 0, T: AL_CAPTURE_T, d: Math.max(dAstern, 0), tdZ,
@@ -2269,11 +2288,27 @@ function finishCarrierTrap(src) {
   if (DEBUG) console.log('[ANGELS_ZERO] pitstop cat → hold');
 }
 
-function alFlyBTT(dt, targetWorld, targetSpd, maxG, maxBankRad, aoaRad, floorCheck) {
+function alFlyBTT(dt, targetWorld, targetSpd, maxG, maxBankRad, aoaRad, floorMode) {
   _alDes.copy(targetWorld).sub(state.position);
-  if (floorCheck) {
-    const minY = Math.max(55, world.heightAt(state.position.x, state.position.z) + 90);
-    if (state.position.y < minY) _alDes.y = Math.max(_alDes.y, (minY - state.position.y) * 2.5);
+  const seaClear = floorMode === 2 ? 55 : floorMode === 1 ? 24 : 10;
+  const landClear = floorMode === 2 ? 105 : floorMode === 1 ? 55 : 35;
+  let reqY = alSafeFloor(state.position.x, state.position.z, seaClear, landClear);
+  const fhl = Math.hypot(autoland.fwd.x, autoland.fwd.z) || 1;
+  const fx = autoland.fwd.x / fhl, fz = autoland.fwd.z / fhl;
+  if (floorMode >= 1) {
+    reqY = Math.max(reqY, alSafeFloor(state.position.x + fx * 150, state.position.z + fz * 150, seaClear, landClear));
+    reqY = Math.max(reqY, alSafeFloor(state.position.x + fx * 400, state.position.z + fz * 400, seaClear, landClear));
+    reqY = Math.max(reqY, alSafeFloor(state.position.x + fx * 800, state.position.z + fz * 800, seaClear, landClear));
+  } else {
+    reqY = Math.max(reqY, alSafeFloor(state.position.x + fx * 100, state.position.z + fz * 100, seaClear, landClear));
+    reqY = Math.max(reqY, alSafeFloor(state.position.x + fx * 250, state.position.z + fz * 250, seaClear, landClear));
+  }
+  const spd = Math.max(autoland.spd, 60);
+  const divingLow = autoland.fwd.y < 0 && state.position.y + autoland.fwd.y * spd * 3.0 < reqY;
+  let effMaxG = maxG;
+  if (state.position.y < reqY || divingLow) {
+    _alDes.y = Math.max(_alDes.y, (reqY - state.position.y + 25) * 2.2);
+    effMaxG = Math.max(maxG, 5.5);
   }
   const dLen = _alDes.length();
   if (dLen > 0.01) _alDes.divideScalar(dLen);
@@ -2286,9 +2321,8 @@ function alFlyBTT(dt, targetWorld, targetSpd, maxG, maxBankRad, aoaRad, floorChe
   state.throttle += (THREE.MathUtils.clamp(0.62 + spdErr * 0.012, 0.28, 0.95) - state.throttle) * Math.min(1, dt * 3);
   state.airbrake = spdErr < -10 ? THREE.MathUtils.clamp((-spdErr - 10) / 30, 0, 1) : 0;
 
-  // Turn rate limited by maxG, computing physical bank angle from lateral acceleration
-  const spd = Math.max(autoland.spd, 60);
-  const maxTurn = (maxG * 9.81) / spd;
+  // Turn rate limited by effMaxG, computing physical bank angle from lateral acceleration
+  const maxTurn = (effMaxG * 9.81) / spd;
   const dot = THREE.MathUtils.clamp(autoland.fwd.dot(_alDes), -1, 1);
   const ang = Math.acos(dot);
   const stepAng = Math.min(ang, maxTurn * dt);
@@ -2296,7 +2330,7 @@ function alFlyBTT(dt, targetWorld, targetSpd, maxG, maxBankRad, aoaRad, floorChe
   if (ang > 1e-4) {
     _alRight.crossVectors(autoland.fwd, AX_Y).normalize();
     const latErr = _alDes.dot(_alRight);
-    const latAccel = THREE.MathUtils.clamp((latErr * spd * 1.4), -maxG * 9.81, maxG * 9.81);
+    const latAccel = THREE.MathUtils.clamp((latErr * spd * 1.4), -effMaxG * 9.81, effMaxG * 9.81);
     wantBank = THREE.MathUtils.clamp(-Math.atan2(latAccel, 9.81), -maxBankRad, maxBankRad);
     _alUp.crossVectors(autoland.fwd, _alDes);
     if (_alUp.lengthSq() > 1e-8) {
@@ -2307,9 +2341,18 @@ function alFlyBTT(dt, targetWorld, targetSpd, maxG, maxBankRad, aoaRad, floorChe
   const maxRoll = 1.9 * dt;
   autoland.bank += THREE.MathUtils.clamp(wantBank - autoland.bank, -maxRoll, maxRoll);
 
-  // Integrate world velocity & position
+  // Integrate world velocity & position + hard sea/terrain safety floor
   state.velocity.copy(autoland.fwd).multiplyScalar(autoland.spd);
   state.position.addScaledVector(state.velocity, dt);
+  const hardFloor = alSafeFloor(state.position.x, state.position.z, floorMode === 0 ? 7 : 14, floorMode === 0 ? 20 : 35);
+  if (state.position.y < hardFloor) {
+    state.position.y = hardFloor;
+    if (autoland.fwd.y < 0.06) {
+      autoland.fwd.y = 0.06;
+      autoland.fwd.normalize();
+      state.velocity.copy(autoland.fwd).multiplyScalar(autoland.spd);
+    }
+  }
   state.speed = autoland.spd;
   state.gLoad = 1 + Math.abs(Math.tan(autoland.bank)) * 0.65;
   state.aoa = aoaRad;
@@ -2348,7 +2391,7 @@ function updateAutoland(dt) {
   if (autoland.ph === 'PATTERN') {
     const wp = autoland.wps[autoland.wpIdx];
     alToWorld(a, wp, _alTgtW);
-    alFlyBTT(dt, _alTgtW, 112, 3.6, 52 * D2R, 3.5 * D2R, true);
+    alFlyBTT(dt, _alTgtW, 112, 3.6, 52 * D2R, 3.5 * D2R, 2);
     const hd = Math.hypot(_alTgtW.x - state.position.x, _alTgtW.z - state.position.z);
     const thresh = autoland.wpIdx === autoland.wpCount - 1 ? 520 : 420;
     if (hd < thresh) {
@@ -2370,12 +2413,12 @@ function updateAutoland(dt) {
       alSlope(a, rabbitD, _alTgtL);
       alToWorld(a, _alTgtL, _alTgtW);
       const maxBank = 32 * D2R * THREE.MathUtils.clamp((autoland.d - 180) / 600, 0.12, 1);
-      alFlyBTT(dt, _alTgtW, worldAppSpd, 2.8, maxBank, 7.5 * D2R, false);
+      alFlyBTT(dt, _alTgtW, worldAppSpd, 2.8, maxBank, 7.5 * D2R, autoland.d > 260 ? 1 : 0);
       if (autoland.d <= AL_FLARE_D) autolandPhase('FLARE');
     } else {
       alSlope(a, 0, _alTgtL);
       alToWorld(a, _alTgtL, _alTgtW);
-      alFlyBTT(dt, _alTgtW, worldAppSpd, 2.4, 6 * D2R, 9.0 * D2R, false);
+      alFlyBTT(dt, _alTgtW, worldAppSpd, 2.4, 6 * D2R, 9.0 * D2R, 0);
       alToLocal(a, state.position, _alLocal);
       const tdDist = _alLocal.z - autoland.tdZ;
       if (tdDist <= 8 || (_alLocal.z <= autoland.tdZ + 12 && _alLocal.y <= a.deckY + GEAR_H + 5)) {
