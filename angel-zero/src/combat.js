@@ -1366,9 +1366,21 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     }
 
     // ---- threat picture: our IR lock on this bandit, or a missile tracking it inside 1,800 m
-    const tm = threatMissile(e);
-    const tmD = tm ? tm.mesh.position.distanceTo(e.pos) : Infinity;
-    const locked = playerActive && lockedOn(e);
+    // Time-slice distant non-ace, non-designated bandits (every 3rd frame); close/ace/designated stay 60 Hz.
+    const sliceFull = dist <= 5000 || e.aceFlight || e === C.designated || ((aiFrame + (e.id | 0)) % 3) === 0;
+    let tm = e._tm && e._tm.active && !e._tm.lostTrack && e._tm.target === e ? e._tm : null;
+    if (sliceFull) {
+      tm = threatMissile(e);
+      e._tm = tm;
+      e._tmD = tm ? tm.mesh.position.distanceTo(e.pos) : Infinity;
+      e._locked = playerActive && lockedOn(e);
+    } else if (tm) {
+      e._tmD = tm.mesh.position.distanceTo(e.pos);
+    } else {
+      e._tmD = Infinity;
+    }
+    const tmD = e._tmD ?? Infinity;
+    const locked = !!(playerActive && e._locked);
     const threat = (tm && tmD < REACT_RANGE) || locked;
     const defending = e.tac === 'EVADE_BREAK' || e.tac === 'BARREL_ROLL';
     if (e.tacT > 0) e.tacT -= dt;
@@ -1851,6 +1863,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     const close = !byMissile && !how && e.pos.distanceTo(S.position) < 450;
     const aceK = e.aceFlight || /^CRIMSON-/.test(e.label || '') || e.ace;
     if ((close || aceK) && how !== 'BASE' && env.onSlowMo) env.onSlowMo();
+    if ((close || aceK) && how !== 'BASE' && env.onHitStop) env.onHitStop(0.048);
     explosion(e.pos, 1.7, { vel: e.vel, kind: 'air' });
     e.wreck = { vel: e.vel.clone().multiplyScalar(0.6).add(new THREE.Vector3(0, -15, 0)), spin: new THREE.Vector3((rand() - 0.5) * 3, (rand() - 0.5) * 2, (rand() - 0.5) * 5), t: 0 };
     if (how === 'BASE' || how === 'WINGMAN') {                     // no player credit
@@ -2104,6 +2117,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
       e.burst = 0; e.bLock = 0; e.reactT = null; e.merge = 0;
     }
     C.wingSeveredT = performance.now();
+    if (env.onHitStop) env.onHitStop(0.042);
     awardStyle('WING_RIP');
     pushEvent('DAMAGED', '[ WING SEVERED ]', 300, '#ffbf3f');
     say(`[ WING SEVERED ] — ${e.type} GOING DOWN`, 2.0, '#ffbf3f');
@@ -3702,6 +3716,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     }
     if (env.debug) console.log('[ANGELS_ZERO] msl intercept d=' + d.toFixed(2) + ' pts=' + MSL_SHOOT_PTS + ' warnClear=' + !warn);
   }
+  const _swRel = new THREE.Vector3(), _swTo = new THREE.Vector3();
   function updateMissiles(dt, playerActive) {
     C.tti = undefined; C.pitbull = false;
     if (env.samFx) env.samFx(missiles, camera.position, performance.now() / 1000);
@@ -3853,7 +3868,19 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
             if (_mAcc.length() > lim) _mAcc.setLength(lim);
             m.vel.addScaledVector(_mAcc, dt);
             const fuse = (tgt && tgt.kind === 'DRONE') ? DRONE_HIT_R + 4 : (tgt && tgt.strike) ? 32 : m.enemy ? 22 : 18;
-            if (range < fuse) {
+            // Swept relative-motion proximity check over [0, dt] so supersonic head-on missiles never tunnel past fuse radius.
+            _swRel.copy(m.vel);
+            if (tgt && tgt.vel) _swRel.sub(tgt.vel);
+            _swRel.multiplyScalar(dt);
+            const relLen2 = _swRel.lengthSq();
+            let minRange = range;
+            if (relLen2 > 1e-4) {
+              _swTo.copy(tgt.pos).sub(pos);
+              const tStar = clamp(_swTo.dot(_swRel) / relLen2, 0, 1);
+              const d2 = _swTo.addScaledVector(_swRel, -tStar).lengthSq();
+              if (d2 < minRange * minRange) minRange = Math.sqrt(d2);
+            }
+            if (minRange < fuse) {
               if (tgt.isPlayer) {
                 explosion(pos, 0.9); damagePlayer(q === BANDIT_FULL ? 40 : 26); m.hitPlayer = true;
                 // Critical hit on two healthy engines: 35 % chance one of them catches fire.
@@ -3953,6 +3980,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     }
     C.mfdGlitch = Math.max(C.mfdGlitch || 0, Math.min(0.65, 0.25 + n * 0.015));
     if (env.onPlayerHit) env.onPlayerHit(n, hitZone, C.crackLevel > prevCrack);
+    if (n >= 24 && env.onHitStop) env.onHitStop(0.042);
     if (C.health <= 45 && !C.lowHpSaid) { C.lowHpSaid = true; if (env.onRadio) env.onRadio('ON_LOW_HP'); }
     else if (C.health > 70) C.lowHpSaid = false;
     C.hitFlash = 0.3;
@@ -5804,7 +5832,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
   }
 
   /* ================================================================ API */
-  let ready = false, waveTimer = 0, allyStepped = false, wavesFresh = false;
+  let ready = false, waveTimer = 0, allyStepped = false, wavesFresh = false, aiFrame = 0;
   const _updSeg = new THREE.Vector3(), _updCp = new THREE.Vector3();
   function resetWaves() {
     if (!enemies.length || wavesFresh) return;
@@ -6022,7 +6050,12 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     C.playerCloud = playerActive ? cloudAt(S.position) : 0;
     if (!playerActive) { C.dlz.on = false; C.tti = undefined; C.pitbull = false; }
     C.playerInCloud = C.playerCloud > CLOUD_T;
-    for (const e of enemies) e.cloud = e.alive ? cloudAt(e.pos) : 0;
+    aiFrame = (aiFrame + 1) | 0;
+    for (let i = 0; i < enemies.length; i++) {
+      const e = enemies[i];
+      if (!e.alive) { e.cloud = 0; continue; }
+      if (e.pos.distanceToSquared(S.position) < 3000 * 3000 || ((aiFrame + i) & 3) === 0) e.cloud = cloudAt(e.pos);
+    }
     cloudClear = Math.max(0, cloudClear - dt);
     updateESM(dt);
 

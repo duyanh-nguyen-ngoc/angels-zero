@@ -54,7 +54,7 @@
 <link rel="modulepreload" href="./src/noise.js?v=6d065a5a" />
 <link rel="modulepreload" href="./src/nvg.js?v=06217c70" />
 <link rel="modulepreload" href="./src/ocean.js?v=abe9f30b" />
-<link rel="modulepreload" href="./src/patchnotes.js?v=cb8ab615" />
+<link rel="modulepreload" href="./src/patchnotes.js?v=09ded3d7" />
 <link rel="modulepreload" href="./src/profile.js?v=c94b37d6" />
 <link rel="modulepreload" href="./src/profile_sync.js?v=feca3eb4" />
 <link rel="modulepreload" href="./src/radio.js?v=8d5eff09" />
@@ -451,7 +451,7 @@ import { createBlastFX } from './src/blastfx.js?v=229331b8';
 import { createHUD } from './src/hud.js?v=d1cfdb2d';
 import { createCockpit3D } from './src/cockpit3d.js?v=1c14249e';
 import { createCockpitF22 } from './src/cockpit_f22.js?v=86911f2e';
-import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=7891ceb2';
+import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=eef1ed90';
 import { createEjection } from './src/eject.js?v=956f2679';
 import { createAudio } from './src/audio.js?v=524e9b36';
 import { createYouTubeMusic } from './src/ytmusic.js?v=4f50a174';
@@ -475,7 +475,7 @@ import { createSocialUI } from './src/ui_social.js';
 import { createRadioUI } from './src/ui_radio.js';
 import { DIFFICULTY_PRESETS, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from './src/difficulty.js?v=99f3cb09';
 import { SPW, SQUADRON, MODES, ROLES, ROLE_LABELS, loadSPW, saveSPW, loadLivery, saveLivery, loadMode, saveMode, loadRoles, saveRoles } from './src/loadout.js?v=50e8bb23';
-import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=cb8ab615';
+import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=09ded3d7';
 import { RADIO_LINES, RADIO_BY_EVENT, RADIO_SPEAKERS, RADIO_HERO, RADIO_EVENTS } from './src/radioScript.js?v=2f05327f';
 import { createTelemetry, EV, EV_MAX } from './src/telemetry.js?v=5a0b684b';
 import { createRadioQueue } from './src/radioQueue.js?v=26851b63';
@@ -921,6 +921,13 @@ const slowActive = () => (typeof timeScale !== 'undefined' && timeScale < 1) ||
 // Time scale / slow-mo: real dt always drives UI, input, HUD and audio.
 let timeScale = 1.0;
 const slowMo = { t: 9, HOLD: 0.24, REC: 0.15, MIN: 0.32 };
+const hitStop = { t: 0, cd: 0, count: 0 };
+function triggerHitStop(sec = 0.042) {
+  if (hitStop.cd > 0 || appMode !== 'PLAY') return;
+  hitStop.t = Math.max(hitStop.t, Math.min(0.065, sec));
+  hitStop.cd = 0.35;
+  hitStop.count++;
+}
 let missionT = 0, duelCheckT = 0, crimsonLaunches = 0, ceilClockBias = 0;
 function inCutscene() {
   return cat.ph === 'WAIT' || cat.ph === 'HOLD' || cat.ph === 'LAUNCH' || state.onGround ||
@@ -4557,7 +4564,7 @@ const combatSys = createCombat(THREE, { scene, camera, renderer, state, combat, 
   terrainCenter: { x: TERRAIN_CENTER.x, z: TERRAIN_CENTER.y }, bridges: world.bridges, canyonX: world.canyonX,
   sectorAt: world.sectorAt, isTerrainOccluded: world.isTerrainOccluded, fleetLane: world.fleetLane, canyonCenter: world.canyonCenter,
   isReady: () => modelReady && flightMode === 'FLY', onPlayerDown: reason => triggerEject(reason), onSfx, onFlyby, onWing,
-  onSlowMo: triggerSlowMo, getWingmen: () => wingmen, addBox: world.addBox, limpTrail,
+  onSlowMo: triggerSlowMo, onHitStop: triggerHitStop, getWingmen: () => wingmen, addBox: world.addBox, limpTrail,
     onPlayerHit: (dmg, zone, crackedNow) => {
       if (hud && hud.glitch) hud.glitch(0.55);
       if (damageFX) damageFX.onHit(dmg, zone, firstPerson);
@@ -6035,14 +6042,17 @@ function animate() {
   const realDt = dt;
   lastTime = now;
   advanceTimeScale(realDt);
+  if (hitStop.cd > 0) hitStop.cd = Math.max(0, hitStop.cd - realDt);
+  const inHitStop = hitStop.t > 0;
+  if (inHitStop) hitStop.t = Math.max(0, hitStop.t - realDt);
   const sdt = dt * timeScale;                                  // scaled time: sim + camera / vfx
   updateMissileCamState(realDt);
   if (appMode !== 'PAUSED' && !photo.on) simTime += dt;
   if (appMode === 'MENU') menuOrbit(dt);
-  else if (appMode === 'PLAY' && modelReady && !FREEZE && !photo.on) stepSim(sdt);
+  else if (appMode === 'PLAY' && modelReady && !FREEZE && !photo.on && !inHitStop) stepSim(sdt);
   else if (appMode === 'DEBRIEF') radioPump();
   if (photo.on) updatePhotoCam();
-  else if (appMode !== 'PAUSED') updateCameraAndVisuals(sdt, simTime);
+  else if (appMode !== 'PAUSED') updateCameraAndVisuals(inHitStop ? realDt * 0.25 : sdt, simTime);
   if (appMode === 'PLAY' && !photo.on) updateAudio();
   audio.updateMusic(getMusicCtx());                          // BGM scenario resolve (one preallocated object)
   syncMusicScenario();                                      // forced switch on app/mission/phase transitions
@@ -6144,6 +6154,7 @@ if (DEBUG) {
     aimAtSun: () => { state.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), SUN_DIR); state.velocity.set(0, 0, -(state.speed || 180)).applyQuaternion(state.quaternion); },
     get sunDir() { return SUN_DIR; },
     get freeFlight() { return freeFlight; },
+    get hitStop() { return hitStop; },
     get freeFlightStats() { return freeFlight.getStats(); },
     get oceanVisible() { return ocean.visible; },
     get cloudSea() { return !!vfx.cloudSea; },

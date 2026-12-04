@@ -3,6 +3,11 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.50', title: 'HIT STOP, TIME SLICING & SWEPT MISSILE COLLISION', bullets: [
+    'Added a 42-48 ms micro Hit Stop freeze on heavy player hits, wing severs, close gun kills, and ace kills while keeping explosions, sparks, and HUD live.',
+    'Added 4-bucket cloud sampling and 3-bucket threat-picture time slicing for distant bandits (> 3-5 km) while keeping close/ace/designated targets at full 60 Hz.',
+    'Added swept relative-velocity proximity checks in missile flight so supersonic head-on shots never tunnel past their fuse radius.'
+  ] },
   { version: 'v1.2.49', title: 'COMBAT INPUT BUFFERING', bullets: [
     'Added a zero-allocation 140 ms input buffer for missile/SPW pickle, flares, chaff, and ECM so inputs pressed just before a cooldown or recharge completes fire on the exact ready frame.'
   ] },
