@@ -564,8 +564,8 @@
 <link rel="modulepreload" href="./src/missions.js?v=85df9de9" />
 <link rel="modulepreload" href="./src/noise.js?v=6d065a5a" />
 <link rel="modulepreload" href="./src/nvg.js?v=06217c70" />
-<link rel="modulepreload" href="./src/ocean.js?v=006323f6" />
-<link rel="modulepreload" href="./src/patchnotes.js?v=7a168048" />
+<link rel="modulepreload" href="./src/ocean.js?v=abe9f30b" />
+<link rel="modulepreload" href="./src/patchnotes.js?v=1f085961" />
 <link rel="modulepreload" href="./src/profile.js?v=c94b37d6" />
 <link rel="modulepreload" href="./src/profile_sync.js?v=feca3eb4" />
 <link rel="modulepreload" href="./src/radio.js?v=8d5eff09" />
@@ -577,7 +577,7 @@
 <link rel="modulepreload" href="./src/telemetry.js?v=5a0b684b" />
 <link rel="modulepreload" href="./src/terrainpack.js?v=b20438d5" />
 <link rel="modulepreload" href="./src/training.js?v=09136de6" />
-<link rel="modulepreload" href="./src/vfx.js?v=2b5103f1" />
+<link rel="modulepreload" href="./src/vfx.js?v=9f59578b" />
 <link rel="modulepreload" href="./src/weather.js?v=0d9e06d5" />
 <link rel="modulepreload" href="./src/wetdeck.js?v=287119cf" />
 <link rel="modulepreload" href="./src/wingmen.js?v=5fdcf826" />
@@ -952,7 +952,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // Bump the ?v= build tag on every release so CDN edges never mix module versions.
-import { createVFX } from './src/vfx.js?v=2b5103f1';
+import { createVFX } from './src/vfx.js?v=9f59578b';
 import { createAmbient } from './src/ambient.js?v=75fc01a5';
 import { createStormFX } from './src/stormfx.js?v=9eef61d7';
 import { createWetDeck } from './src/wetdeck.js?v=287119cf';
@@ -960,7 +960,7 @@ import { createBlastFX } from './src/blastfx.js?v=229331b8';
 import { createHUD } from './src/hud.js?v=54cc8424';
 import { createCockpit3D } from './src/cockpit3d.js?v=64c7e430';
 import { createCockpitF22 } from './src/cockpit_f22.js?v=7753b1b3';
-import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=40a62bf0';
+import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=e6d19be4';
 import { createEjection } from './src/eject.js?v=956f2679';
 import { createAudio } from './src/audio.js?v=dabe1dbd';
 import { createYouTubeMusic } from './src/ytmusic.js?v=4f50a174';
@@ -980,7 +980,7 @@ import { createFreeLook } from './src/freelook.js?v=cc9a66c2';
 import { createCanopyGlass } from './src/canopyglass.js?v=0be17ab0';
 import { DIFFICULTY_PRESETS, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from './src/difficulty.js?v=99f3cb09';
 import { SPW, SQUADRON, MODES, ROLES, ROLE_LABELS, loadSPW, saveSPW, loadLivery, saveLivery, loadMode, saveMode, loadRoles, saveRoles } from './src/loadout.js?v=50e8bb23';
-import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=7a168048';
+import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=1f085961';
 import { RADIO_LINES, RADIO_BY_EVENT, RADIO_SPEAKERS, RADIO_HERO, RADIO_EVENTS } from './src/radioScript.js?v=2f05327f';
 import { createTelemetry, EV, EV_MAX } from './src/telemetry.js?v=5a0b684b';
 import { createRadioQueue } from './src/radioQueue.js?v=26851b63';
@@ -993,7 +993,7 @@ import { fetchLeaderboard, submitScore } from './src/leaderboard.js?v=e16399c7';
 import { collectPilotSnapshot, applyPilotSnapshot, exportPilotCode, importPilotCode, generateSyncId, getSyncId, setSyncId, isSyncEnabled, setSyncEnabled, pushCloudProfile, pullCloudProfile, syncNow, setRefreshCallback } from './src/profile_sync.js?v=feca3eb4';
 import { createTraining } from './src/training.js?v=09136de6';
 import { createInputExt } from './src/input_ext.js?v=1f1d00fe';
-import { createOcean } from './src/ocean.js?v=006323f6';
+import { createOcean } from './src/ocean.js?v=abe9f30b';
 import { createWingmenFlight } from './src/wingmen.js?v=5fdcf826';
 import { createFlightPhysics } from './src/flight.js?v=744a289e';
 import { createGForce } from './src/gforce.js?v=c7f53b6d';
@@ -4595,8 +4595,12 @@ function updateCameraAndVisuals(dt, now) {
   if (oceanReflMarkT <= 0) { oceanReflMarkT = 2; markOceanReflectables(); }
 
   vfx.setEngineOut(flightMode === 'FLY' && combat.engineOut ? (combat.engineOut === 'L' ? 0 : 1) : -1);
-  vfx.update(dt, now, state, { visible: jet.visible && modelReady && flightMode === 'FLY', firstPerson,
-    engSpool: coldStart.engSpool, rain: weather.rainHere || 0, cloud: Math.max(combat.playerCloud || 0, vfx.mist) });
+  _vfxOpts.visible = jet.visible && modelReady && flightMode === 'FLY';
+  _vfxOpts.firstPerson = firstPerson;
+  _vfxOpts.engSpool = coldStart.engSpool;
+  _vfxOpts.rain = weather.rainHere || 0;
+  _vfxOpts.cloud = Math.max(combat.playerCloud || 0, vfx.mist);
+  vfx.update(dt, now, state, _vfxOpts);
   // Engine contrails: copy each emitter's world pose into the reused descriptor pool.
   {
     const c0 = contrailEm[0];
@@ -4656,19 +4660,26 @@ function updateCameraAndVisuals(dt, now) {
   { const wo = vfx.windOffset, wv = vfx.wind; world.setCloudOffset(wo.x, wo.z); oceanUniforms.uCloudOff.value.set(wo.x, wo.z); oceanSys.setWind(wv.x, wv.z); }
   stormFx.update(dt, SUN_DIR);
   // 3D bubble canopy glass: glare / sheen lighting + water driven by rain, cloud and airspeed.
-  canopyGlass.update({ dt, time: simTime, rain: flightMode === 'FLY' ? Math.max(weather.rainHere, cloudWet, ambient.rain) : 0,
-    cloud: flightMode === 'FLY' ? Math.max(combat.playerCloud || 0, vfx.mist) : 0, kts: state.speed * 1.94384, rollRate: state.rollRate,
-    frost: THREE.MathUtils.smoothstep(state.cloudIce, ICE_FROST_T, 1), punch: punchValue(),
-    crack: { level: combat.crackLevel || 0, seed: combat.crackSeed || 0 },
-    sunCol: sunLight.color, sunK: Math.min(1.3, sunLight.intensity / 3.4) * atmosphere.sunVisible, sky: atmosphere.sky.material.uniforms.uMid.value,
-    gain: 0.15 + 0.85 * Math.min(1, hemiLight.intensity / 1.5), nvg: nvg.active, visible: firstPerson && flightMode === 'FLY',
-    flash: weather.flash || 0, cinematic: nvg.cinematic });
+  _glassOpts.dt = dt; _glassOpts.time = simTime;
+  _glassOpts.rain = flightMode === 'FLY' ? Math.max(weather.rainHere, cloudWet, ambient.rain) : 0;
+  _glassOpts.cloud = flightMode === 'FLY' ? Math.max(combat.playerCloud || 0, vfx.mist) : 0;
+  _glassOpts.kts = state.speed * 1.94384; _glassOpts.rollRate = state.rollRate;
+  _glassOpts.frost = THREE.MathUtils.smoothstep(state.cloudIce, ICE_FROST_T, 1); _glassOpts.punch = punchValue();
+  _glassOpts.crack.level = combat.crackLevel || 0; _glassOpts.crack.seed = combat.crackSeed || 0;
+  _glassOpts.sunCol = sunLight.color; _glassOpts.sunK = Math.min(1.3, sunLight.intensity / 3.4) * atmosphere.sunVisible;
+  _glassOpts.sky = atmosphere.sky.material.uniforms.uMid.value;
+  _glassOpts.gain = 0.15 + 0.85 * Math.min(1, hemiLight.intensity / 1.5);
+  _glassOpts.nvg = nvg.active; _glassOpts.visible = firstPerson && flightMode === 'FLY';
+  _glassOpts.flash = weather.flash || 0; _glassOpts.cinematic = nvg.cinematic;
+  canopyGlass.update(_glassOpts);
   updateNavLights(simTime);
   world.update(dt, simTime, Math.max(0.1, navLevel), renderer, camera);
   if (surfaces) {
-    surfaces.update(dt, { pitch: state.ctl.pitch, roll: state.ctl.roll, yaw: state.ctl.yaw, airbrake: state.ctl.airbrake,
-      kts: state.speed * 1.94384, mach: state.mach, alpha: state.alpha, throttle: state.throttle, afterburner: state.afterburner,
-      active: flightMode === 'FLY' || appMode === 'MENU' });
+    _surfOpts.pitch = state.ctl.pitch; _surfOpts.roll = state.ctl.roll; _surfOpts.yaw = state.ctl.yaw;
+    _surfOpts.airbrake = state.ctl.airbrake; _surfOpts.kts = state.speed * 1.94384; _surfOpts.mach = state.mach;
+    _surfOpts.alpha = state.alpha; _surfOpts.throttle = state.throttle; _surfOpts.afterburner = state.afterburner;
+    _surfOpts.active = flightMode === 'FLY' || appMode === 'MENU';
+    surfaces.update(dt, _surfOpts);
     combat.bayOpen = surfaces.bayOpen || 0;
   }
   if (landingGear) landingGear.pose(state.gear, state.onGround ? state.groundSpeed : 0, dt);
@@ -4818,6 +4829,10 @@ const RXW = { acc: 0, nextOk: Object.create(null), catPh: '', gear: true, kills:
   skimT: 0, aceMerged: false, aceLow: false, fired_n: 0, log: DEBUG && Q.has('rxradio') };
 const RX_LOG = DEBUG ? [] : null;                            // debug ring of generated lines (headless checks)
 const _rxP = new THREE.Vector3();
+const _vfxOpts = { visible: false, firstPerson: false, engSpool: 1, rain: 0, cloud: 0 };
+const _surfOpts = { pitch: 0, roll: 0, yaw: 0, airbrake: 0, kts: 0, mach: 0, alpha: 0, throttle: 0, afterburner: 0, active: false };
+const _glassOpts = { dt: 0, time: 0, rain: 0, cloud: 0, kts: 0, rollRate: 0, frost: 0, punch: 0, crack: { level: 0, seed: 0 }, sunCol: null, sunK: 0, sky: null, gain: 1, nvg: false, visible: false, flash: 0, cinematic: true };
+const _audioParams = {};
 const rxBrg = p => (Math.atan2(p.x - state.position.x, -(p.z - state.position.z)) / D2R + 360) % 360;
 function rxResetWatch() {
   RXW.acc = 0; for (const k in RXW.nextOk) RXW.nextOk[k] = 0;
@@ -5101,40 +5116,39 @@ function updateAudio() {
     if (combat.lockState === 'LOCK') seeker = 'LOCK';
     else if (combat.lockState === 'ACQ') seeker = 'ACQ';
     else if (combat.designated && combat.designated.alive && combat.designated.pos.distanceTo(state.position) < 6 * 1852 &&
-      combat.designated.pos.clone().sub(state.position).normalize().dot(fwd) > Math.cos(30 * Math.PI / 180)) seeker = 'SCAN';
+      _audioRight.copy(combat.designated.pos).sub(state.position).normalize().dot(fwd) > Math.cos(30 * Math.PI / 180)) seeker = 'SCAN';
   }
-  audio.update({
-    throttle: state.throttle, afterburner: state.afterburner, ab: state.afterburner,
-    flightActive: appMode === 'PLAY',
-    engL: combat.engL === 'HEALTHY', engR: combat.engR === 'HEALTHY',
-    speed: state.speed, mach: state.mach,
-    engineOn: flightMode === 'FLY', cockpit: firstPerson,
-    firing: !freeFlight.active && flightMode === 'FLY' && (keys.fire || DEBUG_FIRE) && combat.ammo > 0 && combat.reload <= 0,
-    seeker, alert: flightMode === 'FLY' && (combat.incoming || 0) > 0, rwr: flightMode === 'FLY' ? combat.rwrLevel || 0 : 0, whistle: bombWhistle(),
-    cloud: flightMode === 'FLY' ? Math.max(combat.playerCloud || 0, vfx.mist, ambient.mistGain) : 0,
-    rain: weather.rainHere,
-    gLoad: flightMode === 'FLY' ? state.gLoad : 1, aoa: flightMode === 'FLY' ? state.alpha * 180 / Math.PI : 0,
-    gStrain: flightMode === 'FLY' ? state.gStrain : 0, glocWarn: flightMode === 'FLY' && gsys.state.perfusion < 0.5,
-    g: gsys.audioMix(), gloc: gsys.state.phase === 'GLOC', gNeg: state.gNeg, gPeak: state.gPeak,
-    hydDamage: combat.hydraulic ? 1 : 0, stick: Math.max(Math.abs(state.ctl.pitch || 0), Math.abs(state.ctl.roll || 0)),
-    dt: 1 / 60,
-    kts: state.speed * 1.94384,
-    airbrake: flightMode === 'FLY' ? state.ctl.airbrake : 0, gear: flightMode === 'FLY' ? state.gear : 0,
-    rolling: flightMode === 'FLY' && state.onGround ? state.groundSpeed : 0,
-    stalled: flightMode === 'FLY' && !!state.stalled,
-    stallWarn: flightMode === 'FLY' && (state.stallWarnT || 0) > 0,
-    spin: flightMode === 'FLY' ? state.spin || 0 : 0,
-    yawRate: flightMode === 'FLY' ? state.yawRate || 0 : 0,
-    fuelFrac: state.fuel / 13455,
-    wheelBrake: !!(state.onGround && state.wheelBrake),
-    pitActive: !!(state.pit && state.pit.active),
-    catHold: cat.ph === 'HOLD',
-    canopySealed: coldStart.canopyClosed,
-    engSpool: coldStart.engSpool,
-    avionicsOn: coldStart.batt,
-    // Feel pass: transonic shear / supersonic quiet / high-AoA wing-rock creak.
-    transK, superK, wrK, wrPhase
-  });
+  const ap = _audioParams;
+  ap.throttle = state.throttle; ap.afterburner = state.afterburner; ap.ab = state.afterburner;
+  ap.flightActive = appMode === 'PLAY';
+  ap.engL = combat.engL === 'HEALTHY'; ap.engR = combat.engR === 'HEALTHY';
+  ap.speed = state.speed; ap.mach = state.mach;
+  ap.engineOn = flightMode === 'FLY'; ap.cockpit = firstPerson;
+  ap.firing = !freeFlight.active && flightMode === 'FLY' && (keys.fire || DEBUG_FIRE) && combat.ammo > 0 && combat.reload <= 0;
+  ap.seeker = seeker; ap.alert = flightMode === 'FLY' && (combat.incoming || 0) > 0;
+  ap.rwr = flightMode === 'FLY' ? combat.rwrLevel || 0 : 0; ap.whistle = bombWhistle();
+  ap.cloud = flightMode === 'FLY' ? Math.max(combat.playerCloud || 0, vfx.mist, ambient.mistGain) : 0;
+  ap.rain = weather.rainHere;
+  ap.gLoad = flightMode === 'FLY' ? state.gLoad : 1; ap.aoa = flightMode === 'FLY' ? state.alpha * 180 / Math.PI : 0;
+  ap.gStrain = flightMode === 'FLY' ? state.gStrain : 0; ap.glocWarn = flightMode === 'FLY' && gsys.state.perfusion < 0.5;
+  ap.g = gsys.audioMix(); ap.gloc = gsys.state.phase === 'GLOC'; ap.gNeg = state.gNeg; ap.gPeak = state.gPeak;
+  ap.hydDamage = combat.hydraulic ? 1 : 0; ap.stick = Math.max(Math.abs(state.ctl.pitch || 0), Math.abs(state.ctl.roll || 0));
+  ap.dt = 1 / 60; ap.kts = state.speed * 1.94384;
+  ap.airbrake = flightMode === 'FLY' ? state.ctl.airbrake : 0; ap.gear = flightMode === 'FLY' ? state.gear : 0;
+  ap.rolling = flightMode === 'FLY' && state.onGround ? state.groundSpeed : 0;
+  ap.stalled = flightMode === 'FLY' && !!state.stalled;
+  ap.stallWarn = flightMode === 'FLY' && (state.stallWarnT || 0) > 0;
+  ap.spin = flightMode === 'FLY' ? state.spin || 0 : 0;
+  ap.yawRate = flightMode === 'FLY' ? state.yawRate || 0 : 0;
+  ap.fuelFrac = state.fuel / 13455;
+  ap.wheelBrake = !!(state.onGround && state.wheelBrake);
+  ap.pitActive = !!(state.pit && state.pit.active);
+  ap.catHold = cat.ph === 'HOLD';
+  ap.canopySealed = coldStart.canopyClosed;
+  ap.engSpool = coldStart.engSpool;
+  ap.avionicsOn = coldStart.batt;
+  ap.transK = transK; ap.superK = superK; ap.wrK = wrK; ap.wrPhase = wrPhase;
+  audio.update(ap);
   if (DEBUG && engSweepDur > 0) {
     engSweepLogT += 1 / 60;
     if (engSweepLogT >= 1) {
@@ -5304,6 +5318,7 @@ function applyGfx() {
   nvg.setDistortion(!low);
   nvg.setPostEnabled(!low);                 // LOW bypasses the whole EffectComposer chain
   oceanReflAllowed = !low && lv < 3;
+  oceanSys.setReflection(oceanReflAllowed, lv >= 1 ? 0.35 : 0.5);
   oceanSys.setDisplacement(!low);
   vfx.setCloudQuality(!low);
   const b = document.getElementById('gfxBtn');

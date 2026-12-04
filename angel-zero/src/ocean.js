@@ -644,7 +644,7 @@ export function createOcean(THREE, env) {
     let px = qx0, pz = qz0;
     for (let it = 0; it < 4; it++) {
       let dx = 0, dz = 0;
-      for (let i = 0; i < NW; i++) {
+      for (let i = 0; i < 4; i++) {
         const w = waves[i], c = Math.cos(w.k * (w.dx * px + w.dz * pz) + wavePhase[i]) * w.QA * st;
         dx += c * w.dx; dz += c * w.dz;
       }

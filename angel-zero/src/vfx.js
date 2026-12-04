@@ -2144,14 +2144,21 @@ export function createVFX(THREE, env) {
     if (sortTimer > 0 && !force) return;
     sortTimer = 0.2;
     const p = camera.position;
-    for (let i = 0; i < NP; i++) { const q = puffs[i], b = banks[q.bi]; dist[i] = (q.x + b.wx - p.x) ** 2 + (q.y - p.y) ** 2 + (q.z + b.wz - p.z) ** 2; }
-    order.sort((a, b) => dist[b] - dist[a]);
-    for (let k = 0; k < NP; k++) {
+    let activeCount = 0;
+    for (let i = 0; i < NP; i++) {
+      const q = puffs[i], b = banks[q.bi];
+      if (!b.on) continue;
+      dist[i] = (q.x + b.wx - p.x) ** 2 + (q.y - p.y) ** 2 + (q.z + b.wz - p.z) ** 2;
+      order[activeCount++] = i;
+    }
+    order.subarray(0, activeCount).sort((a, b) => dist[b] - dist[a]);
+    for (let k = 0; k < activeCount; k++) {
       const q = puffs[order[k]], b = banks[q.bi];
       aOff.array[k * 3] = q.x + b.wx; aOff.array[k * 3 + 1] = q.y; aOff.array[k * 3 + 2] = q.z + b.wz;
-      aData.array[k * 4] = b.on ? q.s : 0; aData.array[k * 4 + 1] = q.h; aData.array[k * 4 + 2] = q.rot; aData.array[k * 4 + 3] = q.tile;
+      aData.array[k * 4] = q.s; aData.array[k * 4 + 1] = q.h; aData.array[k * 4 + 2] = q.rot; aData.array[k * 4 + 3] = q.tile;
       aExt.array[k * 2] = q.str; aExt.array[k * 2 + 1] = q.al * (b.edgeAlpha === undefined ? 1 : b.edgeAlpha);
     }
+    cloudGeo.instanceCount = activeCount;
     aOff.needsUpdate = true; aData.needsUpdate = true; aExt.needsUpdate = true;
   }
   sortClouds(0, true);
@@ -2304,7 +2311,6 @@ export function createVFX(THREE, env) {
     cloudMat.uniforms.uSunV.value.copy(_sv.copy(SUN).normalize().transformDirection(camera.matrixWorldInverse));
     const above = camera.position.y > deckBase + deckThick * 0.5;
     deck.renderOrder = above ? 3 : 1; clouds.renderOrder = 2;
-    sortClouds(0.25, false);
   }
   function updateWind(dt) {
     cloudTime += dt;

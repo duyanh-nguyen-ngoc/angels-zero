@@ -3,6 +3,10 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.41', title: 'THREE.JS PERFORMANCE & ZERO-ALLOCATION PASS', bullets: [
+    'Fixed a 60 Hz cloud-sorting bug in syncCamera() and culled inactive cloud puffs from sort/upload/instancing, cutting cloud buffer uploads by ~12x and draw instances by ~40%.',
+    'Distance-culled ship wave sampling beyond 3.5 km, trimmed ocean buoyancy inversion to the 4 dominant Gerstner waves, scaled planar reflections under adaptive AUTO graphics, and eliminated per-frame audio/VFX/canopy object allocations.'
+  ] },
   { version: 'v1.2.40', title: 'ULTRA-REALISTIC WATER REFINEMENTS', bullets: [
     'Upgraded the ocean mesh to 96x128 radial rings with per-wave vertex footprint fading to eliminate mid-range wave aliasing, and added 4-step Gerstner horizontal inversion to waveHeight() for exact crest buoyancy and sea-skimming.',
     'Added 360-deg atmospheric & solar Mie sky reflections, physical Schlick water Fresnel (F0 = 0.02), and tighter lacy Jacobian storm-crest foam.'

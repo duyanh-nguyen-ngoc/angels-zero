@@ -100,6 +100,11 @@ export function createCombat(THREE, env) {
   const { scene, camera, renderer, state: S, combat: C, jet, groundLevel, terrainHeight, waveHeight } = env;
   function applyShipWaves(t, x, z, fx, fz) {
     if (!waveHeight || !t.g) return;
+    const dx = x - camera.position.x, dz = z - camera.position.z;
+    if (dx * dx + dz * dz > 3500 * 3500) {
+      t.g.position.y = 0; t.g.rotation.x = 0; t.g.rotation.z = 0;
+      return;
+    }
     const halfL = Math.max(22, (t.len || 130) * 0.38), halfB = 9;
     const hc = waveHeight(x, z);
     const hb = waveHeight(x + fx * halfL, z + fz * halfL);
@@ -4617,8 +4622,8 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
           t.g.position.copy(t.pos); t.g.rotation.y = Math.PI - t.ang;              // bow (-Z local) along the direction of travel
           applyShipWaves(t, t.pos.x, t.pos.z, -Math.sin(t.ang), Math.cos(t.ang));
           if (rand() < dt * 6) {                                                    // bow wave / stern wake foam
-            const back = new THREE.Vector3(0, 0, 71).applyQuaternion(t.g.quaternion).add(t.pos);
-            smoke.spawn(spo(back.x + (rand() - 0.5) * 10, 1, back.z + (rand() - 0.5) * 10, 0, 0.3, 0, 6, 8, 26, 0.92, 0.95, 0.97, 0.45, 0.2));
+            _fp.set(0, 0, 71).applyQuaternion(t.g.quaternion).add(t.pos);
+            smoke.spawn(spo(_fp.x + (rand() - 0.5) * 10, 1, _fp.z + (rand() - 0.5) * 10, 0, 0.3, 0, 6, 8, 26, 0.92, 0.95, 0.97, 0.45, 0.2));
           }
         } else {                                                                    // listing and settling
           t.sink = Math.min(t.sink + dt * 0.5, t.sinkMax || 14); t.vel.set(0, 0, 0);
