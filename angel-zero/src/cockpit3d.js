@@ -30,7 +30,7 @@ export function createCockpit3D(THREE, env) {
     [0.93, 0.30], [0.93, 0.40], [0.30, 0.42], [0.27, 0.56], [0.60, 0.78], [0.60, 0.90],
     [0.20, 0.88], [0.17, 1.0], [0.04, 1.0]
   ];                                                  // mirrored from src/hud.js PLANFORM
-  let mfdPage = 0, mfdDirty = false, mfdSig = '', mfdFlash = -1;
+  let mfdPage = 0, mfdDirty = false, mfdSig = '', mfdFlash = -1, wasGlitching = false;
   let _mrx = 0, _mry = 0;                             // projection scratch (numbers only)
 
   const rig = new THREE.Group();
@@ -991,6 +991,15 @@ export function createCockpit3D(THREE, env) {
       x.closePath(); x.stroke();
     }
     const flash = Math.floor(now * 2) % 2 === 0;
+    const z = C.zones;
+    if (z) {
+      const zoneColor = sev => sev > 0.65 ? (flash ? 'rgba(255,46,67,0.72)' : 'rgba(255,46,67,0.32)') : 'rgba(255,191,63,0.48)';
+      if ((z.L_WING || 0) > 0.15) { x.fillStyle = zoneColor(z.L_WING); x.fillRect(cx - 140, cy + 16, 98, 42); }
+      if ((z.R_WING || 0) > 0.15) { x.fillStyle = zoneColor(z.R_WING); x.fillRect(cx + 42, cy + 16, 98, 42); }
+      if ((z.L_FUSE || 0) > 0.15) { x.fillStyle = zoneColor(z.L_FUSE); x.fillRect(cx - 34, cy - 58, 30, 110); }
+      if ((z.R_FUSE || 0) > 0.15) { x.fillStyle = zoneColor(z.R_FUSE); x.fillRect(cx + 4, cy - 58, 30, 110); }
+      if ((z.TAIL || 0) > 0.15) { x.fillStyle = zoneColor(z.TAIL); x.fillRect(cx - 52, cy + 104, 104, 42); }
+    }
     const engCol = st => st === 'HEALTHY' ? '#00ff66' : st === 'ON_FIRE' ? (flash ? '#ff2e43' : '#551015')
       : st === 'RELIGHTING' ? '#ffbf3f' : '#5a6a60';
     x.font = `15px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle';
@@ -1069,7 +1078,30 @@ export function createCockpit3D(THREE, env) {
     gaugeStats.uploads++;
     if (which === 0) { mfdDirty = false; gaugeStats.mfd.paints++; }
   }
+  function paintMfdGlitch(x, w, h, g, now) {
+    if (g <= 0.02) return;
+    x.fillStyle = `rgba(0,0,0,${(g * 0.38).toFixed(3)})`;
+    x.fillRect(0, 0, w, h);
+    const bars = 3 + (Math.floor(now * 23) % 3);
+    for (let i = 0; i < bars; i++) {
+      const seed = Math.sin(now * 67.3 + i * 19.7) * 43758.5453;
+      const f = seed - Math.floor(seed);
+      const y = f * (h - 14);
+      const bh = 3 + ((i * 5 + Math.floor(now * 31)) % 9);
+      x.fillStyle = i === 0 ? 'rgba(255,191,63,0.45)' : 'rgba(130,255,190,0.34)';
+      x.fillRect(0, y, w, bh);
+    }
+    if (g > 0.22) {
+      x.fillStyle = g > 0.42 ? '#ff4d3d' : '#ffbf3f';
+      x.font = `bold 14px ${FONT}`;
+      x.textAlign = 'right';
+      x.textBaseline = 'top';
+      x.fillText(g > 0.42 ? 'AVIONICS FAULT' : 'BUS VOLT LOW', w - 12, 8);
+      x.textAlign = 'left';
+    }
+  }
   function paintDisplay(which, x, hRad, now) {
+    const glitch = C.mfdGlitch || 0;
     // --- VSD: three selectable pages on the same canvas and CanvasTexture
     if (which === 0) {
       x.save(); x.beginPath(); x.rect(0, 0, 512, 512); x.clip();
@@ -1079,6 +1111,7 @@ export function createCockpit3D(THREE, env) {
       if (mfdPage === 0) paintTacRadar(x, hRad, now);
       else if (mfdPage === 1) paintStores(x, now);
       else paintThreatScope(x, now);
+      paintMfdGlitch(x, 512, 512, glitch, now);
       x.restore();
       return;
     }
@@ -1100,6 +1133,7 @@ export function createCockpit3D(THREE, env) {
       if (flash) x.fillText(r.kind === 'msl' ? 'M' : '29', px, py);
       if (r.kind !== 'paint') { x.strokeStyle = x.fillStyle; x.lineWidth = 3; x.beginPath(); x.arc(px, py, 26, 0, Math.PI * 2); x.stroke(); }
     }
+    paintMfdGlitch(x, 512, 512, glitch, now);
     x.restore();
     return;
     }
@@ -1286,6 +1320,9 @@ export function createCockpit3D(THREE, env) {
         if (C.engL === 'ON_FIRE' || C.engR === 'ON_FIRE') mfdDirty = true;
         mfdFlash = fl;
       }
+      const glitching = (C.mfdGlitch || 0) > 0.02;
+      if (glitching || wasGlitching) mfdDirty = true;
+      wasGlitching = glitching;
     }
     paintUFC(now); paintGauges(frame); paintDisplays(frame, now); paintCaution(now); updateLamps(now);
   }

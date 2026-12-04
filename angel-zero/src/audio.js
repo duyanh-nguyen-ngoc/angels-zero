@@ -1408,6 +1408,64 @@ export function createAudio(opts = {}) {
     }
   }
 
+  // Hull impact: layered metallic thump, shrapnel crunch, and sharp ring.
+  function hullImpact(dmg = 15, cockpit = false) {
+    if (!ready || !ctx || muted) return;
+    const t = ctx.currentTime;
+    const k = Math.min(1, Math.max(0.35, dmg / 35));
+    const dst = cockpit ? cockpitLP : master;
+
+    // 1. Metallic hull thump (110 -> 42 Hz)
+    const o = ctx.createOscillator(); o.type = 'triangle';
+    o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.16);
+    const og = gain(0);
+    og.gain.setValueAtTime(0, t); og.gain.linearRampToValueAtTime(0.42 * k, t + 0.006); og.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
+    o.connect(og).connect(dst); o.start(t); o.stop(t + 0.18);
+
+    // 2. Bandpass shrapnel / sheet-metal crunch
+    const s = ctx.createBufferSource(); s.buffer = N.whiteBuf;
+    const bp = filt('bandpass', 1800, 1.1), sg = gain(0);
+    sg.gain.setValueAtTime(0, t); sg.gain.linearRampToValueAtTime(0.34 * k, t + 0.005); sg.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+    s.connect(bp).connect(sg).connect(dst); s.start(t, Math.random() * 2, 0.15); s.stop(t + 0.15);
+
+    // 3. High metallic ring (louder inside cockpit)
+    const r = ctx.createOscillator(); r.type = 'sine'; r.frequency.value = 2600;
+    const rg = gain(0);
+    rg.gain.setValueAtTime(0, t); rg.gain.linearRampToValueAtTime((cockpit ? 0.16 : 0.07) * k, t + 0.004); rg.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+    r.connect(rg).connect(dst); r.start(t); r.stop(t + 0.1);
+  }
+
+  // Wounded-airframe high-G groan / rivet creak (rate-limited).
+  let lastStressT = 0;
+  function airframeStress(gLoad = 5, dmgPct = 40, cockpit = false) {
+    if (!ready || !ctx || muted) return;
+    const t = ctx.currentTime;
+    if (t - lastStressT < 2.2) return;
+    lastStressT = t + Math.random() * 0.9;
+    const gK = Math.min(1, Math.max(0, (gLoad - 4.5) / 4.5));
+    const dK = Math.min(1, Math.max(0, (dmgPct - 30) / 60));
+    const amp = (0.06 + 0.08 * gK * dK) * (cockpit ? 1.15 : 0.75);
+    const dst = cockpit ? cockpitLP : master;
+
+    const o = ctx.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(420, t); o.frequency.exponentialRampToValueAtTime(260, t + 0.28);
+    const bp = filt('bandpass', 360, 2.2), og = gain(0);
+    og.gain.setValueAtTime(0, t); og.gain.linearRampToValueAtTime(amp, t + 0.04); og.gain.exponentialRampToValueAtTime(0.001, t + 0.29);
+    o.connect(bp).connect(og).connect(dst); o.start(t); o.stop(t + 0.3);
+  }
+
+  // Canopy crack depressurization cabin-air rush above 8,000 ft.
+  function depressurize(altFt = 15000) {
+    if (!ready || !ctx || muted) return;
+    const t = ctx.currentTime;
+    const k = Math.min(1, Math.max(0.3, (altFt - 8000) / 18000));
+    const s = ctx.createBufferSource(); s.buffer = N.whiteBuf;
+    const hp = filt('highpass', 1400, 0.7), g = gain(0);
+    hp.frequency.setValueAtTime(1400, t); hp.frequency.exponentialRampToValueAtTime(600, t + 0.75);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.32 * k, t + 0.03); g.gain.exponentialRampToValueAtTime(0.001, t + 0.75);
+    s.connect(hp).connect(g).connect(cockpitLP); s.start(t, Math.random() * 2, 0.78); s.stop(t + 0.78);
+  }
+
   // Cockpit MFD page click: a 3 ms noise tick plus a short 1.65 kHz beep.
   function mfdClick() {
     if (!ready) return;
@@ -2505,7 +2563,7 @@ export function createAudio(opts = {}) {
   }
 
   return {
-    init, resume, suspend, update, updateMusic, bgmCut, bgmDip, bgmStaticEnd, attachYouTubeMusic, setSpray, setFlagCharge, setDroneHum, enemyGun, gunSnap, gunhit, explosion, sonicBoom, flybyWhoosh, fireBell, extinguisher, relightCrank, relightBoom, compressorStall, missileLaunch, samLaunch, hit, bombRelease, bombDetonation, flare, chaff, designate, lockDrop, nvg, rwrChirp, ecm, thunder, glocChime, overheat, flameout, masterCaution, mfdClick, aceWarning, cableScreech, catapult, slowMo, styleChime, missileWhoosh, steamHiss, flareClack, gearMotor, gearLock, tireScreech, switchClick, spoolStart, concuss, setMusic, setRadio, setBgmPause, bumpBgmDwell, setBgmForce, switchTo, selectTrack, skip, setAuto, onBgmChange, get bgmTracks() { return getBgmTracks(); }, radioSquelch, preloadRadio, playRadio, stopRadio, txOpen, txTail, txClose, preload, generateReactiveLine, textLineSecs, callsigns: CALLSIGNS, get reactive() { return rxStats; },
+    init, resume, suspend, update, updateMusic, bgmCut, bgmDip, bgmStaticEnd, attachYouTubeMusic, setSpray, setFlagCharge, setDroneHum, enemyGun, gunSnap, gunhit, explosion, sonicBoom, flybyWhoosh, fireBell, extinguisher, relightCrank, relightBoom, compressorStall, missileLaunch, samLaunch, hit, hullImpact, airframeStress, depressurize, bombRelease, bombDetonation, flare, chaff, designate, lockDrop, nvg, rwrChirp, ecm, thunder, glocChime, overheat, flameout, masterCaution, mfdClick, aceWarning, cableScreech, catapult, slowMo, styleChime, missileWhoosh, steamHiss, flareClack, gearMotor, gearLock, tireScreech, switchClick, spoolStart, concuss, setMusic, setRadio, setBgmPause, bumpBgmDwell, setBgmForce, switchTo, selectTrack, skip, setAuto, onBgmChange, get bgmTracks() { return getBgmTracks(); }, radioSquelch, preloadRadio, playRadio, stopRadio, txOpen, txTail, txClose, preload, generateReactiveLine, textLineSecs, callsigns: CALLSIGNS, get reactive() { return rxStats; },
     get radioAnalyser() { return N.rAnalyser || null; }, get radioFreq() { return N.rFreq || null; }, get radioTime() { return N.rTime || null; },
     get radioCh() { return RADIO_CH; },
     get radioDsp() { return { pttOpen: !!N.pttOpen, pttTail: !!N.pttTail, static: !!N.rStatic, hp: N.rHP ? N.rHP.frequency.value : 0,

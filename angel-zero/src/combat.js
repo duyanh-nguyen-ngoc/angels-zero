@@ -184,6 +184,7 @@ export function createCombat(THREE, env) {
     ambushActive: false, buzzTower: 0, buzzJet: 0,
     droneInboundT: 0, droneClearedT: 0, scrambleT: 0, bwBannerT: 0, intrBannerT: 0,
     shootCue: false, shootT: 0, shootAspect: 0, crackLevel: 0, crackSeed: 0,
+    zones: { L_WING: 0, R_WING: 0, L_FUSE: 0, R_FUSE: 0, TAIL: 0 }, mfdGlitch: 0,
     dlz: { on: false, rmin: 0, rmax: 0, rne: 0, r: 0, vc: 0, inNez: false, inRange: false },
     tti: undefined, pitbull: false,
     wingRoles: { w2: 'CAP', w3: 'STRIKE' },
@@ -3926,16 +3927,26 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     return g(st.node) === g(b.obj);
   }
 
+  const HIT_ZONES = ['L_WING', 'R_WING', 'L_FUSE', 'R_FUSE', 'TAIL'];
+  const ADJ_ZONE = { L_WING: 'L_FUSE', R_WING: 'R_FUSE', L_FUSE: 'L_WING', R_FUSE: 'R_WING', TAIL: 'L_FUSE' };
   function damagePlayer(n) {
     if (C.dead) return;
     C.health = Math.max(0, C.health - n);
     C.maxDmg = Math.max(C.maxDmg || 0, 100 - C.health);
+    const prevCrack = C.crackLevel;
     const wantCrack = C.health < 20 ? 2 : C.health < 45 || n >= 20 ? 1 : 0;
     if (wantCrack > C.crackLevel) {
       C.crackLevel = wantCrack; C.crackSeed = (C.crackSeed || 0) + 1;
       if (env.debug) console.log('[ANGELS_ZERO] crack level=' + C.crackLevel + ' seed=' + C.crackSeed + ' repaint');
     }
-    if (env.onPlayerHit) env.onPlayerHit(n);
+    const hitZone = HIT_ZONES[Math.floor(rand() * HIT_ZONES.length) % HIT_ZONES.length];
+    C.zones[hitZone] = Math.min(1, (C.zones[hitZone] || 0) + n / 55);
+    if (n >= 22) {
+      const adj = ADJ_ZONE[hitZone];
+      C.zones[adj] = Math.min(1, (C.zones[adj] || 0) + (n * 0.4) / 55);
+    }
+    C.mfdGlitch = Math.max(C.mfdGlitch || 0, Math.min(0.65, 0.25 + n * 0.015));
+    if (env.onPlayerHit) env.onPlayerHit(n, hitZone, C.crackLevel > prevCrack);
     if (C.health <= 45 && !C.lowHpSaid) { C.lowHpSaid = true; if (env.onRadio) env.onRadio('ON_LOW_HP'); }
     else if (C.health > 70) C.lowHpSaid = false;
     C.hitFlash = 0.3;
@@ -5639,7 +5650,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
   const FIRE_DMG_RATE = 2.2, FIRE_FATAL_T = 16, RELIGHT_HOLD = 2.5;
   Object.assign(C, { engL: 'HEALTHY', engR: 'HEALTHY', engSide: null, engState: 'HEALTHY', fireT: 0, fireArmed: true,
     relightT: 0, relightUsed: false, relightResult: null, relightResultT: 0, relightP: 0, relightForce: null, fNeedRelease: false });
-  let dmgSmokeAcc = 0, cautionT = 0;
+  let dmgSmokeAcc = 0, cautionT = 0, mfdMicroT = 3.2;
   const engState = side => (side === 'L' ? C.engL : C.engR);
   function syncEngineFlags() {
     const st = C.engSide ? engState(C.engSide) : 'HEALTHY';
@@ -5749,7 +5760,15 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
   function updateDamage(dt, playerActive) {
     const dmg = 100 - C.health;
     C.hydraulic = playerActive && dmg >= 35;
+    C.mfdGlitch = Math.max(0, (C.mfdGlitch || 0) - dt);
     if (!playerActive) return;
+    if (!C.dead && dmg >= 65) {
+      mfdMicroT -= dt;
+      if (mfdMicroT <= 0) {
+        mfdMicroT = 2.8 + rand() * 2.7;
+        C.mfdGlitch = Math.max(C.mfdGlitch, 0.16);
+      }
+    }
     if (dmg < DIFF.engineFireRearm) C.fireArmed = true;
     if (dmg >= DIFF.engineFireDmg && C.fireArmed && !C.engSide) igniteEngine(`DMG ${Math.round(dmg)}%`);
     const st = C.engState;
@@ -5863,7 +5882,8 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     if (C.weaponsLock.spw) C.bombs = 0;
     resetEngines();                                         // both F100s back to HEALTHY
     director.reset();
-    C.crackLevel = 0; C.crackSeed = 0;
+    C.crackLevel = 0; C.crackSeed = 0; C.mfdGlitch = 0;
+    C.zones.L_WING = C.zones.R_WING = C.zones.L_FUSE = C.zones.R_FUSE = C.zones.TAIL = 0;
     C.score += 1000;
     pushEvent('BONUS', 'TRAP BONUS', 1000, '#ffd45a');
   }
@@ -5875,7 +5895,8 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     Object.assign(C, { bombs: stores.bomb.length, bombReload: 0, flares: FLR_MAX, ccip: null, aam4: AAM4_MAX, aam4Reload: 0, qaam: QAAM_MAX, qaamReload: 0, ecmState: 'READY', ecmT: 0 });
     for (const st of stores.msl) st.aamHidden = false;
     ripple.length = 0; aamRack = 0; disarmSeeker(null); setMulti([]);
-    Object.assign(C, { gunHeat: 0, gunOverheat: false, engineOut: null, engineFire: false, hydraulic: false, ccrpArmed: false, crackLevel: 0, crackSeed: 0 });
+    Object.assign(C, { gunHeat: 0, gunOverheat: false, engineOut: null, engineFire: false, hydraulic: false, ccrpArmed: false, crackLevel: 0, crackSeed: 0, mfdGlitch: 0 });
+    C.zones.L_WING = C.zones.R_WING = C.zones.L_FUSE = C.zones.R_FUSE = C.zones.TAIL = 0;
     resetEngines();
     director.reset();
     flareRecharge = 0;
@@ -6503,7 +6524,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
         ground: { tgts: surface.map(t => t.id + (t.alive ? '' : 'x')).join(' '), tgt: C.groundTgt ? C.groundTgt.label : null,
           ccrp: C.ccrp ? { along: Math.round(C.ccrp.along), cross: Math.round(C.ccrp.cross), ttr: +C.ccrp.ttr.toFixed(1), rng: Math.round(C.ccrp.range) } : null,
           armed: !!C.ccrpArmed, rel: C.ccrpRelease || null },
-        dmg: { pct: Math.round(100 - C.health), hyd: !!C.hydraulic, out: C.engineOut || null, fire: !!C.engineFire, crack: C.crackLevel, seed: C.crackSeed },
+        dmg: { pct: Math.round(100 - C.health), hyd: !!C.hydraulic, out: C.engineOut || null, fire: !!C.engineFire, crack: C.crackLevel, seed: C.crackSeed, zones: C.zones },
         dmgTrails: env.dmgTrails && env.dmgTrails.stats ? env.dmgTrails.stats : { active: 0, peak: 0 },
         eng: { L: C.engL, R: C.engR, side: C.engSide, fireT: +C.fireT.toFixed(1), relightT: +C.relightT.toFixed(2), used: C.relightUsed, result: C.relightResult, p: +(C.relightP || 0).toFixed(2), armed: C.fireArmed },
         zone: { sector: C.sector ? C.sector.code : null, terrainBreaks: C.terrainBreaks || 0, baseHits: C.baseHits || 0, baseKills: C.baseKills || 0,

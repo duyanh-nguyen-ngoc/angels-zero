@@ -84,7 +84,7 @@ export function createCanopyGlass(THREE, env) {
     uSky: { value: new THREE.Color(0.35, 0.5, 0.75) }, uHor: { value: fogColor },
     uGain: { value: 1 }, uGlare: { value: 1 }, uHud: { value: 1 },
     uTime: { value: 0 }, uRain: { value: 0 }, uMoist: { value: 0 }, uFrost: { value: 0 }, uPunch: { value: 0 },
-    uCrack: { value: null }, uCrackK: { value: 0 },
+    uCrack: { value: null }, uCrackK: { value: 0 }, uSoot: { value: 0 },
     uFlow: { value: new THREE.Vector2() }, uStretch: { value: 1 },
     uSpeedK: { value: 0 }, uFlash: { value: 0 }
   };
@@ -106,7 +106,7 @@ export function createCanopyGlass(THREE, env) {
       #include <logdepthbuf_pars_fragment>
       uniform vec3 uSun; uniform vec3 uSunCol; uniform vec3 uSky; uniform vec3 uHor;
       uniform float uGain; uniform float uGlare; uniform float uHud;
-      uniform float uTime; uniform float uRain; uniform float uMoist; uniform float uFrost; uniform float uPunch; uniform float uCrackK; uniform sampler2D uCrack; uniform vec2 uFlow; uniform float uStretch;
+      uniform float uTime; uniform float uRain; uniform float uMoist; uniform float uFrost; uniform float uPunch; uniform float uCrackK; uniform float uSoot; uniform sampler2D uCrack; uniform vec2 uFlow; uniform float uStretch;
       uniform float uSpeedK; uniform float uFlash;
       varying vec3 vWPos; varying vec3 vWN; varying vec2 vUv; varying vec2 vMet;
       float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -261,6 +261,16 @@ export function createCanopyGlass(THREE, env) {
           col = mix(col, vec3(0.26, 0.17, 0.10), oil * 0.15 * uCrackK);
           alpha = clamp(alpha + line * 0.55, 0.0, 0.98);
         }
+        if (uSoot > 0.01) {
+          float sEdge = smoothstep(0.32, 0.92, length((vUv - vec2(0.5, 0.56)) * vec2(1.15, 1.35)));
+          vec2 sP = vMet * vec2(5.5, 1.8 / max(1.0, uStretch * 0.35)) - uFlow * 0.04;
+          float n1 = h21(floor(sP));
+          float n2 = h21(floor(sP * 2.3 + vec2(3.7, 9.1)));
+          float sStreak = smoothstep(0.28, 0.88, mix(n1, n2, 0.45) * 0.65 + 0.35 * sin(sP.x * 3.1 + n1 * 6.28) * 0.5 + 0.5);
+          float sMask = sEdge * sStreak;
+          col = mix(col, vec3(0.11, 0.08, 0.06), sMask * uSoot * 0.55);
+          alpha = clamp(alpha + sMask * uSoot * 0.34, 0.0, 0.98);
+        }
         gl_FragColor = vec4(col + add, clamp(alpha, 0.0, 0.98));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -403,6 +413,7 @@ export function createCanopyGlass(THREE, env) {
       if (typeof console !== 'undefined') console.log('[ANGELS_ZERO] crack repaint level=' + crackLevel + ' seed=' + crackSeed);
     }
     U.uCrackK.value = crackLevel > 0 ? 1 : 0;
+    U.uSoot.value = o.visible ? (o.soot || 0) : 0;
     U.uPunch.value = o.visible ? (o.punch || 0) : 0;
     // Slipstream slide speed over the glass (m/s): slow beads trickle back below
     // ~120 kt, a fast wash above ~200 kt (whips back at dogfight speeds).
@@ -432,6 +443,6 @@ export function createCanopyGlass(THREE, env) {
   return {
     glass, update,
     get moisture() { return moist; },
-    get stats() { return { rain: +U.uRain.value.toFixed(2), moist: +moist.toFixed(2), frost: +U.uFrost.value.toFixed(2), crack: crackLevel, seed: crackSeed, flow: +flow.y.toFixed(1), stretch: +U.uStretch.value.toFixed(2) }; }
+    get stats() { return { rain: +U.uRain.value.toFixed(2), moist: +moist.toFixed(2), frost: +U.uFrost.value.toFixed(2), crack: crackLevel, seed: crackSeed, soot: +U.uSoot.value.toFixed(2), flow: +flow.y.toFixed(1), stretch: +U.uStretch.value.toFixed(2) }; }
   };
 }

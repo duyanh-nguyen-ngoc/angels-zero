@@ -305,6 +305,29 @@ export function createCockpitF22(THREE, env) {
     ufdR.tex.needsUpdate = true;
   }
 
+  function paintScreenGlitch(ctx, W, H, g, now) {
+    if (g <= 0.02) return;
+    ctx.fillStyle = `rgba(0,0,0,${(g * 0.38).toFixed(3)})`;
+    ctx.fillRect(0, 0, W, H);
+    const bars = 3 + (Math.floor(now * 23) % 3);
+    for (let i = 0; i < bars; i++) {
+      const seed = Math.sin(now * 67.3 + i * 19.7) * 43758.5453;
+      const f = seed - Math.floor(seed);
+      const y = f * (H - 14);
+      const bh = 3 + ((i * 5 + Math.floor(now * 31)) % 9);
+      ctx.fillStyle = i === 0 ? 'rgba(251,191,36,0.45)' : 'rgba(125,211,252,0.34)';
+      ctx.fillRect(0, y, W, bh);
+    }
+    if (g > 0.22) {
+      ctx.fillStyle = g > 0.42 ? '#ff4d3d' : '#fbbf24';
+      ctx.font = `bold 15px ${FONT}`;
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'top';
+      ctx.fillText(g > 0.42 ? 'AVIONICS FAULT' : 'BUS VOLT LOW', W - 14, 14);
+      ctx.textAlign = 'left';
+    }
+  }
+
   function paintCenterTSD(now) {
     const ctx = pmfd.ctx, W = 512, H = 512, cx = W / 2, cy = H * 0.56;
     ctx.fillStyle = '#020810'; ctx.fillRect(0, 0, W, H);
@@ -347,6 +370,7 @@ export function createCockpitF22(THREE, env) {
       ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(px, py, 6, 0, Math.PI * 2); ctx.stroke();
     }
+    paintScreenGlitch(ctx, W, H, C.mfdGlitch || 0, now);
     pmfd.tex.needsUpdate = true;
   }
 
@@ -366,10 +390,11 @@ export function createCockpitF22(THREE, env) {
     ctx.fillText('APG-77 AESA', 14, 14);
     ctx.fillStyle = C.lockState === 'LOCK' ? '#4ade80' : '#94a3b8';
     ctx.fillText(C.lockState || 'SEARCH', 14, 38);
+    paintScreenGlitch(ctx, W, H, C.mfdGlitch || 0, now);
     smfdL.tex.needsUpdate = true;
   }
 
-  function paintRightDefense() {
+  function paintRightDefense(now) {
     const ctx = smfdR.ctx, W = 384, H = 384, cx = W / 2, cy = H * 0.62;
     ctx.fillStyle = '#020810'; ctx.fillRect(0, 0, W, H);
     ctx.strokeStyle = '#1e3a8a'; ctx.lineWidth = 2; ctx.strokeRect(4, 4, W - 8, H - 8);
@@ -393,10 +418,11 @@ export function createCockpitF22(THREE, env) {
     ctx.fillText('ALR-94 EW', 14, 14);
     ctx.fillStyle = C.ecmState === 'ACTIVE' ? '#4ade80' : '#94a3b8';
     ctx.fillText(`ECM: ${C.ecmState || 'RDY'}`, 14, 38);
+    paintScreenGlitch(ctx, W, H, C.mfdGlitch || 0, now);
     smfdR.tex.needsUpdate = true;
   }
 
-  function paintBottomStores() {
+  function paintBottomStores(now) {
     const ctx = smfdC.ctx, W = 384, H = 384, cx = W / 2, cy = H * 0.56;
     ctx.fillStyle = '#020810'; ctx.fillRect(0, 0, W, H);
     ctx.strokeStyle = '#1e3a8a'; ctx.lineWidth = 2; ctx.strokeRect(4, 4, W - 8, H - 8);
@@ -430,6 +456,7 @@ export function createCockpitF22(THREE, env) {
       ctx.fillText(`GUN ${C.ammo || 0}  MSL ${C.missiles || 0}  SPW ${C.weapon === 'AAM4' ? (C.aam4 || 0) : C.weapon === 'QAAM' ? (C.qaam || 0) : (C.bombs || 0)}`, cx, H - 46);
     }
     ctx.textAlign = 'left';
+    paintScreenGlitch(ctx, W, H, C.mfdGlitch || 0, now);
     smfdC.tex.needsUpdate = true;
   }
 
@@ -440,7 +467,7 @@ export function createCockpitF22(THREE, env) {
   const MAX_ROLL_LAG = 11 * D2R, LOOK_PITCH = 14 * D2R, LOOK_YAW = 12 * D2R;
   const _e = new THREE.Euler(0, 0, 0, 'YXZ'), _q = new THREE.Quaternion(), _offT = new THREE.Vector3(), _lean = new THREE.Vector3();
   const hotas = { pitch: 0, roll: 0, trig: 0, pickle: 0, thr: 0 };
-  let active = false, frame = 0, freeLook = null, glareT = 0, glareK = 0;
+  let active = false, frame = 0, freeLook = null, glareT = 0, glareK = 0, wasGlitching = false;
 
   function setFreeLook(v) { freeLook = v; }
   function setNVG(on) { nvgMode = !!on; }
@@ -510,10 +537,22 @@ export function createCockpitF22(THREE, env) {
       if (gearKnobMat) { const gp = S.gear || 0; gearKnobMat.emissiveIntensity = gp > 0.01 && gp < 0.99 ? 2.4 : 0; }
     }
 
+    const g = C.mfdGlitch || 0;
+    const glitching = g > 0.02;
+    if (glitching) {
+      const flk = 0.5 + 0.5 * Math.sin(now * 47.0);
+      const scalar = 1.4 * power * (1 - g * 0.32 * flk);
+      for (const key in SCREENS) SCREENS[key].mat.color.setScalar(scalar);
+      mfdDirty = true;
+    } else if (wasGlitching) {
+      for (const key in SCREENS) SCREENS[key].mat.color.setScalar(1.4 * power);
+      mfdDirty = true;
+    }
+    wasGlitching = glitching;
     if (frame % 3 === 1 || mfdDirty) {
       mfdDirty = false;
       paintUfdLeft(); paintUfdRight(); paintCenterTSD(now);
-      paintLeftRadar(now); paintRightDefense(); paintBottomStores();
+      paintLeftRadar(now); paintRightDefense(now); paintBottomStores(now);
       gaugeStats.dials += 6; gaugeStats.mfd.uploads += 4;
     }
   }

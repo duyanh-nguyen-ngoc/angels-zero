@@ -3,6 +3,11 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.43', title: 'DYNAMIC BATTLE DAMAGE & COCKPIT DISTRESS', bullets: [
+    'Added localized airframe damage zones with exterior scorch/burn decals, trailing oil smoke, wing fuel-vapor wisps, and slipstream sparks in external views (flight physics unchanged).',
+    'Added peripheral canopy oil/soot streaks, F-15C/F-22A MFD power dips, scanline glitches, and zone-damage planform readouts, plus first-person cockpit electrical sparks.',
+    'Added layered hull-impact crunch, high-G wounded-airframe stress creaks, and high-altitude canopy depressurization audio.'
+  ] },
   { version: 'v1.2.42', title: 'CARRIER AUTOLAND SEA & TERRAIN AVOIDANCE', bullets: [
     'Added forward-looking sea/wave and terrain clearance checks across PATTERN, GLIDE, and FLARE approaches with pull-up G boost and a hard post-integration safety floor so autoland never flies through water or hills.',
     'Pattern entry now picks the clearer side around high island terrain and clamps all pattern waypoints above local terrain and wave height.'
