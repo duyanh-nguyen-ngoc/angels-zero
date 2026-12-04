@@ -18,7 +18,7 @@ const SHAFTS = [
   { off: 0.08, d: 3400, w: 700, l: 7000, ph: 2.1 },
   { off: 0.46, d: 4600, w: 540, l: 7000, ph: 4.3 }
 ];
-const CLOUD_BASE = 2300;
+const CLOUD_BASE = 2900;
 const SHAFT_COLOR = 0xaabdd6;
 const PEAK = 0.16;                 // additive peak (linear): stays far below the bloom knee
 

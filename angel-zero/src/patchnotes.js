@@ -3,6 +3,10 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.39', title: 'REFINED 3D SKY RAYS & MOONLIT SHAFTS', bullets: [
+    'Added smooth overscan edge fade and a focused sun-cone energy mask to the occlusion-aware crepuscular sky-ray pass so shafts never pop during rolls or wash out the horizon.',
+    'Eliminated foreground ray spill on the cockpit and airframe (< 450 m), added subtle moonlit sky rays in STORM OPS, and aligned 3D storm shafts with the raised cloud deck.'
+  ] },
   { version: 'v1.2.38', title: 'HIGHER CLOUD DECK & CUMULUS ALTITUDES', bullets: [
     'Raised cumulus banks (4,800-11,500 ft), Cloud Sea decks (5,800-8,500 ft), and the upper cloud deck (12,500-17,000 ft) well clear of islands and the sea surface, with rain ceiling adjusted to match.'
   ] },

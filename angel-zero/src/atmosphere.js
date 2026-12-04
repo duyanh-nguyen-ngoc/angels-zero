@@ -464,12 +464,15 @@ export function createAtmosphere(THREE, env) {
       bound.setSunGlare(_n.x * 0.5 + 0.5, _n.y * 0.5 + 0.5, Math.min(1, glare), cur.mie.r, cur.mie.g, cur.mie.b);
     }
     if (bound.setSkyRays) {
-      // v1.2.9 crepuscular rays: any sun above the horizon in (or just outside) the frame;
-      // strongest low in the sky. Terrain / cloud occlusion is resolved per pixel in the pass.
-      const sunUp = skyDir.y > -0.02 && !moon && !nvg && inFront;
+      // Occlusion-aware crepuscular rays: daytime sun or STORM_OPS moonlight in (or just
+      // outside) the frame; strongest low in the sky with dynamic threshold to avoid whiteout.
+      const moonShafts = moon && cur.shafts > 0.5;
+      const srcUp = skyDir.y > -0.02 && (!moon || moonShafts) && !nvg && inFront;
       const lowSun = 0.55 + 0.45 * (1 - THREE.MathUtils.smoothstep(skyDir.y, 0.08, 0.6));
-      const rayK = sunUp ? (1 - Math.min(1, mist * 1.4)) * cur.corona * (1 - wx.overcast * 0.85) * lowSun * 0.9 : 0;
-      bound.setSkyRays(_n.x * 0.5 + 0.5, _n.y * 0.5 + 0.5, rayK, cur.mie.r, cur.mie.g, cur.mie.b, camera.far);
+      const baseK = moonShafts ? 0.42 : (cur.corona * (1 - wx.overcast * 0.85) * lowSun * 0.9);
+      const rayK = srcUp ? (1 - Math.min(1, mist * 1.4)) * baseK : 0;
+      const rayThresh = moonShafts ? 0.58 : (0.72 + 0.42 * THREE.MathUtils.smoothstep(skyDir.y, 0.05, 0.45));
+      bound.setSkyRays(_n.x * 0.5 + 0.5, _n.y * 0.5 + 0.5, rayK, cur.mie.r, cur.mie.g, cur.mie.b, camera.far, rayThresh);
     }
     if (bound.setTerrainFog) {
       const mistK = (1 - wx.overcast * 0.4) * (moon ? 0.45 : 1.0);

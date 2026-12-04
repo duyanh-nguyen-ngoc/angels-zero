@@ -52,10 +52,12 @@ export function createNVG(THREE, renderer, post) {
   const rayRT = new THREE.WebGLRenderTarget(halfW(), halfH(), rayOpts);
   const RQ_VERT = `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
   const skyMaskMat = new THREE.ShaderMaterial({
-    uniforms: { tScene: { value: null }, tDepth: { value: null }, uTexel: { value: new THREE.Vector2() }, uThreshold: { value: 0.9 }, uCap: { value: 3.0 } },
+    uniforms: { tScene: { value: null }, tDepth: { value: null }, uTexel: { value: new THREE.Vector2() },
+      uSun: { value: new THREE.Vector2(0.5, 0.5) }, uAspect: { value: 1 }, uThreshold: { value: 0.9 }, uCap: { value: 3.0 } },
     vertexShader: RQ_VERT,
     fragmentShader: `
-      uniform sampler2D tScene; uniform sampler2D tDepth; uniform vec2 uTexel; uniform float uThreshold; uniform float uCap;
+      uniform sampler2D tScene; uniform sampler2D tDepth; uniform vec2 uTexel;
+      uniform vec2 uSun; uniform float uAspect; uniform float uThreshold; uniform float uCap;
       varying vec2 vUv;
       void main() {
         vec2 o = uTexel * 0.5;
@@ -63,7 +65,8 @@ export function createNVG(THREE, renderer, post) {
                       min(texture2D(tDepth, vUv + vec2(-o.x, o.y)).r, texture2D(tDepth, vUv + vec2(o.x, o.y)).r));
         float sky = step(0.99999, d);
         float l = dot(texture2D(tScene, vUv).rgb, vec3(0.2126, 0.7152, 0.0722));
-        gl_FragColor = vec4(min(max(l - uThreshold, 0.0), uCap) * sky, sky, 0.0, 1.0);
+        float sunCone = exp(-length((vUv - uSun) * vec2(uAspect, 1.0)) * 2.2);
+        gl_FragColor = vec4(min(max(l - uThreshold, 0.0), uCap) * sky * sunCone, sky, 0.0, 1.0);
       }`,
     depthTest: false, depthWrite: false, toneMapped: false
   });
@@ -102,7 +105,7 @@ export function createNVG(THREE, renderer, post) {
         vec4 s = texture2D(tScene, vUv);
         float d = texture2D(tDepth, vUv).r;
         float viewZ = exp2(d * uLogFar) - 1.0;                         // logarithmic depth -> metres
-        float atten = d >= 0.99999 ? 1.0 : mix(0.1, 0.85, smoothstep(1500.0, 24000.0, viewZ));
+        float atten = d >= 0.99999 ? 1.0 : mix(0.0, 0.82, smoothstep(450.0, 22000.0, viewZ));
         vec3 rays = texture2D(tRays, vUv).rgb * uTint * uIntensity * atten;
         gl_FragColor = vec4(s.rgb + rays, s.a);
       }`,
@@ -128,17 +131,23 @@ export function createNVG(THREE, renderer, post) {
     }
   };
   // Called every frame by atmosphere.js with the projected sun (uv) and a 0..1 strength.
-  function setSkyRays(ux, uy, k, r, g, b, far) {
-    const inView = ux > -0.25 && ux < 1.25 && uy > -0.25 && uy < 1.25;
-    const on = rayState.allowed && !active && k > 0.01 && inView && rayState.samples > 0;
+  function setSkyRays(ux, uy, k, r, g, b, far, threshold) {
+    const edge = Math.max(Math.abs(ux * 2 - 1), Math.abs(uy * 2 - 1));
+    const overscanFade = 1 - THREE.MathUtils.smoothstep(edge, 0.82, 1.24);
+    const kEff = k * overscanFade;
+    const on = rayState.allowed && !active && kEff > 0.005 && rayState.samples > 0;
     rayPass.enabled = !!composer && on;
     if (!on) return;
     const n = rayState.samples;
+    const aspect = size.x / Math.max(1, size.y);
+    skyMaskMat.uniforms.uSun.value.set(ux, uy);
+    skyMaskMat.uniforms.uAspect.value = aspect;
+    skyMaskMat.uniforms.uThreshold.value = threshold === undefined ? 0.9 : threshold;
     rayMarchMat.uniforms.uSun.value.set(ux, uy);
     rayMarchMat.uniforms.uSamples.value = n;
     rayMarchMat.uniforms.uDecay.value = Math.pow(0.965, 32 / n);   // same falloff length at 18 samples
-    rayMarchMat.uniforms.uAspect.value = size.x / Math.max(1, size.y);
-    rayCompMat.uniforms.uIntensity.value = k;
+    rayMarchMat.uniforms.uAspect.value = aspect;
+    rayCompMat.uniforms.uIntensity.value = kEff;
     rayCompMat.uniforms.uTint.value.set(r, g, b);
     rayCompMat.uniforms.uLogFar.value = Math.log2((far || 200000) + 1);
   }

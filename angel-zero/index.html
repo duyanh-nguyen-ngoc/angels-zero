@@ -535,7 +535,7 @@
 <link rel="modulepreload" href="./vendor/three/build/three.module.min.js" />
 <link rel="modulepreload" href="./src/ace_bfm.js?v=62f3462e" />
 <link rel="modulepreload" href="./src/ambient.js?v=75fc01a5" />
-<link rel="modulepreload" href="./src/atmosphere.js?v=46626290" />
+<link rel="modulepreload" href="./src/atmosphere.js?v=1954e0f6" />
 <link rel="modulepreload" href="./src/audio.js?v=dabe1dbd" />
 <link rel="modulepreload" href="./src/blastfx.js?v=229331b8" />
 <link rel="modulepreload" href="./src/canopy.js?v=d22b17ca" />
@@ -563,16 +563,16 @@
 <link rel="modulepreload" href="./src/maps.js?v=50cb4b9b" />
 <link rel="modulepreload" href="./src/missions.js?v=85df9de9" />
 <link rel="modulepreload" href="./src/noise.js?v=6d065a5a" />
-<link rel="modulepreload" href="./src/nvg.js?v=93a1b7d4" />
+<link rel="modulepreload" href="./src/nvg.js?v=06217c70" />
 <link rel="modulepreload" href="./src/ocean.js?v=51d1a37a" />
-<link rel="modulepreload" href="./src/patchnotes.js?v=6a7b8fcd" />
+<link rel="modulepreload" href="./src/patchnotes.js?v=806af741" />
 <link rel="modulepreload" href="./src/profile.js?v=c94b37d6" />
 <link rel="modulepreload" href="./src/profile_sync.js?v=feca3eb4" />
 <link rel="modulepreload" href="./src/radio.js?v=8d5eff09" />
 <link rel="modulepreload" href="./src/radioQueue.js?v=26851b63" />
 <link rel="modulepreload" href="./src/radioScript.js?v=2f05327f" />
 <link rel="modulepreload" href="./src/replay_share.js?v=8233e6c7" />
-<link rel="modulepreload" href="./src/stormfx.js?v=11e4310b" />
+<link rel="modulepreload" href="./src/stormfx.js?v=9eef61d7" />
 <link rel="modulepreload" href="./src/surfaces.js?v=da09a941" />
 <link rel="modulepreload" href="./src/telemetry.js?v=5a0b684b" />
 <link rel="modulepreload" href="./src/terrainpack.js?v=b20438d5" />
@@ -954,7 +954,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // Bump the ?v= build tag on every release so CDN edges never mix module versions.
 import { createVFX } from './src/vfx.js?v=2b5103f1';
 import { createAmbient } from './src/ambient.js?v=75fc01a5';
-import { createStormFX } from './src/stormfx.js?v=11e4310b';
+import { createStormFX } from './src/stormfx.js?v=9eef61d7';
 import { createWetDeck } from './src/wetdeck.js?v=287119cf';
 import { createBlastFX } from './src/blastfx.js?v=229331b8';
 import { createHUD } from './src/hud.js?v=54cc8424';
@@ -968,9 +968,9 @@ import { createRadio } from './src/radio.js?v=8d5eff09';
 import { createProfile, LIVERIES, liveryById, BW_KEY } from './src/profile.js?v=c94b37d6';
 import { createLivery } from './src/livery.js?v=aa0191b6';
 import { createGear, GEAR_H, GEAR_PTS, GEAR_UNITS, setGearPoints } from './src/gear.js?v=6decdf2b';
-import { createAtmosphere, PRESETS } from './src/atmosphere.js?v=46626290';
+import { createAtmosphere, PRESETS } from './src/atmosphere.js?v=1954e0f6';
 import { createCanopyFX } from './src/canopy.js?v=d22b17ca';
-import { createNVG } from './src/nvg.js?v=93a1b7d4';
+import { createNVG } from './src/nvg.js?v=06217c70';
 import { createWorld, WORLD, CORE } from './src/world.js?v=2e834734';
 import { mulberry32, createNoise2D, fbm } from './src/noise.js?v=6d065a5a';
 import { loadTerrainPack, loadTerrainMeta } from './src/terrainpack.js?v=b20438d5';
@@ -980,7 +980,7 @@ import { createFreeLook } from './src/freelook.js?v=cc9a66c2';
 import { createCanopyGlass } from './src/canopyglass.js?v=0be17ab0';
 import { DIFFICULTY_PRESETS, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from './src/difficulty.js?v=99f3cb09';
 import { SPW, SQUADRON, MODES, ROLES, ROLE_LABELS, loadSPW, saveSPW, loadLivery, saveLivery, loadMode, saveMode, loadRoles, saveRoles } from './src/loadout.js?v=50e8bb23';
-import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=6a7b8fcd';
+import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=806af741';
 import { RADIO_LINES, RADIO_BY_EVENT, RADIO_SPEAKERS, RADIO_HERO, RADIO_EVENTS } from './src/radioScript.js?v=2f05327f';
 import { createTelemetry, EV, EV_MAX } from './src/telemetry.js?v=5a0b684b';
 import { createRadioQueue } from './src/radioQueue.js?v=26851b63';
