@@ -29,10 +29,10 @@ export const PRESETS = {
     // crisp cobalt zenith -> vibrant azure -> luminous pale cyan horizon, strong creamy Mie.
     label: 'DAYLIGHT // CLOUD SEA', sunEl: 20, lightEl: 20, az: 342, moon: false, window: [10 * 60 + 30, 13 * 60 + 30],
     horizon: 0xbad6ee, mid: 0x286ec8, zenith: 0x0c3478, mie: 0xffe4bc, mieK: 0.9,   // 1.25 milked out the sun-side sky in captures disc: 0xfff6e6, discK: 1.0, discSize: 0.99990,
-    light: 0xfff4e0, lightI: 3.65, hemiSky: 0x5f86b4, hemiGround: 0x111a26, hemiI: 0.55, amb: 0x5c7596, ambI: 0.09,
+    light: 0xfff4e0, lightI: 3.90, hemiSky: 0x5f86b4, hemiGround: 0x0c131d, hemiI: 0.40, amb: 0x5c7596, ambI: 0.055,
     exposure: 1.02, fogK: 0.72, stars: 0, corona: 1.05,
     oceanSun: 0xffe8c4, oceanSunK: 1.05, oceanSky: 0x4b709c, oceanLevel: 1.0, glitter: 1.05,
-    cloudTop: 0xf7faff, cloudBelly: 0x3d5575, env: 1.12, nvgGain: 2.1, nav: 0.0, exact: 1
+    cloudTop: 0xf7faff, cloudBelly: 0x334966, env: 1.12, nvgGain: 2.1, nav: 0.0, exact: 1
   },
   DAWN: {
     label: 'DAWN BREAK', sunEl: 7, lightEl: 7, moon: false, window: [5 * 60 + 35, 6 * 60 + 25],
@@ -45,10 +45,10 @@ export const PRESETS = {
   DAYLIGHT: {
     label: 'CLEAR DAYLIGHT', sunEl: 28, lightEl: 28, moon: false, window: [11 * 60 + 20, 14 * 60 + 10],   // raking, not flat noon (v1.2.1)
     horizon: 0xa4d0f8, mid: 0x2670d8, zenith: 0x0b316b, mie: 0xffd69e, mieK: 1.15, disc: 0xfff3dc, discK: 1.0, discSize: 0.99990,
-    light: 0xfff0d4, lightI: 3.85, hemiSky: 0x8eb8e0, hemiGround: 0x18212b, hemiI: 0.65, amb: 0x708ca8, ambI: 0.11,
+    light: 0xfff0d4, lightI: 4.10, hemiSky: 0x8eb8e0, hemiGround: 0x0d141e, hemiI: 0.44, amb: 0x708ca8, ambI: 0.06,
     exposure: 1.02, fogK: 0.96, stars: 0, corona: 1.05,
     oceanSun: 0xffe2b6, oceanSunK: 1.1, oceanSky: 0x456998, oceanLevel: 1.0, glitter: 1.1,
-    cloudTop: 0xffffff, cloudBelly: 0x466387, env: 1.22, nvgGain: 2.1, nav: 0.0
+    cloudTop: 0xffffff, cloudBelly: 0x3a5474, env: 1.22, nvgGain: 2.1, nav: 0.0
   },
   GOLDEN_HOUR: {
     label: 'GOLDEN HOUR', sunEl: 10, lightEl: 10, moon: false, window: [17 * 60, 17 * 60 + 55],

@@ -3,6 +3,11 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.51', title: 'CINEMATIC DOGFIGHT VISUALS & MINIMAL CHASE HUD', bullets: [
+    'Tuned CLOUD_SEA and DAYLIGHT fill/ambient balance for high-contrast aircraft silhouettes against sunlit clouds.',
+    'Thickened persistent dusty-white missile smoke plumes and sharpened thin high-G wingtip vortices.',
+    'Added elastic chase-camera roll/G drift and an O-key Minimal/Cinematic Chase HUD toggle (world-space lock boxes, hit stamps, and RTB markers only).'
+  ] },
   { version: 'v1.2.50', title: 'HIT STOP, TIME SLICING & SWEPT MISSILE COLLISION', bullets: [
     'Added a 42-48 ms micro Hit Stop freeze on heavy player hits, wing severs, close gun kills, and ace kills while keeping explosions, sparks, and HUD live.',
     'Added 4-bucket cloud sampling and 3-bucket threat-picture time slicing for distant bandits (> 3-5 km) while keeping close/ace/designated targets at full 60 Hz.',

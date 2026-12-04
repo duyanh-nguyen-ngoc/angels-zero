@@ -432,8 +432,8 @@ export function createVFX(THREE, env) {
     }
   }
   // Wingtip vortex cores: 0.14 m at the tip -> 0.65 m diffused, ~2.1 s dissipation.
-  const trailL = new Ribbon({ w0: 0.14, w1: 0.65, life: 2.1, alpha: 0.78 });
-  const trailR = new Ribbon({ w0: 0.14, w1: 0.65, life: 2.1, alpha: 0.78 });
+  const trailL = new Ribbon({ w0: 0.11, w1: 0.52, life: 2.5, alpha: 0.88 });
+  const trailR = new Ribbon({ w0: 0.11, w1: 0.52, life: 2.5, alpha: 0.88 });
   // LEX / wing-root overwing sheets: broad, streaky, short-lived (hard pulls & PSMs only).
   const lexL = new Ribbon({ w0: 0.7, w1: 2.4, life: 0.75, alpha: 0.34, wisp: 0.85 });
   const lexR = new Ribbon({ w0: 0.7, w1: 2.4, life: 0.75, alpha: 0.34, wisp: 0.85 });

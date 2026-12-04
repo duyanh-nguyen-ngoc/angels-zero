@@ -2561,6 +2561,8 @@ export function createHUD(THREE, A) {
     let g = null;
     const nose = !!(A.isNoseView && A.isNoseView());
     const minFp = fp && (!A.isMinimalCockpit || A.isMinimalCockpit());
+    const minChase = !fp && !!(A.isMinimalChase && A.isMinimalChase());
+    const minHud = minFp || minChase;
     const cs = A.getColdStart ? A.getColdStart() : null;
     const hudPower = (fp && cs) ? cs.hudPower : 1;
     if (fp) {
@@ -2573,14 +2575,14 @@ export function createHUD(THREE, A) {
       }
     } else if (nose) {
       g = noseLayout();
-      if (!C.dead) drawNoseAC7HUD(hctx, g, dt);
+      if (!C.dead && !minChase) drawNoseAC7HUD(hctx, g, dt);
     } else {
       g = chaseLayout();
       // Chase free-look orbit: the boresight reticle / SPEED / ALT boxes no longer sit
       // on the nose, so they fade out with the look offset (gone past ~30 deg).
       const fl = A.getFreeLook && A.getFreeLook();
       const hudA = fl ? 1 - fl.amount : 1;
-      if (!C.dead && hudA > 0.02) {
+      if (!C.dead && !minChase && hudA > 0.02) {
         hctx.save();
         hctx.globalAlpha = hudA;
         hctx.translate(inertia.x, inertia.y);
@@ -2593,12 +2595,12 @@ export function createHUD(THREE, A) {
     if (!C.dead && !ff && hudPower > 0.25) { drawTargets(hctx); drawWingmen(hctx); }
     if (!ff && hudPower > 0.25) { drawStrikeTargets(hctx); drawWeakTargets(hctx); }
     drawRadio(hctx);
-    if (C.training && !minFp) drawTrainingObjective(hctx, g);
-    if (!minFp) drawTopLeft(hctx);
-    if (!C.dead && !ff && !minFp) drawKillFlash(hctx, g);
+    if (C.training && !minHud) drawTrainingObjective(hctx, g);
+    if (!minHud) drawTopLeft(hctx);
+    if (!C.dead && !ff && !minHud) drawKillFlash(hctx, g);
     if (!minFp) drawStamps(hctx, dt);
     radarPulseT += dt;
-    if (!ff && !minFp) {
+    if (!ff && !minHud) {
       if (C.jamming > 0) {
         // EW jitter: radar is painted directly on this canvas, so translate the
         // draw by +/-2 px instead of a drawImage source-offset.
@@ -2614,15 +2616,15 @@ export function createHUD(THREE, A) {
     }
     drawCenterBanners(hctx, fp ? g : null);
     if (!C.dead && !ff) drawApproach(hctx, g);
-    if (!ff && !minFp) { drawStyleFeed(hctx, g); drawDangerPill(hctx); drawPrompt(hctx); }
+    if (!ff && !minHud) { drawStyleFeed(hctx, g); drawDangerPill(hctx); drawPrompt(hctx); }
     if (minFp && !C.dead) drawCinematicPrompt(hctx, cs);
     drawCheat(hctx);
     drawComms(hctx, fp ? HH * 0.71 : HH * 0.84);
-    if (!A.isModal() && !minFp) drawStickCue(hctx);
+    if (!A.isModal() && !minHud) drawStickCue(hctx);
     drawFreeLookTag(hctx);
     drawGLoc(hctx);
     if (!ff) drawJam(hctx);
-    if (fp && A.getHudModeToast) {
+    if (A.getHudModeToast) {
       const mt = A.getHudModeToast();
       if (mt && mt.text && mt.t) {
         const age = (now - mt.t) / 1000;

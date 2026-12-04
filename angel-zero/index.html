@@ -22,7 +22,7 @@
 <link rel="modulepreload" href="./vendor/three/build/three.module.min.js" />
 <link rel="modulepreload" href="./src/ace_bfm.js?v=62f3462e" />
 <link rel="modulepreload" href="./src/ambient.js?v=75fc01a5" />
-<link rel="modulepreload" href="./src/atmosphere.js?v=1954e0f6" />
+<link rel="modulepreload" href="./src/atmosphere.js?v=06320c89" />
 <link rel="modulepreload" href="./src/audio.js?v=524e9b36" />
 <link rel="modulepreload" href="./src/blastfx.js?v=229331b8" />
 <link rel="modulepreload" href="./src/canopy.js?v=d22b17ca" />
@@ -44,7 +44,7 @@
 <link rel="modulepreload" href="./src/gforceShader.js?v=e062e666" />
 <link rel="modulepreload" href="./src/gorgesites.js?v=4caeb8d7" />
 <link rel="modulepreload" href="./src/headlook.js?v=e613ab26" />
-<link rel="modulepreload" href="./src/hud.js?v=d1cfdb2d" />
+<link rel="modulepreload" href="./src/hud.js?v=9524119d" />
 <link rel="modulepreload" href="./src/input_ext.js?v=1f1d00fe" />
 <link rel="modulepreload" href="./src/leaderboard.js?v=e16399c7" />
 <link rel="modulepreload" href="./src/livery.js?v=aa0191b6" />
@@ -54,7 +54,7 @@
 <link rel="modulepreload" href="./src/noise.js?v=6d065a5a" />
 <link rel="modulepreload" href="./src/nvg.js?v=06217c70" />
 <link rel="modulepreload" href="./src/ocean.js?v=abe9f30b" />
-<link rel="modulepreload" href="./src/patchnotes.js?v=09ded3d7" />
+<link rel="modulepreload" href="./src/patchnotes.js?v=c3d917a5" />
 <link rel="modulepreload" href="./src/profile.js?v=c94b37d6" />
 <link rel="modulepreload" href="./src/profile_sync.js?v=feca3eb4" />
 <link rel="modulepreload" href="./src/radio.js?v=8d5eff09" />
@@ -68,7 +68,7 @@
 <link rel="modulepreload" href="./src/training.js?v=09136de6" />
 <link rel="modulepreload" href="./src/ui_radio.js?v=cb2912af" />
 <link rel="modulepreload" href="./src/ui_social.js?v=e5bb9afe" />
-<link rel="modulepreload" href="./src/vfx.js?v=9f59578b" />
+<link rel="modulepreload" href="./src/vfx.js?v=ef1ec214" />
 <link rel="modulepreload" href="./src/weather.js?v=0d9e06d5" />
 <link rel="modulepreload" href="./src/wetdeck.js?v=287119cf" />
 <link rel="modulepreload" href="./src/wingmen.js?v=5fdcf826" />
@@ -443,15 +443,15 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // Bump the ?v= build tag on every release so CDN edges never mix module versions.
-import { createVFX } from './src/vfx.js?v=9f59578b';
+import { createVFX } from './src/vfx.js?v=ef1ec214';
 import { createAmbient } from './src/ambient.js?v=75fc01a5';
 import { createStormFX } from './src/stormfx.js?v=9eef61d7';
 import { createWetDeck } from './src/wetdeck.js?v=287119cf';
 import { createBlastFX } from './src/blastfx.js?v=229331b8';
-import { createHUD } from './src/hud.js?v=d1cfdb2d';
+import { createHUD } from './src/hud.js?v=9524119d';
 import { createCockpit3D } from './src/cockpit3d.js?v=1c14249e';
 import { createCockpitF22 } from './src/cockpit_f22.js?v=86911f2e';
-import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=eef1ed90';
+import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=b438f098';
 import { createEjection } from './src/eject.js?v=956f2679';
 import { createAudio } from './src/audio.js?v=524e9b36';
 import { createYouTubeMusic } from './src/ytmusic.js?v=4f50a174';
@@ -459,7 +459,7 @@ import { createRadio } from './src/radio.js?v=8d5eff09';
 import { createProfile, LIVERIES, liveryById, BW_KEY } from './src/profile.js?v=c94b37d6';
 import { createLivery } from './src/livery.js?v=aa0191b6';
 import { createGear, GEAR_H, GEAR_PTS, GEAR_UNITS, setGearPoints } from './src/gear.js?v=6decdf2b';
-import { createAtmosphere, PRESETS } from './src/atmosphere.js?v=1954e0f6';
+import { createAtmosphere, PRESETS } from './src/atmosphere.js?v=06320c89';
 import { createCanopyFX } from './src/canopy.js?v=d22b17ca';
 import { createNVG } from './src/nvg.js?v=06217c70';
 import { createWorld, WORLD, CORE } from './src/world.js?v=2e834734';
@@ -475,7 +475,7 @@ import { createSocialUI } from './src/ui_social.js';
 import { createRadioUI } from './src/ui_radio.js';
 import { DIFFICULTY_PRESETS, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from './src/difficulty.js?v=99f3cb09';
 import { SPW, SQUADRON, MODES, ROLES, ROLE_LABELS, loadSPW, saveSPW, loadLivery, saveLivery, loadMode, saveMode, loadRoles, saveRoles } from './src/loadout.js?v=50e8bb23';
-import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=09ded3d7';
+import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=c3d917a5';
 import { RADIO_LINES, RADIO_BY_EVENT, RADIO_SPEAKERS, RADIO_HERO, RADIO_EVENTS } from './src/radioScript.js?v=2f05327f';
 import { createTelemetry, EV, EV_MAX } from './src/telemetry.js?v=5a0b684b';
 import { createRadioQueue } from './src/radioQueue.js?v=26851b63';
@@ -2057,7 +2057,7 @@ async function enterCarrierLaunch(m) {
   if (hintEl) hintEl.textContent = oldHint;
 }
 const coldStart = { active: false, step: 0, batt: true, hudPower: 1, canopyClosed: true, engStarted: true, engSpool: 1 };
-let hudMinimalFP = true;
+let hudMinimalFP = true, hudMinimalChase = false;
 const hudModeToast = { text: '', t: 0 };
 function resetColdStartFull() {
   coldStart.active = false; coldStart.step = 3; coldStart.batt = true; coldStart.hudPower = 1;
@@ -3082,8 +3082,13 @@ addEventListener('keydown', e => {
     if (e.code === 'Enter' && !e.repeat) { e.preventDefault(); skipColdStart(); return; }
   }
   if (e.code === 'KeyO' && !e.repeat && appMode === 'PLAY' && !uiModal && !e.ctrlKey && !e.altKey && !e.metaKey) {
-    hudMinimalFP = !hudMinimalFP;
-    hudModeToast.text = hudMinimalFP ? '[ COCKPIT HUD: DIEGETIC ]' : '[ COCKPIT HUD: FULL ]';
+    if (firstPerson) {
+      hudMinimalFP = !hudMinimalFP;
+      hudModeToast.text = hudMinimalFP ? '[ COCKPIT HUD: DIEGETIC ]' : '[ COCKPIT HUD: FULL ]';
+    } else {
+      hudMinimalChase = !hudMinimalChase;
+      hudModeToast.text = hudMinimalChase ? '[ CHASE HUD: CINEMATIC ]' : '[ CHASE HUD: FULL ]';
+    }
     hudModeToast.t = performance.now();
     audio.mfdClick();
     return;
@@ -3823,17 +3828,26 @@ function updateCameraAndVisuals(dt, now) {
     const ffCam = freeFlight.active;
     const camOff = ffCam ? FF_CAM_OFFSET : CAM_OFFSET;
     const lookOff = ffCam ? FF_LOOK_OFFSET : LOOK_OFFSET;
-    camFrame.slerp(_camQ, 1 - Math.exp(-dt * (ffCam ? 7.5 : 14)));
+    camFrame.slerp(_camQ, 1 - Math.exp(-dt * (ffCam ? 7.5 : 9.5)));
     const cq = camFrame;
     const desired = _cv.des.copy(camOff).applyQuaternion(cq).add(state.position)
       .lerp(_cv.b.copy(state.position).setY(state.position.y + 42).addScaledVector(horiz, -9), dive);
+    if (!ffCam) {
+      _cv.drift = _cv.drift || new THREE.Vector3();
+      _cv.drift.set(
+        THREE.MathUtils.clamp(-state.rollRate * 0.95, -2.6, 2.6),
+        THREE.MathUtils.clamp(-(state.gLoad - 1) * 0.24, -1.8, 0.8),
+        THREE.MathUtils.clamp(state.afterburner * 1.4, 0, 1.4)
+      ).applyQuaternion(cq);
+      desired.add(_cv.drift);
+    }
     const toDesired = desired.sub(camera.position);
     const lag = toDesired.length();
-    // Stiff, near-critically damped spring in combat; silkier, wider cinematic follow in Free Flight.
-    const maxLag = ffCam ? 15 : 9;
+    // Elastic dogfight chase spring: lets the jet drift across lower-center frame on hard rolls/pulls.
+    const maxLag = ffCam ? 15 : 11.5;
     if (lag > maxLag) { camera.position.addScaledVector(toDesired, (lag - maxLag) / lag); camVelocity.multiplyScalar(0.4); }
-    camVelocity.addScaledVector(toDesired, (ffCam ? 78 : 150) * dt);
-    camVelocity.addScaledVector(camVelocity, -Math.min(1, (ffCam ? 15 : 22) * dt));
+    camVelocity.addScaledVector(toDesired, (ffCam ? 78 : 112) * dt);
+    camVelocity.addScaledVector(camVelocity, -Math.min(1, (ffCam ? 15 : 17.5) * dt));
     camera.position.addScaledVector(camVelocity, dt);
     // High-G turns tighten the chase FOV slightly; Free Flight opens to a scenic wide-angle lens.
     const fovT = (ffCam ? CHASE_FOV + 5 : CHASE_FOV) - (state.highG && !ffCam ? 6 : 0);
@@ -4929,6 +4943,7 @@ const hud = createHUD(THREE, {
   getCombinerOutline: () => (cockpit.active ? cockpit.glassOutlineWorld() : null),
   missionClock: () => cockpit.missionClock(simTime),
   isMinimalCockpit: () => hudMinimalFP,
+  isMinimalChase: () => hudMinimalChase,
   getColdStart: () => coldStart,
   getHudModeToast: () => hudModeToast
 });

@@ -3927,8 +3927,8 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
           m.smokeAcc -= 1;
           _mTail.copy(pos).addScaledVector(fwd, 1.8);
           // Bandit missiles leave distinct red-tinged smoke.
-          const [r, g, b] = m.enemy ? [0.78, 0.36, 0.30] : [0.88, 0.88, 0.88];
-          smoke.spawn(spo(_mTail.x, _mTail.y, _mTail.z, (rand() - 0.5) * 2, (rand() - 0.5) * 2, (rand() - 0.5) * 2, 2.8 + rand(), 2.6, 13 + rand() * 5, r, g, b, 0.62, 0.9, 0.6));
+          const [r, g, b] = m.enemy ? [0.84, 0.44, 0.36] : [0.93, 0.91, 0.87];
+          smoke.spawn(spo(_mTail.x, _mTail.y, _mTail.z, (rand() - 0.5) * 2.2, (rand() - 0.5) * 2.2, (rand() - 0.5) * 2.2, 3.4 + rand() * 1.4, 4.4, 16 + rand() * 6, r, g, b, 0.74, 0.9, 0.6));
         }
       } else {
         m.vel.y -= G0 * dt;
