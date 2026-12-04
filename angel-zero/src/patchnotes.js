@@ -3,6 +3,10 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.40', title: 'ULTRA-REALISTIC WATER REFINEMENTS', bullets: [
+    'Upgraded the ocean mesh to 96x128 radial rings with per-wave vertex footprint fading to eliminate mid-range wave aliasing, and added 4-step Gerstner horizontal inversion to waveHeight() for exact crest buoyancy and sea-skimming.',
+    'Added 360-deg atmospheric & solar Mie sky reflections, physical Schlick water Fresnel (F0 = 0.02), and tighter lacy Jacobian storm-crest foam.'
+  ] },
   { version: 'v1.2.39', title: 'REFINED 3D SKY RAYS & MOONLIT SHAFTS', bullets: [
     'Added smooth overscan edge fade and a focused sun-cone energy mask to the occlusion-aware crepuscular sky-ray pass so shafts never pop during rolls or wash out the horizon.',
     'Eliminated foreground ray spill on the cockpit and airframe (< 450 m), added subtle moonlit sky rays in STORM OPS, and aligned 3D storm shafts with the raised cloud deck.'

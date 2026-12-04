@@ -138,16 +138,22 @@ export function createOcean(THREE, env) {
   // re-centred on a 64 m grid around the camera so inner rings (~1.5-3 m) keep crisp
   // 3D wave silhouettes while float64 wrapped phases prevent vertex swimming.
   const OCEAN_SPAN = 116000, OCEAN_SNAP = 64;
-  function buildRadialOceanGeo(RINGS = 64, SEGS = 80) {
+  function buildRadialOceanGeo(RINGS = 96, SEGS = 128) {
     const vertCount = 1 + RINGS * SEGS;
     const pos = new Float32Array(vertCount * 3);
+    const foot = new Float32Array(vertCount);
     const maxR = OCEAN_SPAN * 0.5;
+    let prevRad = 0;
     for (let r = 1; r <= RINGS; r++) {
-      const rad = r === RINGS ? maxR : Math.min(maxR, 1.8 * (Math.pow(1.175, r) - 1));
+      const rad = r === RINGS ? maxR : Math.min(maxR, 1.4 * (Math.pow(1.116, r) - 1));
+      const f = 1.2 * Math.max(0.5, rad - prevRad);
+      prevRad = rad;
       for (let s = 0; s < SEGS; s++) {
         const a = (s / SEGS) * TAU;
-        const idx = (1 + (r - 1) * SEGS + s) * 3;
+        const vIdx = 1 + (r - 1) * SEGS + s;
+        const idx = vIdx * 3;
         pos[idx] = Math.cos(a) * rad; pos[idx + 1] = 0; pos[idx + 2] = Math.sin(a) * rad;
+        foot[vIdx] = f;
       }
     }
     const indices = [];
@@ -165,6 +171,7 @@ export function createOcean(THREE, env) {
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('aFoot', new THREE.BufferAttribute(foot, 1));
     g.setIndex(indices);
     return g;
   }
@@ -208,12 +215,13 @@ export function createOcean(THREE, env) {
   };
   void aniso;
   const NW = waves.length;
-  const ocean = new THREE.Mesh(buildRadialOceanGeo(64, 80), new THREE.ShaderMaterial({
+  const ocean = new THREE.Mesh(buildRadialOceanGeo(96, 128), new THREE.ShaderMaterial({
     uniforms: oceanUniforms,
     vertexShader: `
       #include <common>
       #include <logdepthbuf_pars_vertex>
       #define NW ${NW}
+      attribute float aFoot;
       uniform vec4 uWaveDir[NW]; uniform vec4 uWaveQ[NW]; uniform float uWavePhase[NW];
       uniform float uAmp, uSteep, uDispK, uTime, uChop, uSwell;
       uniform vec2 uOrigin; uniform vec3 uCam, uTerr; uniform sampler2D uDepth;
@@ -235,8 +243,10 @@ export function createOcean(THREE, env) {
             vec2 q = wp.xz - uOrigin;
             vec3 off = vec3(0.0);
             for (int i = 0; i < 4; i++) {
-              vec4 w = uWaveDir[i];
-              float A = w.w * uAmp, QA = uWaveQ[i].x * uSteep;
+              vec4 w = uWaveDir[i]; float L = uWaveQ[i].y;
+              float vFade = 1.0 - smoothstep(L * 0.18, L * 0.5, aFoot);
+              if (vFade <= 0.0) continue;
+              float A = w.w * vFade * uAmp, QA = uWaveQ[i].x * vFade * uSteep;
               float th = w.z * dot(w.xy, q) + uWavePhase[i];
               float s = sin(th), c = cos(th);
               off.x += QA * w.x * c; off.y += A * s; off.z += QA * w.y * c;
@@ -244,8 +254,10 @@ export function createOcean(THREE, env) {
             float tw = uTime * (1.0 + 0.9 * uChop);
             float sw = (1.0 + 0.8 * uChop) * uSwell;
             float k1 = 6.2831853 / 210.0, k2 = 6.2831853 / 118.0;
-            off.y += 0.55 * sw * sin(k1 * dot(normalize(vec2(0.83, 0.56)), wp.xz) - sqrt(9.81 * k1) * tw);
-            off.y += 0.32 * sw * sin(k2 * dot(normalize(vec2(0.38, 0.92)), wp.xz) - sqrt(9.81 * k2) * tw);
+            float sf1 = 1.0 - smoothstep(210.0 * 0.18, 210.0 * 0.5, aFoot);
+            float sf2 = 1.0 - smoothstep(118.0 * 0.18, 118.0 * 0.5, aFoot);
+            off.y += 0.55 * sw * sf1 * sin(k1 * dot(normalize(vec2(0.83, 0.56)), wp.xz) - sqrt(9.81 * k1) * tw);
+            off.y += 0.32 * sw * sf2 * sin(k2 * dot(normalize(vec2(0.38, 0.92)), wp.xz) - sqrt(9.81 * k2) * tw);
             for (int i = 0; i < 4; i++) {
               float age = uRipple[i].z, str = uRipple[i].w;
               if (str <= 0.001 || age > 10.0) continue;
@@ -460,7 +472,11 @@ export function createOcean(THREE, env) {
         // plus the half-res planar reflection of coast, islands, ships and the carrier.
         vec3 R = reflect(-V, N);
         R.y = abs(R.y) + 0.002;
-        vec3 refl = mix(uFog, uSky, smoothstep(-0.08, 0.58, R.y));
+        vec3 zenithC = uSky * vec3(0.72, 0.80, 0.96);
+        vec3 refl = mix(uFog, uSky, smoothstep(-0.04, 0.36, R.y));
+        refl = mix(refl, zenithC, smoothstep(0.32, 0.88, R.y));
+        float rSun = max(dot(R, L), 0.0);
+        refl += uMieCol * (pow(rSun, 6.0) * 0.38 + pow(rSun, 26.0) * 0.52) * uMieK * step(0.0, L.y) * (1.0 - smoothstep(0.18, 0.65, R.y));
         float reflAlpha = 0.0;
         if (uReflOn > 0.5) {
           vec4 rc = uReflMat * vec4(p.x, 0.0, p.y, 1.0);
@@ -473,7 +489,7 @@ export function createOcean(THREE, env) {
             }
           }
         }
-        float fres = (0.06 + 0.94 * pow(1.0 - NdV, 4.2)) * (1.0 - 0.34 * clamp(shoalTurq + seabedVis * 0.5, 0.0, 1.0));
+        float fres = (0.02 + 0.98 * pow(1.0 - NdV, 5.0)) * (1.0 - 0.34 * clamp(shoalTurq + seabedVis * 0.5, 0.0, 1.0));
         float nearObjRefl = reflAlpha * smoothstep(140.0, 25.0, dist) * 0.26;
         float reflMix = clamp(fres + nearObjRefl, 0.0, mix(0.68, 0.92, smoothstep(1500.0, 12000.0, dist)));
         vec3 col = mix(body, refl * 0.96, reflMix);
@@ -492,7 +508,7 @@ export function createOcean(THREE, env) {
         vec3 spec = uSunColor * (sheen * 0.55 + sp + diamond) * sunShadowK * clamp(uGlitter, 0.0, 1.3) * step(0.0, L.y) * mix(1.0, 0.45, wk.g);
 
         // Foam: Jacobian crest mask thresholding the Worley lattice so it stays lacy.
-        float crestFoam = smoothstep(0.62, 0.30, J) * smoothstep(0.15, 0.7, hgt + 0.3);
+        float crestFoam = smoothstep(0.60, 0.28, J) * smoothstep(0.15, 0.72, mix(hgt, vWaveH, 0.5) + 0.3);
         vec4 ft = texture2D(uDetail, q / 9.0 + uFoamOff);
         vec4 ft2 = texture2D(uDetail, q / 3.3 + uFoamOff2);
         float pattern = ft.b * 0.72 + ft2.b * 0.28;
@@ -622,12 +638,22 @@ export function createOcean(THREE, env) {
   const SW1_X = 0.83 / Math.hypot(0.83, 0.56), SW1_Z = 0.56 / Math.hypot(0.83, 0.56), SW1_K = TAU / 210, SW1_W = Math.sqrt(9.81 * SW1_K);
   const SW2_X = 0.38 / Math.hypot(0.38, 0.92), SW2_Z = 0.92 / Math.hypot(0.38, 0.92), SW2_K = TAU / 118, SW2_W = Math.sqrt(9.81 * SW2_K);
   function waveHeight(x, z) {
-    const ox = ocean.position.x, oz = ocean.position.z, a = oceanUniforms.uAmp.value;
+    const ox = ocean.position.x, oz = ocean.position.z, a = oceanUniforms.uAmp.value, st = oceanUniforms.uSteep.value;
     const sw = (1 + 0.8 * oceanUniforms.uChop.value) * oceanUniforms.uSwell.value;
+    const qx0 = x - ox, qz0 = z - oz;
+    let px = qx0, pz = qz0;
+    for (let it = 0; it < 4; it++) {
+      let dx = 0, dz = 0;
+      for (let i = 0; i < NW; i++) {
+        const w = waves[i], c = Math.cos(w.k * (w.dx * px + w.dz * pz) + wavePhase[i]) * w.QA * st;
+        dx += c * w.dx; dz += c * w.dz;
+      }
+      px = qx0 - dx; pz = qz0 - dz;
+    }
     let h = 0;
-    for (let i = 0; i < NW; i++) { const w = waves[i]; h += w.A * a * Math.sin(w.k * (w.dx * (x - ox) + w.dz * (z - oz)) + wavePhase[i]); }
-    h += 0.55 * sw * Math.sin(SW1_K * (SW1_X * x + SW1_Z * z) - SW1_W * waveT);
-    h += 0.32 * sw * Math.sin(SW2_K * (SW2_X * x + SW2_Z * z) - SW2_W * waveT);
+    for (let i = 0; i < NW; i++) { const w = waves[i]; h += w.A * a * Math.sin(w.k * (w.dx * px + w.dz * pz) + wavePhase[i]); }
+    h += 0.55 * sw * Math.sin(SW1_K * (SW1_X * (ox + px) + SW1_Z * (oz + pz)) - SW1_W * waveT);
+    h += 0.32 * sw * Math.sin(SW2_K * (SW2_X * (ox + px) + SW2_Z * (oz + pz)) - SW2_W * waveT);
     return h;
   }
   function waveNormal(x, z, out) {
