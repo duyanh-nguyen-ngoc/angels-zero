@@ -7,520 +7,7 @@
 <link rel="icon" href="data:,">  <!-- no favicon request: keeps the console at zero 404s -->
 
 
-<style>
-  html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:#05080c; font-family:'Rajdhani','Share Tech Mono',monospace; }
-  #gl { position:fixed; inset:0; width:100vw; height:100vh; display:block; touch-action:none; user-select:none; -webkit-user-select:none; }
-  #hud { touch-action:none; }
-  #hud { position:fixed; inset:0; width:100vw; height:100vh; display:block; pointer-events:none; z-index:10; filter: drop-shadow(0 0 2.5px rgba(96, 255, 205, 0.52)) drop-shadow(0 0 7px rgba(72, 230, 190, 0.24)); }
-  #flybyPulse { position:fixed; inset:0; pointer-events:none; z-index:11; opacity:0; }
-  /* Tactical Voice Box: CSS scanlines + a live analyser canvas, no per-frame DOM churn. */
-  #crtBox { --rxCol:#00ff66; position:fixed; left:18px; top:150px; width:196px; height:188px; z-index:11; pointer-events:none;
-    border:1px solid var(--rxCol); background:#010a05; overflow:hidden; box-sizing:border-box;
-    box-shadow:0 0 14px rgba(0,0,0,.55), inset 0 0 18px rgba(0,0,0,.55); transition:opacity .4s linear; }
-  #crtBox[hidden] { display:none; }
-  #crtBox.idle { opacity:.45; }
-  #crtBox.talk { border-color:var(--rxCol); opacity:1; }
-  #crtBox.fade { opacity:.45; }
-  #crtBox.flash { animation:crtStatic .09s steps(3) 1, crtBorder .09s steps(3) 1; }
-  @keyframes crtStatic {
-    0% { filter:brightness(2.6) contrast(1.6); transform:translateX(-2px) }
-    50% { filter:brightness(.3) contrast(2); transform:translateX(2px) }
-    100% { filter:none; transform:none }
-  }
-  @keyframes crtBorder { 50% { border-color:#fff; box-shadow:0 0 20px #fff inset } }
-  #activePortrait { display:block; position:absolute; left:0; top:20px; width:110px; height:104px; object-fit:cover; opacity:0; transition:opacity .22s linear; }
-  #activePortrait[hidden] { display:none; }
-  #activePortrait.crt-on { animation:crtIn .28s ease-out both; }
-  #activePortrait.crt-off { opacity:0; }
-  .crt-scanline { position:absolute; inset:0; pointer-events:none; mix-blend-mode:screen;
-    background:repeating-linear-gradient(0deg, rgba(0,0,0,0.38) 0 1px, transparent 1px 3px);
-    animation:crtRoll 6s linear infinite, crtFlick 0.12s steps(2) infinite; }
-  .crt-tag { position:absolute; left:5px; top:4px; right:5px; pointer-events:none; white-space:nowrap; overflow:hidden;
-    font:11px 'Share Tech Mono',Consolas,monospace; color:var(--rxCol); text-shadow:0 0 5px currentColor; }
-  #crtWave { position:absolute; left:10px; top:128px; width:176px; height:40px; opacity:.95; }
-  #crtSub { position:absolute; left:6px; right:6px; top:172px; height:30px; overflow:hidden;
-    font:12px/1.2 'Share Tech Mono',Consolas,monospace; color:var(--rxCol); text-shadow:0 0 5px currentColor; }
-  @keyframes crtRoll { to { background-position:0 3px } }
-  @keyframes crtFlick { 50% { opacity:.86 } }
-  @keyframes crtIn {
-    0% { transform:translateX(-14px); opacity:0; filter:brightness(2.2) }
-    35% { opacity:1 } 45% { opacity:.3 }
-    60%, 100% { transform:none; opacity:1; filter:none }
-  }
-  /* NVG: dark halo + slight lift keeps green symbology crisp over the green tube image. */
-  body.nvg #hud { filter: drop-shadow(0 0 1.2px rgba(0,0,0,.95)) drop-shadow(0 0 2.5px rgba(0,8,3,.85)) brightness(1.12); }
-  /* Tactical boot progress HUD — live percentage, MB and current loading stage. */
-  #status { position:fixed; z-index:25; left:50%; top:62%; transform:translateX(-50%); width:300px; pointer-events:none;
-    color:#52ff9c; font-family:'Share Tech Mono','Consolas',monospace; text-align:center;
-    opacity:1; transition:opacity 220ms ease; text-shadow:0 0 10px rgba(0,255,110,.55); }
-  #status.done { opacity:0; }
-  #statusTitle { font-size:12px; font-weight:600; letter-spacing:3px; white-space:nowrap; }
-  #statusStage { margin-top:6px; font-size:10px; letter-spacing:2px; opacity:.72; min-height:13px; }
-  #statusBar { margin:9px auto 0; width:260px; height:4px; background:rgba(82,255,156,.14); box-shadow:0 0 10px rgba(82,255,110,.18); }
-  #statusBarFill { width:0%; height:100%; background:#52ff9c; box-shadow:0 0 12px rgba(82,255,156,.65); transition:width 120ms linear; }
-  #status.failed #statusBarFill { background:#ff2e43; box-shadow:0 0 12px rgba(255,46,67,.7); }
-  #status.failed #statusTitle { color:#ff2e43; }
-  #statusSub { margin-top:5px; font-size:10px; line-height:1.45; letter-spacing:.6px; white-space:normal; opacity:.86; }
-  .sw-gpu-notice { position:fixed; z-index:21; left:50%; top:76px; transform:translateX(-50%); pointer-events:none;
-    color:#ffcc33; font:600 11px 'Share Tech Mono','Consolas',monospace; letter-spacing:2px;
-    text-shadow:0 1px 4px #000, 0 0 10px rgba(255,204,51,.45); }
-  .sw-gpu-notice[hidden] { display:none; }
-  #lbOverlay[hidden] { display:none !important; }
-  #ffAttrib { position:fixed; right:14px; bottom:10px; z-index:12; pointer-events:none; font:600 10px 'Share Tech Mono',monospace; letter-spacing:.4px;
-    color:rgba(210,240,230,0.72); text-shadow:0 1px 3px #000, 0 0 8px #000; }
-  #ffAttrib[hidden] { display:none; }
-  #ffSearchRow { pointer-events:auto; display:flex; gap:6px; align-items:center; margin:2px 0 6px; }
-  #ffCityInput { pointer-events:auto; min-width:0; flex:1; padding:3px 6px; background:rgba(0,10,6,.7); border:1px solid rgba(82,255,156,.5); color:#d8ffe8; font:600 11px 'Rajdhani',sans-serif; letter-spacing:.5px; }
-  #ffCityInput::placeholder { color:rgba(210,240,230,.45); }
-
-  /* AC7 Tactical OS Briefing & Pause HUD */
-  #menu {
-    position:fixed; inset:0; z-index:40; display:flex; align-items:center; justify-content:center; padding:16px; box-sizing:border-box;
-    background:radial-gradient(ellipse at 70% 45%, rgba(2,12,18,.18) 0%, rgba(2,8,14,.74) 100%);
-    font-family:'Rajdhani','Share Tech Mono',monospace;
-    opacity:1; translate:0 0;
-    transition:display 0.32s, opacity 0.32s ease-out, translate 0.32s ease-out;
-    transition-behavior:allow-discrete;
-  }
-  @starting-style {
-    #menu { opacity:0; translate:0 10px; }
-  }
-  #menu:where([hidden], [data-closing]) { opacity:0; translate:0 -10px; pointer-events:none; }
-  #menu[hidden] { display:none; }
-  @media (prefers-reduced-motion: reduce) {
-    #menu { translate:none; transition-duration:0.1s; }
-    @starting-style { #menu { translate:none; } }
-    #menu:where([hidden], [data-closing]) { translate:none; }
-  }
-
-  #menu .panel {
-    position:relative; width:min(1180px, 100%); min-width:0; max-height:calc(100vh - 32px); overflow-y:auto; overflow-x:hidden; box-sizing:border-box;
-    padding:20px 24px 18px; color:#d2ffea;
-    background:
-      repeating-linear-gradient(0deg, rgba(82,255,156,.025) 0 1px, transparent 1px 3px),
-      linear-gradient(165deg, rgba(4,16,24,.76), rgba(2,10,16,.84));
-    border:1px solid rgba(82,255,156,.45);
-    box-shadow:0 0 0 1px rgba(82,255,156,.12) inset, 0 24px 64px rgba(0,0,0,.72);
-    clip-path:polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px));
-  }
-  #menu .panel::before, #menu .panel::after {
-    content:""; position:absolute; width:26px; height:26px; pointer-events:none; border-color:#52ff9c; border-style:solid; opacity:.75;
-  }
-  #menu .panel::before { top:0; left:0; border-width:2px 0 0 2px; }
-  #menu .panel::after { bottom:0; right:0; border-width:0 2px 2px 0; }
-
-  #menu .top-bar { display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:10px; border-bottom:1px solid rgba(82,255,156,.28); padding-bottom:10px; margin-bottom:14px; }
-  #menu .eyebrow { font-size:12px; font-weight:600; letter-spacing:3.5px; color:#52ff9c; }
-  #menu h1 { margin:2px 0 0; font-size:clamp(28px, 4.4vw, 44px); line-height:1; letter-spacing:7px; color:#ecfff5; font-weight:700; text-shadow:0 0 18px rgba(82,255,156,.38); }
-  #menu .op { font-size:14px; font-weight:600; letter-spacing:4px; color:#8bffbe; }
-  #menu .tac-tags { display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end; }
-  #menu .tac-tags span { font-size:11px; font-weight:600; letter-spacing:1.4px; padding:3px 8px; border:1px solid rgba(82,255,156,.35); background:rgba(82,255,156,.08); color:#b8ffda; }
-  #menu .tac-tags span.hot { border-color:rgba(255,184,56,.5); background:rgba(255,184,56,.10); color:#ffd27d; }
-
-  #menu .ac7-layout { display:grid; grid-template-columns:minmax(0, .95fr) minmax(0, 1.15fr); gap:14px; margin-bottom:14px; }
-  #menu .sec-box { border:1px solid rgba(82,255,156,.24); background:rgba(2,14,20,.46); padding:12px 14px; min-width:0; }
-  #menu .sec-head { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; font-size:12px; font-weight:700; letter-spacing:2.2px; color:#52ff9c; border-bottom:1px solid rgba(82,255,156,.22); padding-bottom:6px; margin-bottom:10px; }
-  #menu .brief { font-size:14px; font-weight:500; line-height:1.45; color:#bfead4; border-left:2px solid #52ff9c; padding:2px 0 2px 10px; margin:0 0 12px; }
-
-  #menu .preview-row { display:flex; align-items:center; gap:6px; margin-bottom:12px; flex-wrap:wrap; }
-  #menu .preview-lbl { font-size:11px; font-weight:600; letter-spacing:1.8px; color:#7ad6a8; margin-right:auto; }
-  #menu .cam-btn { padding:4px 8px; font-size:11px; font-weight:600; letter-spacing:1.4px; color:#9ce9c1; background:rgba(4,20,26,.65); border:1px solid rgba(82,255,156,.32); transition:background .15s, border-color .15s, color .15s; white-space:nowrap; }
-  #menu .cam-btn:hover { border-color:#52ff9c; color:#ecfff5; }
-  #menu .cam-btn.active { background:rgba(82,255,156,.20); border-color:#52ff9c; color:#ecfff5; box-shadow:0 0 10px rgba(82,255,156,.25) inset; }
-
-  #menu .loadout-card { border:1px solid rgba(82,255,156,.30); background:rgba(0,22,16,.44); padding:10px 12px; }
-  #menu .loadout-title { font-size:12px; font-weight:700; letter-spacing:1.8px; color:#ecfff5; margin-bottom:2px; }
-  #menu .loadout-sub { font-size:11px; font-weight:600; letter-spacing:1.2px; color:#52ff9c; margin-bottom:8px; }
-  #menu .stations { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:6px; }
-  #menu .station { display:flex; justify-content:space-between; align-items:center; gap:6px; padding:4px 7px; background:rgba(82,255,156,.06); border-left:2px solid rgba(82,255,156,.55); font-size:11px; font-weight:600; letter-spacing:.8px; white-space:nowrap; }
-  #menu .station span:first-child { color:#9adbbd; }
-  #menu .station span:last-child { color:#ecfff5; }
-
-  #menu .pause-stats { display:none; grid-template-columns:repeat(2, minmax(0,1fr)); gap:8px; margin-bottom:12px; }
-  #menu .pause-stats.show { display:grid; }
-  #menu .stat-cell { border:1px solid rgba(82,255,156,.32); background:rgba(0,24,18,.55); padding:7px 10px; }
-  #menu .stat-k { font-size:11px; font-weight:600; letter-spacing:2px; color:#7cdcb0; }
-  #menu .stat-v { font-size:20px; font-weight:700; letter-spacing:2px; color:#ecfff5; line-height:1.15; }
-
-  #menu .bind-grid { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); column-gap:14px; row-gap:2px; }
-  #menu .bind { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:6px; font-size:13px; line-height:1.35; padding:4px 0; border-bottom:1px solid rgba(82,255,156,.08); min-width:0; }
-  #menu .bind .k { color:#ffffff; white-space:nowrap; font-weight:600; }
-  #menu .bind .k kbd { display:inline-block; min-width:16px; padding:1px 5px; margin:0 1px; border:1px solid rgba(82,255,156,.55); border-bottom-width:2px; border-radius:2px; background:rgba(82,255,156,.10); color:#ecfff5; font-family:'Share Tech Mono',monospace; font-size:11px; text-align:center; }
-  #menu .bind .a { color:#a8e6c8; text-align:right; font-weight:500; flex:1 1 auto; }
-
-  #menu .action-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; border-top:1px solid rgba(82,255,156,.26); padding-top:12px; }
-  #menu .audio { display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:12px; font-weight:600; letter-spacing:1.6px; color:#9de5c3; }
-  #menu input[type=range] { width:min(140px, 38vw); accent-color:#52ff9c; }
-  #menu button { font-family:inherit; cursor:pointer; }
-  #menu .mute { padding:5px 10px; background:rgba(4,20,26,.7); color:#c8ffe3; border:1px solid rgba(82,255,156,.42); font-size:12px; font-weight:600; letter-spacing:2px; }
-  #menu .mute:hover { border-color:#52ff9c; }
-  #menu .music-btn { color:#52ff9c; box-shadow:0 0 8px rgba(82,255,156,.22) inset; }
-  #menu .music-btn.off { color:#7f9a8c; border-color:rgba(127,154,140,.42); box-shadow:none; }
-  #menu .btns { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-left:auto; }
-  #menu .secondary-btn { display:none; padding:10px 16px; font-size:14px; font-weight:700; letter-spacing:2.4px; color:#ffd27d; background:rgba(40,24,4,.58); border:1px solid rgba(255,184,56,.6); }
-  #menu .secondary-btn.show { display:inline-block; }
-  #menu .secondary-btn:hover { background:rgba(80,44,6,.75); }
-  #menu .launch { padding:10px 24px; font-size:17px; font-weight:700; letter-spacing:3px; color:#03140b; background:#52ff9c; border:none; box-shadow:0 0 22px rgba(82,255,156,.5); clip-path:polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px)); }
-  #menu .launch:hover, #menu .launch:focus-visible { background:#8dffbe; outline:2px solid #ecfff5; outline-offset:2px; }
-  #menu .launch.pulse { animation:launchPulse 1.6s ease-in-out infinite; }
-  @keyframes launchPulse { 0%,100% { box-shadow:0 0 14px rgba(82,255,156,.45); } 50% { box-shadow:0 0 28px rgba(82,255,156,.85); } }
-  #menu .hint { font-size:11px; font-weight:600; letter-spacing:2.4px; color:#6fd6a0; margin-top:8px; text-align:right; }
-
-  #spwRow { margin-bottom: 10px; }
-  /* Hangar row: PILOT RECORD strip + AIRFRAME LIVERY selector (src/profile.js, src/livery.js). */
-  #menu .hangar { display:grid; grid-template-columns:minmax(0, .82fr) minmax(0, 1.28fr); gap:14px; margin-bottom:14px; }
-  #menu .hangar .sec-box { padding:9px 12px; }
-  #menu .hangar .sec-head { margin-bottom:8px; }
-  #menu .record { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:6px; }
-  #menu .rec { border-left:2px solid rgba(82,255,156,.55); background:rgba(82,255,156,.06); padding:3px 8px; min-width:0; }
-  #menu .rec .stat-k { font-size:10px; letter-spacing:1.6px; }
-  #menu .rec .stat-v { font-size:17px; }
-  #menu .rec .stat-v.rank-S { color:#ff3b5c; text-shadow:0 0 10px rgba(255,59,92,.45); }
-  #menu .rec .stat-v.rank-A { color:#ffcc33; }
-  #menu .rec .stat-v.rank-B { color:#52ff9c; }
-  #menu .liveries { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:6px; }
-  #menu .liv { position:relative; display:flex; flex-direction:column; gap:3px; min-width:0; padding:6px 6px 5px; text-align:left;
-    background:rgba(4,20,26,.6); border:1px solid rgba(82,255,156,.28); color:#bfead4; font:inherit; transition:border-color .15s, background .15s; }
-  #menu .liv:not(:disabled):hover { border-color:#52ff9c; background:rgba(16,40,34,.7); }
-  #menu .liv:disabled { cursor:not-allowed; opacity:.72; }
-  #menu .liv.equipped { border-color:#52ff9c; background:rgba(82,255,156,.14); box-shadow:0 0 12px rgba(82,255,156,.28) inset; }
-  #menu .liv .sw { height:16px; border:1px solid rgba(255,255,255,.18); }
-  #menu .liv.locked .sw { filter:grayscale(.65) brightness(.6); }
-  #menu .liv .ln { font-size:11px; font-weight:700; letter-spacing:.6px; line-height:1.15; color:#ecfff5; overflow-wrap:anywhere; }
-  #menu .liv .ls { font-size:9.5px; font-weight:600; letter-spacing:.8px; line-height:1.2; color:#7cdcb0; min-height:23px; }
-  #menu .liv.equipped .ls { color:#52ff9c; }
-  #menu .liv.locked .ls { color:#ffd27d; }
-  @media (max-width: 820px) { #menu .hangar { grid-template-columns:minmax(0, 1fr); } #menu .liveries { grid-template-columns:repeat(2, minmax(0,1fr)); } }
-  /* Short viewports (<= 900 px tall, e.g. 1280x720 / 1366x768): compact briefing so
-     the hangar row and LAUNCH stay on screen without scrolling. */
-  @media (min-width: 821px) and (max-height: 900px) {
-    #menu .panel { padding:14px 20px 12px; }
-    #menu .top-bar { padding-bottom:7px; margin-bottom:9px; }
-    #menu h1 { font-size:clamp(26px, 3.4vw, 34px); }
-    #menu .ac7-layout, #menu .hangar { gap:10px; margin-bottom:9px; }
-    #menu .sec-box { padding:8px 12px; }
-    #menu .sec-head { margin-bottom:6px; padding-bottom:4px; }
-    #menu .brief { font-size:13px; line-height:1.35; margin-bottom:8px; }
-    #menu .preview-row { margin-bottom:8px; }
-    #menu .loadout-card { padding:7px 10px; }
-    #menu .loadout-sub { margin-bottom:0; }
-    #menu .stations { display:none; }
-    #menu .bind { padding:1px 0; font-size:12px; line-height:1.25; }
-    #menu .bind .k kbd { font-size:10px; padding:0 4px; }
-    #menu .record { gap:4px; }
-    #menu .rec { padding:1px 6px; }
-    #menu .rec .stat-k { font-size:9px; letter-spacing:1.2px; }
-    #menu .rec .stat-v { font-size:15px; }
-    #menu .hangar { grid-template-columns:minmax(0, .72fr) minmax(0, 1.38fr); }
-    #menu .liv { padding:5px 5px 4px; }
-    #menu .liv .sw { height:12px; }
-    #menu .liv .ln { font-size:10.5px; letter-spacing:.4px; }
-    #menu .liv .ls { min-height:0; }
-    #menu .op, #menu .hint { display:none; }
-    #menu .bind .a { font-size:11.5px; }
-    #menu .action-bar { padding-top:8px; }
-  }
-
-  /* Sortie debrief overlay. */
-  #debrief { position:fixed; inset:0; z-index:40; display:flex; align-items:center; justify-content:center; padding:16px; box-sizing:border-box;
-    background:radial-gradient(ellipse at center, rgba(0,10,8,.35), rgba(0,6,4,.72)); font-family:'Rajdhani','Share Tech Mono',sans-serif; }
-  #debrief[hidden] { display:none; }
-  #debrief .panel { position:relative; width:min(720px, 100%); max-height:calc(100vh - 32px); overflow-y:auto; overflow-x:hidden; box-sizing:border-box; padding:20px 24px 18px; color:#d2ffea;
-    background:repeating-linear-gradient(0deg, rgba(82,255,156,.025) 0 1px, transparent 1px 3px), linear-gradient(165deg, rgba(4,16,24,.86), rgba(2,10,16,.92));
-    border:1px solid rgba(82,255,156,.45); box-shadow:0 0 0 1px rgba(82,255,156,.12) inset, 0 24px 64px rgba(0,0,0,.72);
-    clip-path:polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px)); }
-  #debrief .eyebrow { font-size:12px; font-weight:600; letter-spacing:3.5px; color:#52ff9c; }
-  #debrief .db-head { display:flex; align-items:center; justify-content:space-between; gap:16px; border-bottom:1px solid rgba(82,255,156,.28); padding-bottom:10px; margin:4px 0 12px; }
-  #debrief h2 { margin:0; font-size:clamp(26px, 4vw, 38px); letter-spacing:6px; color:#ecfff5; text-shadow:0 0 16px rgba(82,255,156,.35); }
-  #debrief.failed h2 { color:#ffb3bd; text-shadow:0 0 16px rgba(255,46,67,.35); }
-  #debrief .db-sub { font-size:13px; font-weight:600; letter-spacing:2.4px; color:#8bffbe; }
-  #debrief.failed .db-sub { color:#ff8a98; }
-  #debrief .db-rank { flex:none; width:84px; height:84px; display:grid; place-items:center; font-size:58px; font-weight:700; line-height:1; border:2px solid currentColor; color:#52ff9c;
-    clip-path:polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background:rgba(82,255,156,.08); }
-  #debrief .db-rank.rank-S { color:#ff3b5c; background:rgba(255,59,92,.12); }
-  #debrief .db-rank.rank-A { color:#ffcc33; background:rgba(255,204,51,.10); }
-  #debrief .db-rank.rank-C { color:#9adbbd; }
-  #debrief .db-flags { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
-  #debrief .db-flags span { font-size:11px; font-weight:700; letter-spacing:1.6px; padding:3px 8px; border:1px solid rgba(255,204,51,.6); background:rgba(255,204,51,.12); color:#ffe08a; }
-  #debrief .db-stats { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:6px; margin-bottom:12px; }
-  #debrief .db-cell { border:1px solid rgba(82,255,156,.3); background:rgba(0,24,18,.55); padding:6px 9px; min-width:0; }
-  #debrief .db-cell .k { font-size:10px; font-weight:600; letter-spacing:1.8px; color:#7cdcb0; }
-  #debrief .db-cell .v { font-size:19px; font-weight:700; letter-spacing:1.5px; color:#ecfff5; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  #debrief .db-unlocks { display:flex; flex-direction:column; gap:6px; margin-bottom:12px; }
-  #debrief .db-unlock { display:flex; align-items:center; gap:10px; padding:8px 10px; border:1px solid #ffcc33; background:linear-gradient(90deg, rgba(255,204,51,.22), rgba(255,204,51,.04));
-    color:#fff2c4; font-size:15px; font-weight:700; letter-spacing:2px; animation:dbGlow 1.4s ease-in-out infinite; }
-  #debrief .db-unlock .sw { flex:none; width:44px; height:18px; border:1px solid rgba(255,255,255,.3); }
-  @keyframes dbGlow { 0%,100% { box-shadow:0 0 6px rgba(255,204,51,.25); } 50% { box-shadow:0 0 18px rgba(255,204,51,.6); } }
-  #debrief .db-btns { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px; border-top:1px solid rgba(82,255,156,.26); padding-top:12px; }
-  #debrief button { font-family:inherit; cursor:pointer; padding:10px 16px; font-size:14px; font-weight:700; letter-spacing:2.4px; color:#c8ffe3; background:rgba(4,20,26,.7); border:1px solid rgba(82,255,156,.5); }
-  #debrief button:hover, #debrief button:focus-visible { border-color:#52ff9c; color:#ecfff5; outline:none; }
-  #debrief button.primary { color:#03140b; background:#52ff9c; border:none; box-shadow:0 0 18px rgba(82,255,156,.45); }
-  #debrief button.equip { color:#1a1000; background:#ffcc33; border:none; box-shadow:0 0 18px rgba(255,204,51,.5); }
-  #debrief button[hidden] { display:none; }
-  #debrief .db-trace { display:flex; flex-direction:column; align-items:center; gap:6px; margin:10px 0 12px; }
-  #debrief .db-trace-head { display:flex; align-items:center; justify-content:space-between; gap:10px; width:min(360px, 100%); font-size:11px; font-weight:700; letter-spacing:1.8px; color:#7cdcb0; }
-  #debrief .db-trace-head button { padding:4px 8px; font-size:11px; letter-spacing:1.4px; }
-  #debrief #dbMap { display:block; width:min(360px, 100%); height:auto; aspect-ratio:1; border:1px solid rgba(82,255,156,.55); background:#010a05; box-sizing:border-box; }
-  #debrief .db-legend { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; font:600 10px 'Share Tech Mono',monospace; letter-spacing:.6px; color:#9adbbd; }
-  #debrief .db-legend span::before { content:'•'; margin-right:4px; }
-  #debrief .db-legend .k::before { color:#00ff66; } #debrief .db-legend .a::before { color:#ffd45a; }
-  #debrief .db-legend .s::before { color:#ffbf3f; } #debrief .db-legend .c::before { color:#5fe8ff; }
-  #debrief .db-legend .n::before { color:#00ff66; }
-  @media (max-width: 620px) { #debrief .db-stats { grid-template-columns:repeat(2, minmax(0,1fr)); } #debrief .db-btns button { flex:1 1 100%; } #debrief .db-rank { width:64px; height:64px; font-size:42px; } }
-
-  /* Wide screens: briefing docked left so the orbiting F-15C frames cleanly on the right. */
-  @media (min-width: 1150px) { #menu { justify-content:flex-start; padding-left:3.5vw; } #menu .panel { width:min(820px, 60vw); } }
-  @media (max-width: 820px) {
-    #menu { padding:10px; }
-    #menu .ac7-layout, #menu .bind-grid { grid-template-columns:minmax(0, 1fr); }
-    #menu .tac-tags { justify-content:flex-start; }
-    #menu .panel { padding:16px 14px; max-height:calc(100vh - 20px); }
-    #menu .sec-box { padding:10px 10px; }
-    #menu h1 { letter-spacing:4px; }
-    #menu .btns { margin-left:0; width:100%; }
-    #menu .launch, #menu .secondary-btn { width:100%; text-align:center; }
-  }
-  /* Desktop briefing stays inside the viewport at 720p and 1080p. */
-  @media (min-width: 821px) {
-    #menu .panel { padding:10px 18px 8px; }
-    #menu .top-bar { padding-bottom:4px; margin-bottom:5px; }
-    #menu h1 { font-size:25px; letter-spacing:5px; }
-    #menu .eyebrow { font-size:10px; }
-    #menu .ac7-layout, #menu .hangar { gap:8px; margin-bottom:6px; }
-    #menu .sec-box { padding:5px 9px; }
-    #menu .sec-head { margin-bottom:4px; padding-bottom:3px; font-size:11px; }
-    #menu .brief { font-size:12px; line-height:1.28; margin-bottom:5px; }
-    #menu .preview-row { margin-bottom:5px; }
-    #menu .bind-grid { column-gap:10px; row-gap:0; }
-    #menu .bind { padding:0; font-size:11.5px; line-height:1.2; }
-    #menu .bind .k kbd { font-size:9.5px; padding:0 3px; }
-    #menu .bind .a { font-size:11px; }
-    #menu .hangar .sec-box { padding:5px 9px; }
-    #menu .liveries { gap:4px; }
-    #menu .liv { padding:3px 5px 2px; gap:1px; }
-    #menu .liv .sw { height:9px; }
-    #menu .liv .ln { font-size:10px; line-height:1.1; }
-    #menu .liv .ls { font-size:9px; min-height:0; line-height:1.1; }
-    #menu .action-bar { padding-top:6px; gap:6px; }
-    #menu .launch { padding:7px 18px; font-size:14px; }
-    #menu .mute { padding:4px 8px; font-size:11px; }
-    #menu .hint { display:none; }
-  }
-  @media (min-width: 821px) and (max-height: 820px) {
-    #menu .panel { padding:3px 12px; }
-    #menu .top-bar { padding-bottom:2px; margin-bottom:3px; }
-    #menu h1 { font-size:21px; letter-spacing:4px; }
-    #menu .eyebrow { display:none; }
-    #menu .tac-tags span { font-size:9px; padding:1px 5px; }
-    #menu .sec-head { font-size:10px; margin-bottom:2px; padding-bottom:2px; }
-    #menu .brief { font-size:10.5px; line-height:1.15; margin-bottom:2px; }
-    #menu .bind { font-size:10.5px; }
-    #menu .bind .a { font-size:10px; }
-    #menu .loadout-card { padding:4px 7px; }
-    #menu .station { padding:2px 5px; font-size:10px; }
-    #menu .liv { padding:2px 4px 1px; }
-    #menu .liv .sw { height:7px; }
-    #menu .liv .ln { font-size:9px; }
-    #menu .liv .ls { display:none; }
-    #menu .action-bar { padding-top:2px; }
-    #menu .launch { padding:4px 12px; font-size:12px; }
-    #menu .mute { padding:3px 6px; font-size:10px; }
-    #menu .station { padding:1px 4px; font-size:9.5px; }
-  }
-  @media (min-width: 821px) and (min-height: 900px) {
-    #menu .brief { font-size:13px; line-height:1.35; }
-    #menu .bind { font-size:12.5px; }
-    #menu .liv { padding:4px 6px 3px; }
-    #menu .liv .ln { font-size:10.5px; }
-  }
-  @media (max-width: 480px) { #menu .stations { grid-template-columns:minmax(0, 1fr); } #menu .bind .k { white-space:normal; } }
-
-  /* Translucent glass pill for the top-right HUD controls button. */
-  #hBadge { position:fixed; z-index:30; top:14px; right:18px; padding:5px 14px; border-radius:999px; cursor:pointer; display:none;
-    background:linear-gradient(180deg, rgba(16,44,32,.72), rgba(6,24,18,.68));
-    border:1px solid rgba(110,255,175,.28); box-shadow:inset 0 1px 0 rgba(255,255,255,.12), 0 2px 10px rgba(0,0,0,.18);
-    color:#c8ffe3; font:600 12px 'Rajdhani','Share Tech Mono',monospace; letter-spacing:2px; text-shadow:0 0 6px rgba(60,255,150,.35);
-    transition:background .15s, border-color .15s; }
-  #hBadge kbd { font:700 10px 'Share Tech Mono',monospace; color:#03140b; background:rgba(82,255,156,.85); padding:0 5px; margin-right:6px; border-radius:6px; }
-  #hBadge:hover { background:linear-gradient(180deg, rgba(200,255,228,.2), rgba(120,255,190,.08)); border-color:rgba(130,255,190,.55); }
-
-  /* Now-playing DOM overlay: the canvas HUD cannot receive clicks. */
-  #bgmWidget { --bgmTop:50px; position:fixed; top:var(--bgmTop); right:12px; z-index:60; padding:5px 8px;
-    font:12px 'Share Tech Mono',monospace; color:#00ff66; background:rgba(0,0,0,.35); border:1px solid #00ff66;
-    pointer-events:auto; user-select:none; white-space:nowrap; }
-  #bgmWidget.dim { opacity:.5; }
-  #bgmWidget .bt { color:#00ff66; }
-  #bgmWidget .bs { color:#ffb000; }
-  #bgmWidget button { font:12px 'Share Tech Mono',monospace; color:#00ff66; background:transparent; border:1px solid rgba(0,255,102,.5);
-    padding:0 5px; margin-left:3px; cursor:pointer; }
-  #bgmWidget button:hover { background:rgba(0,255,102,.15); }
-  #bgmWidget button.on { background:rgba(0,255,102,.25); }
-  #bgmPicker { --bgmTop:50px; position:fixed; top:calc(var(--bgmTop) + 58px); right:12px; z-index:61; display:none;
-    width:370px; max-height:60vh; overflow:auto; padding:8px 10px; background:rgba(0,0,0,.82); border:1px solid #00ff66;
-    color:#00ff66; font:11px 'Share Tech Mono',monospace; pointer-events:auto; }
-  #bgmPicker.open { display:block; }
-  #bgmPicker ul { list-style:none; margin:6px 0 0; padding:0; }
-  #bgmPicker li { padding:2px 4px; cursor:pointer; }
-  #bgmPicker li:hover { background:rgba(0,255,102,.16); }
-  #bgmPicker li.h { color:#ffb000; cursor:default; font-weight:bold; margin-top:5px; }
-  #bgmPicker input { width:222px; font:11px 'Share Tech Mono',monospace; color:#00ff66; background:rgba(0,20,10,.7);
-    border:1px solid rgba(0,255,102,.5); padding:3px 5px; outline:none; user-select:text; -webkit-user-select:text; }
-  #bgmPicker input:focus { border-color:#00ff66; }
-  #bgmPicker button { font:11px 'Share Tech Mono',monospace; color:#00ff66; background:transparent;
-    border:1px solid rgba(0,255,102,.5); padding:3px 6px; margin-left:4px; cursor:pointer; }
-  #bgmPicker button:hover { background:rgba(0,255,102,.15); }
-  #bgmPicker .hint { color:#7d9c8b; font-size:10px; margin-top:6px; }
-  #bgmTrackBar { display:flex; align-items:center; justify-content:space-between; margin-top:8px; padding-top:6px; border-top:1px solid rgba(0,255,102,.3); font-size:10px; color:#ffb000; }
-  #bgmTracks { max-height:190px; overflow-y:auto; margin:5px 0 0; padding:0; list-style:none; border-top:1px solid rgba(0,255,102,.18); }
-  #bgmTracks li { padding:3px 5px; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; border-bottom:1px solid rgba(0,255,102,.08); }
-  #bgmTracks li:hover { background:rgba(0,255,102,.15); }
-  #bgmTracks li.active { background:rgba(0,255,102,.25); color:#fff; font-weight:bold; }
-
-  /* Centered, high-contrast patch-notes modal (above menu + HUD layers). */
-  #patchOverlay { position:fixed; inset:0; z-index:100; display:none; align-items:center; justify-content:center; padding:20px; box-sizing:border-box;
-    background:rgba(8,12,16,.96); pointer-events:auto; }
-  #patchOverlay.open { display:flex; }
-  #patchPanel { position:relative; display:flex; flex-direction:column; width:100%; max-width:680px; max-height:75vh; box-sizing:border-box;
-    background:rgba(8,16,22,.97); border:1px solid rgba(82,255,156,.6);
-    box-shadow:0 24px 80px rgba(0,0,0,.8), 0 0 0 1px rgba(82,255,156,.12) inset;
-    color:#d6ffe9; font:500 14px/1.5 'Rajdhani','Share Tech Mono',monospace; }
-  #patchPanel .patch-head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex:none;
-    padding:14px 18px; border-bottom:1px solid rgba(82,255,156,.32); }
-  #patchPanel h2 { margin:0; font-size:15px; font-weight:700; letter-spacing:2.5px; color:#ecfff5; }
-  #patchBody { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; pointer-events:auto; padding:14px 18px 18px; }
-  #patchPanel h3 { margin:14px 0 5px; font-size:14px; font-weight:700; color:#6fffb2; letter-spacing:1.4px; }
-  #patchPanel h3:first-child { margin-top:0; }
-  #patchPanel ul { margin:0 0 8px; padding-left:20px; }
-  #patchPanel li { margin:0 0 4px; color:#d6ffe9; }
-  #patchPanel .patch-close { flex:none; padding:6px 12px; cursor:pointer; background:rgba(4,20,26,.8);
-    border:1px solid rgba(82,255,156,.55); color:#c8ffe3; font:700 12px 'Rajdhani','Share Tech Mono',monospace; letter-spacing:1.8px; }
-  #patchPanel .patch-close:hover { border-color:#52ff9c; color:#ecfff5; background:rgba(16,48,38,.9); }
-  .tod-btn { background:rgba(4,16,24,.6); border:1px solid rgba(82,255,156,.55); color:#9dffcc; font:600 11px 'Rajdhani','Share Tech Mono',monospace; letter-spacing:1.6px; padding:3px 9px; cursor:pointer; }
-  .tod-btn:hover { background:rgba(16,48,38,.88); color:#e6fff2; }
-
-  /* ==========================================================================
-     BORDERLESS STANDBY HANGAR UI
-     The legacy #menu stays in the DOM (every id + listener intact) but loses all
-     of its chrome; the new controls sit directly over the full-viewport 3D jet.
-     ========================================================================== */
-  #menu, #menu .sec-box, #menu .ac7-layout, #menu .panel {
-    background:none !important; border:0 !important; box-shadow:none !important;
-    backdrop-filter:none !important; clip-path:none !important;
-  }
-  #menu .panel::before, #menu .panel::after { display:none !important; }
-  #menu { pointer-events:none !important; }
-  /* Every legacy panel child stays in the DOM (ids + JS updates intact) but is hidden:
-     only the new borderless HUD over the 3D jet is visible. */
-  #menu .panel > * { display:none !important; }
-  #menu .tac-tags, #loadoutChip, #liveryRow, #spwRow, #launchBtn, #hBadge, #menu .bind-grid { display:none !important; }
-
-  #sbUI { position:fixed; inset:0; z-index:41; pointer-events:none;
-    font-family:'Rajdhani','Share Tech Mono',monospace; color:#F2F5F8;
-    text-shadow:0 1px 4px rgba(0,0,0,0.85); letter-spacing:0.06em; text-transform:uppercase; }
-  #sbUI[hidden] { display:none; }
-  #sbUI button { pointer-events:auto; font-family:inherit; color:inherit; background:none; border:0; cursor:pointer;
-    text-shadow:inherit; letter-spacing:inherit; text-transform:inherit; }
-
-  /* --- | STANDBY | menu (top-left) --- */
-  #sbMenu { position:fixed; left:54px; top:56px; width:300px; }
-  #sbRail { position:absolute; left:0; right:0; top:0; height:34px; pointer-events:none;
-    background:rgba(255,255,255,0.16); box-shadow:inset 3px 0 0 #fff, 0 0 14px rgba(82,255,156,0.22);
-    transition:transform 110ms cubic-bezier(0.2, 0.9, 0.25, 1), opacity 120ms ease; will-change:transform; opacity:0; }
-  .sbTitle { margin:0 0 14px 12px; font-size:26px; font-weight:300; letter-spacing:0.14em; line-height:1.1; }
-  .sbRow { position:relative; display:flex; align-items:center; justify-content:space-between; gap:8px;
-    width:100%; height:34px; padding:0 12px 0 24px; box-sizing:border-box; text-align:left;
-    font-size:18px; line-height:34px; transition:transform 110ms cubic-bezier(0.2, 0.9, 0.25, 1), color 100ms ease; }
-  .sbRow[hidden] { display:none; }
-  .sbRow::before { content:'▷'; position:absolute; left:6px; top:50%; transform:translate(-4px,-50%); font-size:14px; opacity:0; transition:opacity 100ms, transform 110ms cubic-bezier(0.2,0.9,0.25,1); }
-  .sbRow.active { transform:translateX(5px); }
-  .sbRow.active::before { opacity:1; transform:translate(0,-50%); }
-  @keyframes sbFlipR { 0% { opacity:0.2; transform:translateX(12px); color:#52ff9c; } 100% { opacity:0.8; transform:translateX(0); } }
-  @keyframes sbFlipL { 0% { opacity:0.2; transform:translateX(-12px); color:#52ff9c; } 100% { opacity:0.8; transform:translateX(0); } }
-  .sbValFlipR { animation:sbFlipR 135ms cubic-bezier(0.2, 0.9, 0.25, 1); }
-  .sbValFlipL { animation:sbFlipL 135ms cubic-bezier(0.2, 0.9, 0.25, 1); }
-  .sbLabel { flex:0 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .sbValue { flex:0 0 auto; max-width:44%; font-size:12px; opacity:0.8; text-align:right; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-
-  /* --- [ FLIGHT ] roster (top-right) --- */
-  #flightRoster { position:fixed; right:54px; top:56px; text-align:right; }
-  .rosterHead { font-size:15px; margin-bottom:12px; }
-  .rosterEntry { margin-bottom:10px; }
-  .rosterCall { font-size:19px; line-height:1.15; }
-  .rosterSub { font-size:12px; opacity:0.7; line-height:1.2; }
-  .spwBadge { display:inline-block; margin-left:6px; padding:0 5px; font-size:11px; line-height:16px;
-    border:1px solid currentColor; vertical-align:2px; }
-  .rolePill { pointer-events:none; display:inline-block; padding:0 5px; margin-left:3px; border:1px solid currentColor;
-    font-size:11px; line-height:16px; opacity:0.35; }
-  .rolePill.on { opacity:1; color:#00ff66; }
-  .roleBadge { color:#00ff66; }
-  .spwBadge.spw-4AAM { color:#5fe8ff; }
-  .spwBadge.spw-UGB { color:#ffbf3f; }
-  .spwBadge.spw-QAAM { color:#ff4fd8; }
-
-  /* --- [ MISSION BENCHMARK ] (bottom-right) --- */
-  #missionBenchmark { position:fixed; right:54px; bottom:44px; width:240px; }
-  .bmHead { font-size:15px; text-align:right; margin-bottom:12px; }
-  .bmRow { display:flex; align-items:center; justify-content:flex-end; gap:8px; margin-bottom:7px; font-size:12px; }
-  .bmTrack { flex:none; width:140px; height:4px; border:1px solid rgba(255,255,255,0.55); box-sizing:content-box; }
-  .bmFill { height:100%; width:0; background:#F2F5F8; transition:width 0.35s; }
-  #bmRankLine { margin-top:12px; font-size:12px; text-align:right; white-space:nowrap; }
-
-  /* --- description + PC hints + camera toggle (bottom-left) --- */
-  #sbHints { position:fixed; left:54px; bottom:44px; }
-  #sbDesc { font-size:14px; opacity:0.85; margin-bottom:12px; }
-  .hintRow { display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:12px; }
-  .keycap { display:inline-block; padding:1px 5px; border:1px solid rgba(255,255,255,0.6); }
-  #camToggle { margin-left:16px; white-space:nowrap; }
-  .camOpt { padding:0 3px !important; font-size:12px !important; opacity:0.45; }
-  .camOpt.active, .camOpt:hover { opacity:1; }
-
-  /* --- [ CONTROLS & AUDIO ] modal --- */
-  #ctrlOverlay { position:fixed; inset:0; z-index:101; display:none; align-items:center; justify-content:center;
-    padding:20px; box-sizing:border-box; background:rgba(4,8,12,0.9); pointer-events:auto;
-    font-family:'Rajdhani','Share Tech Mono',monospace; color:#F2F5F8;
-    text-shadow:0 1px 4px rgba(0,0,0,0.85); letter-spacing:0.06em; text-transform:uppercase; }
-  #ctrlOverlay.open { display:flex; }
-  #ctrlPanel { position:relative; display:flex; flex-direction:column; width:100%; max-width:720px; max-height:560px;
-    box-sizing:border-box; background:rgba(4,8,12,0.72); border:1px solid rgba(255,255,255,0.18); }
-  .ctrlHead { display:flex; align-items:center; justify-content:space-between; gap:12px; flex:none;
-    padding:12px 16px; border-bottom:1px solid rgba(255,255,255,0.18); }
-  .ctrlHead h2 { margin:0; font-size:15px; font-weight:600; }
-  .ctrlClose { padding:4px 10px !important; border:1px solid rgba(255,255,255,0.4) !important; font-size:12px !important; }
-  #ctrlBody { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:12px 16px; }
-  #ctrlBindHost .bind-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:18px; row-gap:2px; }
-  #ctrlOverlay .bind { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:6px;
-    font-size:12px; line-height:1.35; padding:3px 0; border-bottom:1px solid rgba(255,255,255,0.12); min-width:0; }
-  #ctrlOverlay .bind .k { color:#fff; white-space:nowrap; font-weight:600; }
-  #ctrlOverlay .bind .k kbd { display:inline-block; min-width:16px; padding:1px 5px; margin:0 1px;
-    border:1px solid rgba(255,255,255,0.55); border-radius:2px; font-family:'Share Tech Mono',monospace; font-size:11px; text-align:center; }
-  #ctrlOverlay .bind .a { color:#F2F5F8; opacity:0.8; text-align:right; font-weight:500; flex:1 1 auto; }
-  #ctrlAudioHost .audio { display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:12px; font-weight:600; }
-  #ctrlOverlay input[type=range] { width:140px; accent-color:#F2F5F8; }
-  #ctrlOverlay .mute { padding:4px 8px; border:1px solid rgba(255,255,255,0.4) !important; font-size:12px !important; }
-  #ctrlOverlay .music-btn.off { opacity:0.55; }
-  .ctrlSliderRow { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:8px; font-size:12px; font-weight:600; }
-  .ctrlFoot { flex:none; padding:10px 16px; border-top:1px solid rgba(255,255,255,0.18); font-size:12px; text-align:center; }
-
-  @media (max-width:760px) {
-    #sbMenu { left:16px; top:16px; width:calc(100% - 32px); }
-    #flightRoster { display:none; }
-    #missionBenchmark { right:16px; bottom:96px; width:200px; }
-    .bmTrack { width:110px; }
-    #sbHints { left:16px; right:16px; bottom:16px; }
-    .hintRow { gap:5px; }
-    #camToggle { margin-left:0; }
-    #ctrlBindHost .bind-grid { grid-template-columns:minmax(0,1fr); }
-    #ctrlOverlay { padding:10px; }
-  }
-#photoBar { position:fixed; bottom:18px; left:50%; transform:translateX(-50%); z-index:45; display:none;
-  padding:7px 14px; border-radius:6px; background:rgba(8,14,18,0.72); border:1px solid rgba(95,232,255,0.38);
-  color:#d9f5ff; font:600 12px/1.3 'Share Tech Mono',monospace; letter-spacing:.08em; pointer-events:none; backdrop-filter:blur(6px); white-space:nowrap; }
-#photoFlash { position:fixed; inset:0; z-index:46; background:#fff; opacity:0; pointer-events:none; transition:opacity .22s ease-out; }
-@font-face { font-family:'Rajdhani'; font-style:normal; font-weight:500; font-display:swap; src:url('assets/fonts/rajdhani-500.woff2') format('woff2'); }
-@font-face { font-family:'Rajdhani'; font-style:normal; font-weight:600; font-display:swap; src:url('assets/fonts/rajdhani-600.woff2') format('woff2'); }
-@font-face { font-family:'Rajdhani'; font-style:normal; font-weight:700; font-display:swap; src:url('assets/fonts/rajdhani-700.woff2') format('woff2'); }
-@font-face { font-family:'Share Tech Mono'; font-style:normal; font-weight:400; font-display:swap; src:url('assets/fonts/share-tech-mono-400.woff2') format('woff2'); }
-</style>
+<link rel="stylesheet" href="./styles.css" />
 <link rel="preload" as="font" type="font/woff2" crossorigin href="assets/fonts/share-tech-mono-400.woff2" />
 <link rel="preload" as="font" type="font/woff2" crossorigin href="assets/fonts/rajdhani-600.woff2" />
 <script type="importmap">
@@ -566,7 +53,7 @@
 <link rel="modulepreload" href="./src/noise.js?v=6d065a5a" />
 <link rel="modulepreload" href="./src/nvg.js?v=06217c70" />
 <link rel="modulepreload" href="./src/ocean.js?v=abe9f30b" />
-<link rel="modulepreload" href="./src/patchnotes.js?v=0939dc4c" />
+<link rel="modulepreload" href="./src/patchnotes.js?v=4ca116ba" />
 <link rel="modulepreload" href="./src/profile.js?v=c94b37d6" />
 <link rel="modulepreload" href="./src/profile_sync.js?v=feca3eb4" />
 <link rel="modulepreload" href="./src/radio.js?v=8d5eff09" />
@@ -578,6 +65,8 @@
 <link rel="modulepreload" href="./src/telemetry.js?v=5a0b684b" />
 <link rel="modulepreload" href="./src/terrainpack.js?v=b20438d5" />
 <link rel="modulepreload" href="./src/training.js?v=09136de6" />
+<link rel="modulepreload" href="./src/ui_radio.js?v=cb2912af" />
+<link rel="modulepreload" href="./src/ui_social.js?v=e5bb9afe" />
 <link rel="modulepreload" href="./src/vfx.js?v=9f59578b" />
 <link rel="modulepreload" href="./src/weather.js?v=0d9e06d5" />
 <link rel="modulepreload" href="./src/wetdeck.js?v=287119cf" />
@@ -980,9 +469,11 @@ import { createWeather, WEATHER, WEATHER_ORDER } from './src/weather.js?v=0d9e06
 import { createFreeLook } from './src/freelook.js?v=cc9a66c2';
 import { createCanopyGlass } from './src/canopyglass.js?v=8797546c';
 import { createDamageFX } from './src/damagefx.js';
+import { createSocialUI } from './src/ui_social.js';
+import { createRadioUI } from './src/ui_radio.js';
 import { DIFFICULTY_PRESETS, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from './src/difficulty.js?v=99f3cb09';
 import { SPW, SQUADRON, MODES, ROLES, ROLE_LABELS, loadSPW, saveSPW, loadLivery, saveLivery, loadMode, saveMode, loadRoles, saveRoles } from './src/loadout.js?v=50e8bb23';
-import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=0939dc4c';
+import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=4ca116ba';
 import { RADIO_LINES, RADIO_BY_EVENT, RADIO_SPEAKERS, RADIO_HERO, RADIO_EVENTS } from './src/radioScript.js?v=2f05327f';
 import { createTelemetry, EV, EV_MAX } from './src/telemetry.js?v=5a0b684b';
 import { createRadioQueue } from './src/radioQueue.js?v=26851b63';
@@ -3113,7 +2604,7 @@ function startDebriefMap() {
   dbRAF = requestAnimationFrame(drawDebriefMap);
 }
 function showDebrief(outcome, st, res) {
-  if (!sharedReplay) {
+  if (!socialUI.sharedReplay) {
     document.getElementById('dbSubmitScore').hidden = false;
     dbReplay.textContent = '[ SORTIE AGAIN ]';
   }
@@ -3211,116 +2702,33 @@ function debriefToBriefing() {
 document.getElementById('dbTrace').addEventListener('click', e => { e.stopPropagation(); startDebriefMap(); });
 dbReplay.addEventListener('click', e => {
   e.stopPropagation();
-  if (sharedReplay) { missionId = sharedReplay.meta.mission; saveMission(missionId); sharedReplay = null; debriefToBriefing(); }
+  if (socialUI.sharedReplay) { missionId = socialUI.sharedReplay.meta.mission; saveMission(missionId); socialUI.setSharedReplay(null); debriefToBriefing(); }
   else replaySortie();
 });
 dbEquip.addEventListener('click', e => { e.stopPropagation(); replaySortie(dbEquipId); });
-dbBrief.addEventListener('click', e => { e.stopPropagation(); sharedReplay = null; debriefToBriefing(); });
+dbBrief.addEventListener('click', e => { e.stopPropagation(); socialUI.setSharedReplay(null); debriefToBriefing(); });
 debriefEl.addEventListener('mousedown', e => e.stopPropagation());
 
-/* ---- Social loop: shareable replay links + local/global leaderboard ---- */
-const dbCallsign = document.getElementById('dbCallsign');
-const dbSocialMsg = document.getElementById('dbSocialMsg');
-const lbOverlay = document.getElementById('lbOverlay');
-let sharedReplay = null;
-try { dbCallsign.value = localStorage.getItem('az_callsign') || 'WARDEN-1'; } catch (e) { dbCallsign.value = 'WARDEN-1'; }
-dbCallsign.addEventListener('change', () => {
-  dbCallsign.value = (dbCallsign.value.toUpperCase().replace(/[^A-Z0-9\-_]/g, '') || 'WARDEN-1').slice(0, 14);
-  try { localStorage.setItem('az_callsign', dbCallsign.value); } catch (e) { /* storage unavailable */ }
+/* ---- Social loop + Pilot Save / Cloud Sync (src/ui_social.js) ---- */
+const socialUI = createSocialUI({
+  getMissionId: () => missionId,
+  setMissionId: id => { missionId = id; },
+  getAircraftId: () => AC.id,
+  getCombat: () => combat,
+  getSortie: () => sortie,
+  setAppMode: m => { appMode = m; },
+  sortieStats, getTele: () => tele, EV, MISSIONS, computeRank, showDebrief, dbReplay, dbSubmitScore,
+  onRefresh: () => {
+    try { renderHangar(); } catch (e) { /* not ready yet */ }
+    if (typeof syncSBMenu === 'function') syncSBMenu();
+    if (typeof syncAudioUI === 'function') syncAudioUI();
+    if (typeof syncLoadoutUI === 'function') syncLoadoutUI();
+  },
+  encodeReplay, decodeReplay, buildReplayUrl, submitScore, fetchLeaderboard,
+  exportPilotCode, importPilotCode, collectPilotSnapshot, applyPilotSnapshot,
+  isSyncEnabled, setSyncEnabled, syncNow, getSyncId, setSyncId, setRefreshCallback, DEBUG,
 });
-async function flashSocial(text) {
-  dbSocialMsg.textContent = text;
-  await new Promise(r => setTimeout(r, 2500));
-  if (dbSocialMsg.textContent === text) dbSocialMsg.textContent = '';
-}
-document.getElementById('dbShareBtn').addEventListener('click', async e => {
-  e.stopPropagation();
-  try {
-    const st = sortieStats();
-    const pts = [];
-    for (let i = 0; i < tele.n; i++) pts.push({ x: tele.samples[i * 4], z: tele.samples[i * 4 + 1] });
-    const evs = [];
-    for (let i = 0; i < tele.ne; i++) {
-      const o = i * 4;
-      const kind = ['KILL', 'ACE', 'STRIKE', 'TRAP', 'MISS'][Math.max(0, Math.min(4, Math.round(tele.events[o + 3]) - 1))] || 'KILL';
-      evs.push({ kind, x: tele.events[o], z: tele.events[o + 1], t: tele.events[o + 2] });
-    }
-    const token = await encodeReplay({ callsign: dbCallsign.value || 'WARDEN-1', mission: missionId, aircraft: AC.id,
-      rank: document.getElementById('dbRank').textContent, score: st.score, kills: st.kills, timeS: st.time, outcome: combat.mode === 'FURBALL' ? 'FURBALL' : 'CLEARED' }, pts, evs);
-    const url = buildReplayUrl(token);
-    try { await navigator.clipboard.writeText(url); flashSocial('COPIED REPLAY LINK!'); }
-    catch (err) { window.prompt('COPY REPLAY LINK:', url); }
-    if (DEBUG) console.log('[ANGELS_ZERO] replay link', url);
-  } catch (err) { flashSocial('SHARE FAILED'); }
-});
-document.getElementById('dbSubmitScore').addEventListener('click', async e => {
-  e.stopPropagation();
-  if (!sortie.active && !sharedReplay) { flashSocial('NO SORTIE TO SUBMIT'); return; }
-  const st = sortieStats();
-  const res = await submitScore({ callsign: dbCallsign.value || 'WARDEN-1', mission: missionId, aircraft: AC.id,
-    rank: document.getElementById('dbRank').textContent, score: st.score, kills: st.kills, timeS: st.time, replay: '' });
-  flashSocial(res.ok ? 'SCORE SUBMITTED!' : 'SAVED TO LOCAL BOARD');
-});
-function closeBoard() { lbOverlay.hidden = true; }
-document.getElementById('lbClose').addEventListener('click', e => { e.stopPropagation(); closeBoard(); });
-lbOverlay.addEventListener('click', e => { if (e.target === lbOverlay) closeBoard(); });
-document.getElementById('dbBoardBtn').addEventListener('click', async e => {
-  e.stopPropagation();
-  lbOverlay.hidden = false;
-  document.getElementById('lbTitle').textContent = '[ LEADERBOARD // ' + missionId + ' ]';
-  const rows = document.getElementById('lbRows');
-  rows.textContent = 'LOADING…';
-  const list = await fetchLeaderboard(missionId);
-  // DOM-safe: leaderboard rows come from a public KV store, never from innerHTML.
-  rows.replaceChildren();
-  if (!list.length) {
-    const empty = document.createElement('div');
-    empty.textContent = 'NO SCORES YET — BE THE FIRST.';
-    rows.appendChild(empty);
-  } else {
-    for (let i = 0; i < list.length; i++) {
-      const r = list[i], row = document.createElement('div');
-      row.style.cssText = 'display:flex;gap:10px;border-bottom:1px solid rgba(82,255,156,.18);padding:3px 0';
-      const cell = (text, style) => { const s = document.createElement('span'); s.textContent = text; if (style) s.style.cssText = style; row.appendChild(s); };
-      cell(String(i + 1).padStart(2, '0'));
-      cell(String(r.callsign ?? ''), 'flex:1');
-      cell(r.aircraft === 'F22A' ? 'F-22A' : 'F-15C');
-      cell(String(r.rank ?? ''));
-      cell(String(r.score ?? 0));
-      cell(`${r.kills ?? 0} K`);
-      if (r.replay) {
-        const watch = document.createElement('button');
-        watch.type = 'button'; watch.className = 'lbWatch'; watch.textContent = 'WATCH';
-        watch.addEventListener('click', async () => {
-          const decoded = await decodeReplay(r.replay);
-          if (decoded) { lbOverlay.hidden = true; openSharedReplay(decoded); }
-        });
-        row.appendChild(watch);
-      }
-      rows.appendChild(row);
-    }
-  }
-});
-
-/** Open a decoded shared replay directly into the debrief trace map. */
-function openSharedReplay(r) {
-  if (!r || !r.meta) return;
-  sharedReplay = r;
-  const m = r.meta;
-  if (MISSIONS[m.mission]) missionId = m.mission;
-  const evs = r.events.map(ev => ({ x: ev.x, z: ev.z, t: ev.t,
-    type: ({ KILL: EV.KILL, ACE: EV.ACE_KILL, STRIKE: EV.STRIKE_KILL, TRAP: EV.CARRIER_TRAP, MISS: EV.NEAR_MISS })[ev.kind] || EV.KILL }));
-  tele.load(r.trace, evs);
-  const st = { score: m.score, kills: m.kills, gunsKills: 0, wingsSevered: 0, bridges: 0, aceDown: false,
-    peak: 1, time: m.timeS, phase: 1, brokenWing: false, rankInfo: computeRank({ score: m.score, kills: m.kills, time: m.timeS }, m.outcome) };
-  const res = { rank: m.rank, unlocked: [], newBest: false, newBestRank: false };
-  appMode = 'DEBRIEF';
-  showDebrief(m.outcome === 'FAILED' ? 'FAILED' : 'CLEARED', st, res);
-  document.getElementById('dbTitle').textContent = 'SHARED REPLAY // ' + m.callsign;
-  document.getElementById('dbSub').textContent = `${m.mission} // ${m.aircraft === 'F22A' ? 'F-22A RAPTOR' : 'F-15C EAGLE'} // ${m.score} PTS // ${m.kills} KILLS`;
-  dbReplay.textContent = '[ FLY THIS MISSION ]';
-  dbSubmitScore.hidden = true;
-}
+const { openSharedReplay, closeBoard } = socialUI;
 
 /* Hangar: PILOT RECORD strip + AIRFRAME LIVERY selector ---------------------- */
 const liveryRow = document.getElementById('liveryRow');
@@ -3857,77 +3265,6 @@ function syncCtrlUI() {
 const gpInvertEl = document.getElementById('gpInvert');
 if (gpInvertEl) gpInvertEl.addEventListener('change', e => { if (inputExt) inputExt.setInvert(e.target.checked); });
 sbMusicSlider.addEventListener('input', () => { audio.setMusicVolume(Number(sbMusicSlider.value) / 100); syncCtrlUI(); });
-
-/* ---- Pilot Save & Cloud Sync ---- */
-setRefreshCallback(() => {
-  try { renderHangar(); } catch (e) { /* not ready yet */ }
-  if (typeof syncSBMenu === 'function') syncSBMenu();
-  if (typeof syncAudioUI === 'function') syncAudioUI();
-  if (typeof syncLoadoutUI === 'function') syncLoadoutUI();
-});
-const psMsg = document.getElementById('psMsg');
-function psFlash(text) {
-  psMsg.textContent = text;
-  setTimeout(() => { if (psMsg.textContent === text) psMsg.textContent = ''; }, 2500);
-}
-for (const el of [document.getElementById('psCodeInput')]) {
-  el.addEventListener('mousedown', e => e.stopPropagation());
-  el.addEventListener('keydown', e => e.stopPropagation());
-  el.addEventListener('keyup', e => e.stopPropagation());
-}
-document.getElementById('psSyncId').textContent = 'SYNC ID: ' + getSyncId();
-document.getElementById('psSyncEnabled').checked = isSyncEnabled();
-document.getElementById('psSyncEnabled').addEventListener('change', e => {
-  setSyncEnabled(e.target.checked);
-  psFlash(e.target.checked ? 'AUTO SYNC ON' : 'AUTO SYNC OFF');
-});
-document.getElementById('psCopyCode').addEventListener('click', async e => {
-  e.stopPropagation();
-  const code = await exportPilotCode();
-  try { await navigator.clipboard.writeText(code); psFlash('COPIED!'); }
-  catch (err) { window.prompt('COPY PILOT CODE:', code); }
-});
-document.getElementById('psRestoreCode').addEventListener('click', async e => {
-  e.stopPropagation();
-  const res = await importPilotCode(document.getElementById('psCodeInput').value);
-  psFlash(res.ok ? 'RESTORED ' + res.keys + ' KEYS' : 'FAILED: ' + (res.reason || 'invalid'));
-});
-document.getElementById('psExportJson').addEventListener('click', e => {
-  e.stopPropagation();
-  const blob = new Blob([JSON.stringify(collectPilotSnapshot(), null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob), a = document.createElement('a');
-  a.href = url; a.download = 'angels-zero-pilot.json'; a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-  psFlash('EXPORTED .JSON');
-});
-const psFile = document.createElement('input');
-psFile.type = 'file'; psFile.accept = '.json,application/json'; psFile.style.display = 'none';
-document.body.appendChild(psFile);
-psFile.addEventListener('change', async () => {
-  const f = psFile.files && psFile.files[0];
-  if (!f) return;
-  try {
-    const res = applyPilotSnapshot(JSON.parse(await f.text()));
-    psFlash(res.ok ? 'IMPORTED ' + res.keys + ' KEYS' : 'FAILED: ' + (res.reason || 'invalid'));
-  } catch (err) { psFlash('INVALID FILE'); }
-  psFile.value = '';
-});
-document.getElementById('psImportJson').addEventListener('click', e => { e.stopPropagation(); psFile.click(); });
-document.getElementById('psSyncNow').addEventListener('click', async e => {
-  e.stopPropagation();
-  psFlash('SYNCING…');
-  const res = await syncNow();
-  document.getElementById('psSyncId').textContent = 'SYNC ID: ' + getSyncId();
-  psFlash(res.ok ? 'SYNC COMPLETE' : (res.offline ? 'OFFLINE — LOCAL ONLY' : 'SYNC UNAVAILABLE'));
-});
-document.getElementById('psLinkId').addEventListener('click', e => {
-  e.stopPropagation();
-  const id = window.prompt('ENTER PILOT SYNC ID (AZ-XXXX-XXXX):', getSyncId());
-  if (id && setSyncId(id)) {
-    document.getElementById('psSyncId').textContent = 'SYNC ID: ' + getSyncId();
-    psFlash('ID LINKED');
-  } else if (id) psFlash('INVALID ID');
-});
 
 const AX_X = new THREE.Vector3(1, 0, 0), AX_Y = new THREE.Vector3(0, 1, 0), AX_Z = new THREE.Vector3(0, 0, 1);
 const _dq = new THREE.Quaternion(), _fwd = new THREE.Vector3(), _up = new THREE.Vector3(), _right = new THREE.Vector3();
@@ -4798,230 +4135,28 @@ const ytMusic = createYouTubeMusic({ noBgm: DEBUG && Q.has('nobgm'),
   onToast: txt => hud && hud.setMusicToast && hud.setMusicToast(txt) });
 audio.attachYouTubeMusic(ytMusic);
 if (DEBUG && Q.has('bgm')) audio.setBgmForce(Q.get('bgm'));   // legacy scenario force (debug only)
-/* ---- Tactical Voice Box: DOM state machine driven by the radio queue ---- */
-const crtBox = document.getElementById('crtBox'), activePortrait = document.getElementById('activePortrait');
-const crtTag = document.getElementById('crtTag'), crtSub = document.getElementById('crtSub');
-const crtWave = document.getElementById('crtWave');
-const crtCtx = crtWave.getContext('2d', { willReadFrequently: true });
-activePortrait.onerror = () => { activePortrait.hidden = true; };
-const PORTRAIT = {
-  'AWACS': 'assets/portraits/awacs.webp',
-  'WARDEN-1': 'assets/portraits/warden1.webp',
-  'WARDEN-2': 'assets/portraits/warden2.webp',
-  'WARDEN-3': 'assets/portraits/warden3.webp',
-  'CRIMSON-1': 'assets/portraits/crimson1.webp',
-  'CRIMSON-2': 'assets/portraits/crimson2.webp'
-};
-const portraitImg = {};
-for (const k in PORTRAIT) { const im = new Image(); im.onerror = () => { portraitImg[k].failed = true; }; portraitImg[k] = im; im.src = PORTRAIT[k]; }
-const CH_PORTRAIT = { AWACS: 'AWACS', WARDEN2: 'WARDEN-2', WARDEN3: 'WARDEN-3', CRIMSON: 'CRIMSON-1' };
-let crtFallbackTimer = 0, boxHoldUntil = 0;
-function syncCrtVisible() { crtBox.hidden = appMode !== 'PLAY' || freeFlight.active || !!(typeof mission === 'function' && mission().freeFlight); }
-function clearBox() {
-  boxHoldUntil = 0;
-  crtBox.classList.remove('flash', 'talk', 'fade');
-  crtBox.classList.add('fade');
-  crtTag.textContent = 'COMMS // STANDBY';
-  crtSub.textContent = '';
-  activePortrait.hidden = true; activePortrait.classList.remove('crt-on');
-  crtCtx.clearRect(0, 0, 176, 40);
-}
-function setBox(slot, fallbackSecs, voiced) {
-  if (voiced) boxHoldUntil = performance.now() + Math.max(2600, (slot.dur || 2.6) * 1000);
-  const ch = slot.ch || 'AWACS', cfg = audio.radioCh[ch] || audio.radioCh.DEFAULT;
-  crtBox.style.setProperty('--rxCol', cfg.col);
-  crtTag.textContent = cfg.tag;
-  crtSub.textContent = slot.text || '';
-  crtBox.classList.remove('flash', 'talk', 'fade', 'idle');
-  void crtBox.offsetWidth;
-  crtBox.classList.add('flash');
-  setTimeout(() => { if (crtBox.classList.contains('flash')) { crtBox.classList.remove('flash'); crtBox.classList.add('talk'); } }, 90);
-  const key = CH_PORTRAIT[ch], entry = key && PORTRAIT[key] ? portraitImg[key] : null;
-  if (entry && !entry.failed) {
-    activePortrait.hidden = false; activePortrait.src = PORTRAIT[key];
-    void activePortrait.offsetWidth;
-    activePortrait.classList.remove('crt-on'); activePortrait.classList.add('crt-on');
-  } else activePortrait.hidden = true;
-  clearTimeout(crtFallbackTimer);
-  if (fallbackSecs) crtFallbackTimer = setTimeout(clearBox, fallbackSecs * 1000);
-}
-// Text-only fallback: drives the box with a silent TALK window, no clip, no duck.
-function onWing(text, caption, tint, force = false, hold = 2600) {
-  const rx = audio.radio.rxState;
-  if (rx === 'OPEN' || rx === 'TALK' || rx === 'TAIL' || performance.now() < boxHoldUntil) return;  // never desync a voiced subtitle
-  let key = String(caption || '').toUpperCase();
-  if (key === 'OVERLORD' || key === 'OVERLORD-1') key = 'AWACS';
-  const ch = key === 'AWACS' ? 'AWACS' : /^CRIMSON/.test(key) ? 'CRIMSON'
-    : key === 'WARDEN-2' ? 'WARDEN2' : key === 'WARDEN-3' ? 'WARDEN3' : 'DEFAULT';
-  setBox({ ch, text: text || '', id: '' }, Math.max(1.6, String(text || '').length * 0.055));
-}
-// Only the queue calls radioPlay; it owns timing and the Voice Box lifecycle.
-// Radio is text-only: every line (scripted story beats and reactive callouts) is shown on
-// the CRT subtitle box for its reading time; no recorded voice clips and no speech.
-function radioPlay(slot) {
-  setBox(slot, 0, true);
-  return audio.textLineSecs(slot.line || slot);
-}
-const rq = createRadioQueue(THREE, { audio, onTx: radioPlay, onIdle: clearBox, debug: DEBUG });
-function radioEvent(ev, opts) { if (freeFlight.active || (typeof mission === 'function' && mission().freeFlight)) return false; return rq.say(ev, opts); }
-function radioReset(gap = 0) { rq.clear(gap); clearBox(); audio.stopRadio(0.08); }
-function radioPump() { rq.update(performance.now() / 1000); }
-
-/* ---- Reactive Tactical Radio: 0.5 s telemetry watcher -> audio.generateReactiveLine -> rq ----
-   Edge-detects flight / combat / mission changes, assembles a fresh callout and queues it.
-   Urgent kinds (MISSILE, SAM, WAVE_OFF ...) go in as pri 3 + an alert category, which
-   pre-empts routine chatter in the queue. All watcher state is scalar: zero allocations
-   unless a callout actually fires. */
-const RX_TICK = 0.5;
-const RX_CD = { CAT_LAUNCH: 20, GEAR_UP: 30, SEA_SKIM: 25, LOCK: 9, FOX2: 6, GUN_HITS: 10, SPLASH: 4, SHIP_SUNK: 4, MISSILE: 5, SAM: 8,
-  HULL_LOW: 20, FLARES_OUT: 15, NAVAL_WAVE: 3, BUNKER_DOWN: 10, ACE_MERGE: 60, ACE_LOW: 60, RTB_5K: 30, RTB_2K: 30, AUTOLAND: 15, WIRE: 15, WAVE_OFF: 5, AMBUSH_CLEAR: 10 };
-const RX_URGENT_CAT = { MISSILE: 'MISSILE', SAM: 'MISSILE', WAVE_OFF: 'MISSILE', ACE_MERGE: 'MISSILE', BUNKER_DOWN: 'MISSILE', HULL_LOW: 'DMG', FLARES_OUT: 'DMG' };
-const RXT = { missionId: '', phase: 0, stage: 0, altFt: 0, speedKts: 0, hpPercent: 100, targetClass: 'bandit', targetBrg: 0, targetRangeKm: 0, targetAltFt: 0,
-  incoming: 0, missileBrg: 0, banditsLeft: 0, shipsLeft: 0, shipBrg: 0, threatBrg: 0, threatRangeKm: 0, aceHpPercent: 100 };
-const RXW = { acc: 0, nextOk: Object.create(null), catPh: '', gear: true, kills: 0, ships: -1, fired: 0, gunHits: 0, lock: 'NONE', incoming: 0,
-  ceil: 'CLEAR', climb: false, stage: 0, rtb: false, d5: false, d2: false, al: false, traps: 0, wo: 'IDLE', hullLow: false, flares: -1,
-  skimT: 0, aceMerged: false, aceLow: false, fired_n: 0, log: DEBUG && Q.has('rxradio') };
-const RX_LOG = DEBUG ? [] : null;                            // debug ring of generated lines (headless checks)
-const _rxP = new THREE.Vector3();
+/* ---- Tactical Voice Box + Reactive Tactical Radio (src/ui_radio.js) ---- */
+const radioUI = createRadioUI(THREE, {
+  audio, createRadioQueue, state, combat,
+  getCombatSys: () => combatSys,
+  getMission: () => (typeof mission === 'function' ? mission() : null),
+  getMissionId: () => missionId,
+  getAppMode: () => appMode,
+  getFlightMode: () => flightMode,
+  getSimTime: () => simTime,
+  getSortie: () => sortie,
+  getFreeFlight: () => freeFlight,
+  getCat: () => cat,
+  getAutoland: () => autoland,
+  getWorld: () => world,
+  getWaveoff: () => waveoff,
+  groundLevel, carrierLive, rtbOn, D2R, FT, DEBUG, Q,
+});
+const { rq, syncCrtVisible, clearBox, setBox, onWing, radioPlay, radioEvent, radioReset, radioPump, rxResetWatch, rxTelemetry, rxFire, sayText, updateReactiveRadio, drawCrtWave, RXW, RX_LOG } = radioUI;
 const _vfxOpts = { visible: false, firstPerson: false, engSpool: 1, rain: 0, cloud: 0 };
 const _surfOpts = { pitch: 0, roll: 0, yaw: 0, airbrake: 0, kts: 0, mach: 0, alpha: 0, throttle: 0, afterburner: 0, active: false };
 const _glassOpts = { dt: 0, time: 0, rain: 0, cloud: 0, kts: 0, rollRate: 0, frost: 0, punch: 0, crack: { level: 0, seed: 0 }, soot: 0, sunCol: null, sunK: 0, sky: null, gain: 1, nvg: false, visible: false, flash: 0, cinematic: true };
 const _audioParams = {};
-const rxBrg = p => (Math.atan2(p.x - state.position.x, -(p.z - state.position.z)) / D2R + 360) % 360;
-function rxResetWatch() {
-  RXW.acc = 0; for (const k in RXW.nextOk) RXW.nextOk[k] = 0;
-  RXW.catPh = cat.ph; RXW.gear = !!state.gearDown; RXW.kills = combat.kills || 0; RXW.ships = -1; RXW.fired = combat.playerLaunches || 0;
-  RXW.gunHits = combat.gunHitsP || 0; RXW.lock = combat.lockState || 'NONE'; RXW.incoming = 0; RXW.ceil = 'CLEAR'; RXW.climb = false;
-  RXW.stage = combat.stage || 0; RXW.rtb = false; RXW.d5 = false; RXW.d2 = false; RXW.al = false; RXW.traps = combat.traps || 0;
-  RXW.wo = 'IDLE'; RXW.hullLow = false; RXW.flares = -1; RXW.skimT = 0; RXW.aceMerged = false; RXW.aceLow = false;
-}
-// Generate + queue one reactive callout (also the public entry for scripted call sites).
-function rxFire(kind, force = false) {
-  if (typeof rq === 'undefined') return false;
-  if (!force && simTime < (RXW.nextOk[kind] || 0)) return false;
-  rxTelemetry();
-  const line = audio.generateReactiveLine(kind, RXT);
-  if (!line) return false;
-  RXW.nextOk[kind] = simTime + (RX_CD[kind] || 6);
-  const urgent = line.urgent;
-  const ok = rq.say(line, urgent ? { pri: 3, bypass: true, cat: RX_URGENT_CAT[kind] || 'MISSILE', ch: line.ch } : { pri: 1, cat: 'REACT', ch: line.ch });
-  if (RX_LOG) { RX_LOG.push(kind + (ok ? '' : '(dropped)') + ' | ' + line.caller + ' | ' + line.text); if (RX_LOG.length > 60) RX_LOG.shift(); }
-  if (RXW.log) console.log('[ANGELS_ZERO] rx', kind, ok ? 'queued' : 'dropped', line.caller, '|', line.text);
-  return ok;
-}
-// Fixed text through the same subtitle pipeline (story beats that are not grammar-driven).
-function sayText(caller, text, urgent) {
-  if (typeof rq === 'undefined') return false;
-  const prof = audio.callsigns[caller] || audio.callsigns.AWACS;
-  const line = { id: 'tx_' + caller + '_' + text.length + '_' + (text.charCodeAt(0) || 0), text, ch: prof.ch, caller, textOnly: true, urgent: !!urgent };
-  return rq.say(line, urgent ? { pri: 3, bypass: true, cat: 'MISSILE', ch: prof.ch } : { pri: 2, bypass: true, cat: 'STORY', ch: prof.ch });
-}
-// Live telemetry snapshot into the reused RXT record (no allocations).
-function rxTelemetry() {
-  const T = RXT, P = state.position;
-  T.missionId = missionId; T.phase = combat.missionPhase | 0; T.stage = combat.stage | 0;
-  T.altFt = (state.radalt < 120 ? Math.max(0, state.radalt) : P.y) / FT;   // radar altitude down low (sea-skim), MSL otherwise
-  T.speedKts = (state.speed || 0) * 1.94384; T.hpPercent = Math.max(0, combat.health || 0);
-  const tg = combat.lockTarget || combat.designated;
-  if (tg && tg.pos) {
-    const k = String(tg.type || tg.kind || 'bandit');
-    T.targetClass = k === 'DDG' || k === 'DESTROYER' ? 'destroyer' : k === 'CG' ? 'cruiser' : k === 'CV_FLAG' || k === 'CARRIER' ? 'carrier' : k === 'DRONE' ? 'drone' : k === 'ACE' ? 'Crimson ace' : k;
-    T.targetBrg = rxBrg(tg.pos); T.targetRangeKm = tg.pos.distanceTo(P) / 1000; T.targetAltFt = tg.pos.y / FT;
-  } else { T.targetClass = 'bandit'; T.targetBrg = state.heading || 0; T.targetRangeKm = 0; T.targetAltFt = P.y / FT; }
-  let n = 0, md = Infinity, bandits = 0, bd = Infinity, aceHp = 100;
-  for (const m of combatSys.missiles) {
-    if (!m.active || !m.enemy || !m.target || !m.target.isPlayer) continue;
-    n++; const d = m.mesh.position.distanceToSquared(P); if (d < md) { md = d; T.missileBrg = rxBrg(m.mesh.position); }
-  }
-  for (const e of combatSys.enemies) {
-    if (!e.alive) continue;
-    bandits++; const d = e.pos.distanceToSquared(P);
-    if (d < bd) { bd = d; T.threatBrg = rxBrg(e.pos); T.threatRangeKm = Math.sqrt(d) / 1000; }
-    if (e.aceFlight && e.hpMax) aceHp = Math.min(aceHp, 100 * e.hp / e.hpMax);
-  }
-  let ships = 0, sd = Infinity;
-  for (const t of combatSys.taskForce) {
-    if (!t.alive) continue;
-    ships++; const d = t.pos.distanceToSquared(P); if (d < sd) { sd = d; T.shipBrg = rxBrg(t.pos); }
-  }
-  T.incoming = n; T.banditsLeft = bandits; T.shipsLeft = ships; T.aceHpPercent = aceHp;
-  return T;
-}
-function updateReactiveRadio(dt) {
-  if (appMode !== 'PLAY' || !sortie.active || flightMode !== 'FLY') return;
-  RXW.acc += dt;
-  if (RXW.acc < RX_TICK) return;
-  RXW.acc = 0;
-  const T = rxTelemetry(), W = RXW;
-  // Urgent first: the queue pre-empts routine chatter for these.
-  if (T.incoming > W.incoming) rxFire('MISSILE');
-  W.incoming = T.incoming;
-  const ceilSt = combat.ceil && combat.ceil.st || 'CLEAR';
-  if (missionId === 'CANYON_RUN' && ceilSt !== 'CLEAR' && W.ceil === 'CLEAR') rxFire('SAM');
-  W.ceil = ceilSt;
-  if (!W.hullLow && T.hpPercent < 35 && T.hpPercent > 0) { W.hullLow = true; rxFire('HULL_LOW'); }
-  else if (W.hullLow && T.hpPercent > 50) W.hullLow = false;
-  const fl = combat.flares | 0;
-  if (W.flares > 0 && fl === 0) rxFire('FLARES_OUT');
-  W.flares = fl;
-  const climb = !!(combat.climb && combat.climb.on);
-  if (missionId === 'CANYON_RUN' && climb && !W.climb) rxFire('BUNKER_DOWN');
-  W.climb = climb;
-  if (missionId === 'ACE_DUEL' && !W.aceMerged && T.banditsLeft && T.threatRangeKm < 2.2 && cat.ph !== 'HOLD') { W.aceMerged = true; rxFire('ACE_MERGE'); }
-  if (missionId === 'ACE_DUEL' && !W.aceLow && T.banditsLeft && T.aceHpPercent < 35) { W.aceLow = true; rxFire('ACE_LOW'); }
-  // Launch / flight.
-  if (W.catPh !== 'AIRBORNE' && cat.ph === 'AIRBORNE' && (W.catPh === 'LAUNCH' || W.catPh === 'HOLD')) rxFire('CAT_LAUNCH');
-  W.catPh = cat.ph;
-  const gearDown = !!state.gearDown;
-  if (W.gear && !gearDown && !state.onGround && P_ALT_OK()) rxFire('GEAR_UP');
-  W.gear = gearDown;
-  const overWater = groundLevel(state.position.x, state.position.z) <= 0.5;
-  // Not off the bow after a cat shot, nor around the ship on a recovery: open-ocean skimming only.
-  let nearShip = false;
-  if (carrierLive()) { const ar = combat.ally.root.position; nearShip = Math.hypot(state.position.x - ar.x, state.position.z - ar.z) < 2500; }
-  const skim = overWater && !nearShip && !state.onGround && !autoland.on && state.radalt < 100 * FT && state.speed > 90 && cat.ph !== 'HOLD';
-  W.skimT = skim ? W.skimT + RX_TICK : 0;
-  if (W.skimT >= 1) { W.skimT = -6; rxFire('SEA_SKIM'); }
-  // Combat.
-  const lock = combat.lockState || 'NONE';
-  if (lock === 'LOCK' && W.lock !== 'LOCK') rxFire('LOCK');
-  W.lock = lock;
-  const fired = combat.playerLaunches || 0;                 // player launches only (not wingman / resolved shots)
-  if (fired > W.fired) rxFire('FOX2');
-  W.fired = fired;
-  const hits = combat.gunHitsP || 0;
-  if (hits - W.gunHits >= 3) rxFire('GUN_HITS');
-  W.gunHits = hits;
-  const kills = combat.kills || 0;
-  if (kills > W.kills) rxFire('SPLASH');
-  W.kills = kills;
-  if (W.ships >= 0 && T.shipsLeft < W.ships) rxFire('SHIP_SUNK');
-  W.ships = T.shipsLeft;
-  if (missionId === 'NAVAL_BATTLE' && T.stage > W.stage && !rtbOn()) rxFire('NAVAL_WAVE');
-  W.stage = T.stage;
-  // Recovery milestones.
-  const rtb = rtbOn();
-  if (!rtb) { W.d5 = W.d2 = false; }
-  else {
-    let d = Infinity;
-    if (combat.rtb && combat.rtb.type === 'CARRIER' && carrierLive()) {
-      const a = combat.ally;
-      _rxP.set(0, a.deckY, a.len / 2).applyQuaternion(a.root.quaternion).add(a.root.position);
-      d = Math.hypot(state.position.x - _rxP.x, state.position.z - _rxP.z);
-    } else if (world.runway) {
-      d = Math.hypot(state.position.x - world.runway.x, state.position.z - world.runway.z1);
-    }
-    const agl = state.position.y - groundLevel(state.position.x, state.position.z);   // on an approach, not overflying high
-    if (!W.d5 && d < 5000 && d > 2600 && agl < 1200) { W.d5 = true; rxFire('RTB_5K'); }
-    if (!W.d2 && d < 2000 && d > 400 && agl < 600) { W.d2 = true; rxFire('RTB_2K'); }
-  }
-  if (autoland.on && !W.al) rxFire('AUTOLAND');
-  W.al = !!autoland.on;
-  const traps = combat.traps || 0;
-  if (traps > W.traps) rxFire('WIRE');
-  W.traps = traps;
-}
-function P_ALT_OK() { return state.position.y - groundLevel(state.position.x, state.position.z) > 15; }
 // Text-only radio: voice clips are never downloaded or decoded.
 function preloadRadioOnce() { /* no voice clips */ }
 if (DEBUG && Q.has('radiohero')) {
@@ -5040,28 +4175,7 @@ if (DEBUG && Q.has('radiocrit')) {
   const at = Number(Q.get('radiocrit')) || 3;
   setTimeout(() => radioEvent('ON_NEAR_MISS', { pri: 3, cat: 'MISSILE' }), at * 1000);
 }
-// 30 Hz analyser bars; cleared once on the IDLE transition, never drawn while idle.
-let waveLast = 0, catDiagEnterLogged = false;
-function drawCrtWave(now) {
-  const st = audio.radio.rxState;
-  if (st !== 'OPEN' && st !== 'TALK' && st !== 'TAIL') return;
-  if (now - waveLast < 33.3) return;
-  waveLast = now;
-  const an = audio.radioAnalyser, freq = audio.radioFreq, time = audio.radioTime;
-  if (!an || !freq || !time) return;
-  an.getByteFrequencyData(freq); an.getByteTimeDomainData(time);
-  const cfg = audio.radioCh[(rq.cur && rq.cur.ch) || 'AWACS'] || audio.radioCh.DEFAULT;
-  crtCtx.clearRect(0, 0, 176, 40);
-  crtCtx.fillStyle = cfg.col;
-  for (let b = 0; b < 24; b++) {
-    const v = Math.max(freq[2 + b * 2], freq[3 + b * 2]);
-    const hgt = Math.pow(v / 255, 0.8) * 40;
-    crtCtx.fillRect(b * 7 + 1, 40 - hgt, 6, hgt);
-  }
-  crtCtx.globalAlpha = 0.35; crtCtx.strokeStyle = cfg.col; crtCtx.beginPath();
-  for (let i = 0; i < 128; i++) { const x = i / 127 * 176, y = time[i] / 255 * 40; if (i) crtCtx.lineTo(x, y); else crtCtx.moveTo(x, y); }
-  crtCtx.stroke(); crtCtx.globalAlpha = 1;
-}
+let catDiagEnterLogged = false;
 // Recorded SFX (assets/sfx/): fetch + decode now so they are ready at LAUNCH; failures fall back to procedural DSP.
 function startAudioPreload() {
   audio.preload('assets/sfx/', (done, total) => {
@@ -6999,7 +6113,7 @@ if (DEBUG) {
     get aircraft() { return AC.id; }, get aircraftStats() { return AC; }, get gearPts() { return GEAR_PTS; },
     get reactive() { return { ...audio.reactive, log: RX_LOG ? RX_LOG.slice(-30) : [] }; }, rxFire, sayText, rxTelemetry,
     get autoland() { return autoland; }, autolandPrompt, engageAutoland, finishCarrierTrap, getMusicCtx, get hudPrompt() { return hud.promptText; }, get debrief() { return !debriefEl.hidden; },
-    encodeReplay, decodeReplay, buildReplayUrl, fetchLeaderboard, submitScore, get sharedReplay() { return sharedReplay; },
+    encodeReplay, decodeReplay, buildReplayUrl, fetchLeaderboard, submitScore, get sharedReplay() { return socialUI.sharedReplay; },
     get profileSync() { return { collectPilotSnapshot, applyPilotSnapshot, exportPilotCode, importPilotCode, getSyncId, setSyncId, syncNow, pushCloudProfile, pullCloudProfile }; },
     get training() { return training.state; }, jumpTraining: n => training.jump(n), geocodePlace,
     get inputExt() { return inputExt; }, openSharedReplay,

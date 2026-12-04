@@ -3,6 +3,9 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.45', title: 'ARCHITECTURE CLEANUP WAVE 1', bullets: [
+    'Extracted index.html inline stylesheet into styles.css, shareable replay/leaderboard/cloud-sync UI into src/ui_social.js, and Tactical Voice Box + Reactive Radio watcher into src/ui_radio.js (zero gameplay changes).'
+  ] },
   { version: 'v1.2.44', title: 'DIRECTOR MAP EDITOR & ACCESS GATE', bullets: [
     'Added a paused Three.js orthographic top-down Director Map Editor (/editor) derived directly from authoritative maps, missions, gorge sites, and geography modules.',
     'Includes outliner search, kind layers with counts, atomic snap drag-and-drop, bounded undo/redo, enemy AI aggro/leash/patrol overlays, isolated local draft recovery, and validated proposal export/import.',

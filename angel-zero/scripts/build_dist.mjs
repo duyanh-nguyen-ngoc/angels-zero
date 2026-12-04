@@ -38,7 +38,7 @@ function copyDir(rel, filter) {
 }
 
 // Runtime root files only — no AGENTS.md, PLAN.md, docs/, scripts/ or prototype.
-for (const f of ['index.html', '_headers', '_redirects']) copyFile(f);
+for (const f of ['index.html', 'styles.css', '_headers', '_redirects']) copyFile(f);
 for (const f of fs.readdirSync(ROOT)) if (/^favicon\./i.test(f)) copyFile(f);
 copyDir('src');
 copyDir('editor');
