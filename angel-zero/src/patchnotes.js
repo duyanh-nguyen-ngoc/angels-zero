@@ -3,6 +3,9 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.48', title: 'CARRIER RTB DIRECTION MARKER', bullets: [
+    'Added a dedicated cyan CARRIER RTB direction marker (on-screen diamond + off-screen edge chevron with distance and bearing, plus a compass heading-strip caret) after clearing any carrier mission.'
+  ] },
   { version: 'v1.2.47', title: 'SYSTEMATIC BUG-HUNT FIXES', bullets: [
     'Removed invalid frustumCulled property from PointsMaterial in damagefx.js (eliminating Three.js console warning) and hoisted smoke options to eliminate per-frame heap allocations.',
     'Moved carrier hook-up crew onto the port catapult catwalk clear of Bow Cat 1/2 wings and gated the Fresnel meatball to astern approach trajectories.',

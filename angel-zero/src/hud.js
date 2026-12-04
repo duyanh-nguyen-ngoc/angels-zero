@@ -457,6 +457,13 @@ export function createHUD(THREE, A) {
     ctx.lineWidth = 1; ctx.globalAlpha = 0.7;                 // hairline underscore ticks either side
     ctx.beginPath(); ctx.moveTo(cx - 24, y + 18); ctx.lineTo(cx - 17, y + 18); ctx.moveTo(cx + 17, y + 18); ctx.lineTo(cx + 24, y + 18); ctx.stroke();
     ctx.globalAlpha = 1;
+    if (C.rtb && C.rtb.on && C.rtb.type === 'CARRIER' && C.ally && C.ally.root && !C.dead) {
+      const brg = ((Math.atan2(C.ally.root.position.x - S.position.x, -(C.ally.root.position.z - S.position.z)) * 180 / Math.PI) + 360) % 360;
+      const diff = ((brg - S.heading + 540) % 360) - 180;
+      const bx = cx + Math.max(-w / 2 + 4, Math.min(w / 2 - 4, diff * ppd));
+      glow(ctx, '#38f2ff', 4); ctx.fillStyle = '#38f2ff';
+      ctx.beginPath(); ctx.moveTo(bx, y + 5); ctx.lineTo(bx - 4.5, y + 11.5); ctx.lineTo(bx + 4.5, y + 11.5); ctx.closePath(); ctx.fill();
+    }
     ctx.restore();
   }
 
@@ -2330,11 +2337,49 @@ export function createHUD(THREE, A) {
         ctx.stroke(); ctx.restore();
       }
     }
+    // Carrier RTB direction marker: on-screen diamond or off-screen edge chevron whenever carrier RTB is active.
+    const carrierRtb = !!(C.rtb && C.rtb.on && C.rtb.type === 'CARRIER' && C.ally && C.ally.root && C.ally.root.visible && !C.dead);
+    if (carrierRtb) {
+      _rl.set(C.ally.root.position.x, (C.ally.deckY || 19) + 4, C.ally.root.position.z);
+      const dx = _rl.x - S.position.x, dy = _rl.y - S.position.y, dz = _rl.z - S.position.z;
+      const dist = Math.hypot(dx, dy, dz);
+      const brg = Math.round(((Math.atan2(dx, -dz) * 180 / Math.PI) + 360) % 360) % 360;
+      const brgStr = String(brg).padStart(3, '0');
+      _ov.copy(_rl).project(cam);
+      const onScreen = _ov.z >= -1 && _ov.z <= 1 && Math.abs(_ov.x) <= 0.88 && Math.abs(_ov.y) <= 0.84;
+      const col = '#38f2ff';
+      if (onScreen) {
+        const sx = (_ov.x * 0.5 + 0.5) * HW, sy = (-_ov.y * 0.5 + 0.5) * HH;
+        ctx.save();
+        glow(ctx, col, 6); ctx.strokeStyle = col; ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy - 11); ctx.lineTo(sx + 11, sy); ctx.lineTo(sx, sy + 11); ctx.lineTo(sx - 11, sy);
+        ctx.closePath(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(sx - 6, sy - 14); ctx.lineTo(sx, sy - 19); ctx.lineTo(sx + 6, sy - 14); ctx.stroke();
+        ctx.restore();
+        ctx.font = f(11, true); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        labelText(ctx, 'CARRIER RTB', sx, sy - 27, col, 3);
+        labelText(ctx, `${(dist / 1000).toFixed(1)} KM  ${brgStr}°`, sx, sy + 22, col, 3);
+      } else {
+        let x = _ov.x, y = _ov.y;
+        if (_ov.z > 1) { x = -x; y = -y; }
+        const a = Math.atan2(y, x), ex = HW / 2 + Math.cos(a) * HW * 0.43, ey = HH / 2 - Math.sin(a) * HH * 0.39;
+        const pulse = 0.72 + 0.28 * Math.sin(performance.now() * 0.006);
+        ctx.save(); ctx.translate(ex, ey); ctx.rotate(-a); ctx.globalAlpha = pulse;
+        glow(ctx, col, 6); ctx.fillStyle = col; ctx.beginPath();
+        ctx.moveTo(14, 0); ctx.lineTo(-8, -8); ctx.lineTo(-4, 0); ctx.lineTo(-8, 8); ctx.closePath(); ctx.fill();
+        ctx.restore();
+        const tx = ex - Math.cos(a) * 44, ty = ey + Math.sin(a) * 28;
+        ctx.font = f(11, true); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        labelText(ctx, 'CARRIER RTB', tx, ty - 7, col, 3);
+        labelText(ctx, `${(dist / 1000).toFixed(1)} KM · ${brgStr}°`, tx, ty + 7, col, 3);
+      }
+    }
     // Recovery chevron: nearest of Return Line / carrier / AFB when winchester or damaged.
     const dmg = 100 - C.health;
     const spw0 = SPW[C.spw] || SPW['4AAM'];
     const ammo0 = spw0.wpn === 'AAM4' ? C.aam4 : spw0.wpn === 'BOMB' ? C.bombs : C.qaam;
-    if (((C.missiles === 0 && ammo0 === 0) || dmg > 50) && (!A.ilsVisible || A.ilsVisible())) {
+    if (!carrierRtb && ((C.missiles === 0 && ammo0 === 0) || dmg > 50) && (!A.ilsVisible || A.ilsVisible())) {
       const col = dmg > 50 ? AMBER : '#5fe8ff';
       let best = null, bd = Infinity;
       const consider = (p, name) => {
