@@ -3328,7 +3328,13 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
   function activateECM() {
     if (C.mcfg && C.mcfg.freeFlight) return false;
     if (!env.isReady() || C.dead || C.ecmState !== 'READY') {
-      if (C.ecmState === 'RECHARGE') say(`ECM RECHARGING — ${C.ecmT.toFixed(1)} S`, 0.9, '#ffbf3f');
+      if (C.ecmState === 'RECHARGE') {
+        if (!drainingBuf && env.isReady() && !C.dead && C.ecmT <= INPUT_BUFFER_S) {
+          inputBuf.ecm = INPUT_BUFFER_S;
+          return false;
+        }
+        say(`ECM RECHARGING — ${C.ecmT.toFixed(1)} S`, 0.9, '#ffbf3f');
+      }
       return false;
     }
     C.ecmState = 'ACTIVE'; C.ecmT = ECM_ON;
@@ -4043,6 +4049,10 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     if (w === 'QAAM') return fireQAAM();
     return fireMissile();
   }
+  const INPUT_BUFFER_S = 0.14;
+  const inputBuf = { fire: 0, flare: 0, chaff: 0, ecm: 0, fireConsumed: 0, flareConsumed: 0, chaffConsumed: 0, ecmConsumed: 0 };
+  let drainingBuf = false;
+  function clearInputBuffer() { inputBuf.fire = inputBuf.flare = inputBuf.chaff = inputBuf.ecm = 0; }
   function fireSelected() {
     if (C.mcfg && C.mcfg.freeFlight) return false;
     if (gunsOnly()) {                                        // weapon-fire handler hard block
@@ -4061,7 +4071,9 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
         return true;
       }
     }
-    return fireNow(C.weapon);
+    const ok = fireNow(C.weapon);
+    if (!ok && !drainingBuf && env.isReady() && !C.dead) inputBuf.fire = INPUT_BUFFER_S;
+    return ok;
   }
   function pickleUp() { if (C.ccrpArmed) { C.ccrpArmed = false; say('CCRP SAFE', 0.9, '#ffbf3f'); } }
   function dropBomb() {
@@ -4261,7 +4273,12 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
   const CHAFF_CD = 0.5, CHAFF_RECHARGE = 10, CHAFF_LIFE = 4.5, CHAFF_DECOY_RANGE = 900;
   function dispenseFlares() {
     if (C.mcfg && C.mcfg.freeFlight) return false;
-    if (!env.isReady() || C.dead || C.flares <= 0 || flareCD > 0) return false;
+    if (!env.isReady() || C.dead || C.flares <= 0 || flareCD > 0) {
+      if (!drainingBuf && env.isReady() && !C.dead && (flareCD > 0 || (C.flares <= 0 && flareRecharge > 0 && flareRecharge <= INPUT_BUFFER_S))) {
+        inputBuf.flare = INPUT_BUFFER_S;
+      }
+      return false;
+    }
     C.flares--; flareCD = 0.45; flareSalvo++;
     if (C.flares < FLR_MAX && flareRecharge <= 0) flareRecharge = FLR_RECHARGE;
     const right = new THREE.Vector3(1, 0, 0).applyQuaternion(S.quaternion), up = new THREE.Vector3(0, 1, 0).applyQuaternion(S.quaternion);
@@ -4287,7 +4304,12 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
   // seekers inside 900 m (one roll per cloud per missile).
   function dispenseChaff() {
     if (C.mcfg && C.mcfg.freeFlight) return false;
-    if (!env.isReady() || C.dead || C.chaff <= 0 || chaffCD > 0) return false;
+    if (!env.isReady() || C.dead || C.chaff <= 0 || chaffCD > 0) {
+      if (!drainingBuf && env.isReady() && !C.dead && (chaffCD > 0 || (C.chaff <= 0 && chaffRecharge > 0 && chaffRecharge <= INPUT_BUFFER_S))) {
+        inputBuf.chaff = INPUT_BUFFER_S;
+      }
+      return false;
+    }
     C.chaff--; chaffCD = CHAFF_CD;
     if (C.chaff < C.chaffMax && chaffRecharge <= 0) chaffRecharge = CHAFF_RECHARGE;
     const p = DISPENSERS[0].clone().applyQuaternion(S.quaternion).add(S.position);
@@ -5853,7 +5875,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     if (!C.weaponsLock.msl) rearm('msl');
     if (!C.weaponsLock.spw) rearm('bomb');
     for (const st of stores.msl) st.aamHidden = false;
-    ripple.length = 0; aamRack = 0; flareRecharge = 0;
+    ripple.length = 0; aamRack = 0; flareRecharge = 0; clearInputBuffer();
     chaff.length = 0; chaffCD = 0; chaffRecharge = 0; C.chaff = C.chaffMax; C.notchT = 0;
     Object.assign(C, { bombs: stores.bomb.length, bombReload: 0, flares: FLR_MAX, aam4: AAM4_MAX, aam4Reload: 0, qaam: QAAM_MAX, qaamReload: 0, ammo: GUN_MAX, missiles: MSL_MAX,
       reload: 0, missileReload: 0, gunHeat: 0, gunOverheat: false, engineOut: null, engineFire: false, hydraulic: false, health: 100, hitFlash: 0 });
@@ -5873,7 +5895,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     Object.assign(C, { comboMult: 1, comboTimer: 0, dangerClose: false, dangerMult: 1, styleFeed: [] });
     Object.assign(C, { bombs: stores.bomb.length, bombReload: 0, flares: FLR_MAX, ccip: null, aam4: AAM4_MAX, aam4Reload: 0, qaam: QAAM_MAX, qaamReload: 0, ecmState: 'READY', ecmT: 0 });
     for (const st of stores.msl) st.aamHidden = false;
-    ripple.length = 0; aamRack = 0; disarmSeeker(null); setMulti([]);
+    ripple.length = 0; aamRack = 0; disarmSeeker(null); setMulti([]); clearInputBuffer();
     Object.assign(C, { gunHeat: 0, gunOverheat: false, engineOut: null, engineFire: false, hydraulic: false, ccrpArmed: false, crackLevel: 0, crackSeed: 0, mfdGlitch: 0 });
     C.zones.L_WING = C.zones.R_WING = C.zones.L_FUSE = C.zones.R_FUSE = C.zones.TAIL = 0;
     resetEngines();
@@ -6132,13 +6154,37 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     }
     updateMissiles(dt, playerActive);
     updateBombs(dt); updateRings(dt); updateChaff(dt); updateFlares(dt);
-    updateRipple(dt); updateECM(dt); updateRWR(playerActive && !C.playerSafe);   // safe: RWR scope clears
+    updateRipple(dt); updateECM(dt);
+    drainInputBuffer(dt, playerActive);
+    updateRWR(playerActive && !C.playerSafe);   // safe: RWR scope clears
     if (playerActive) updateCCIP(); else C.ccip = null;
     updateStyle(dt, playerActive);
 
     for (const f of flashes) { if (f.t > 0) { f.t -= dt; f.l.intensity = Math.max(0, f.t) * 900; } else f.l.intensity = 0; }
     fire.update(dt); smoke.update(dt);
     lastPlayerPos.copy(S.position); lastPlayerValid = playerActive;
+  }
+
+  function drainInputBuffer(dt, playerActive) {
+    if (!playerActive || C.dead) { clearInputBuffer(); return; }
+    drainingBuf = true;
+    if (inputBuf.fire > 0) {
+      inputBuf.fire = Math.max(0, inputBuf.fire - dt);
+      if (fireSelected()) { inputBuf.fire = 0; inputBuf.fireConsumed++; }
+    }
+    if (inputBuf.flare > 0) {
+      inputBuf.flare = Math.max(0, inputBuf.flare - dt);
+      if (dispenseFlares()) { inputBuf.flare = 0; inputBuf.flareConsumed++; }
+    }
+    if (inputBuf.chaff > 0) {
+      inputBuf.chaff = Math.max(0, inputBuf.chaff - dt);
+      if (dispenseChaff()) { inputBuf.chaff = 0; inputBuf.chaffConsumed++; }
+    }
+    if (inputBuf.ecm > 0) {
+      inputBuf.ecm = Math.max(0, inputBuf.ecm - dt);
+      if (activateECM()) { inputBuf.ecm = 0; inputBuf.ecmConsumed++; }
+    }
+    drainingBuf = false;
   }
 
   // Ocean Kelvin wakes: write moving vessels (allied carrier + live surface ships) into
@@ -6504,6 +6550,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
           ccrp: C.ccrp ? { along: Math.round(C.ccrp.along), cross: Math.round(C.ccrp.cross), ttr: +C.ccrp.ttr.toFixed(1), rng: Math.round(C.ccrp.range) } : null,
           armed: !!C.ccrpArmed, rel: C.ccrpRelease || null },
         dmg: { pct: Math.round(100 - C.health), hyd: !!C.hydraulic, out: C.engineOut || null, fire: !!C.engineFire, crack: C.crackLevel, seed: C.crackSeed, zones: { ...C.zones } },
+        inputBuf: { ...inputBuf },
         dmgTrails: env.dmgTrails && env.dmgTrails.stats ? env.dmgTrails.stats : { active: 0, peak: 0 },
         eng: { L: C.engL, R: C.engR, side: C.engSide, fireT: +C.fireT.toFixed(1), relightT: +C.relightT.toFixed(2), used: C.relightUsed, result: C.relightResult, p: +(C.relightP || 0).toFixed(2), armed: C.fireArmed },
         zone: { sector: C.sector ? C.sector.code : null, terrainBreaks: C.terrainBreaks || 0, baseHits: C.baseHits || 0, baseKills: C.baseKills || 0,

@@ -3,6 +3,9 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.49', title: 'COMBAT INPUT BUFFERING', bullets: [
+    'Added a zero-allocation 140 ms input buffer for missile/SPW pickle, flares, chaff, and ECM so inputs pressed just before a cooldown or recharge completes fire on the exact ready frame.'
+  ] },
   { version: 'v1.2.48', title: 'CARRIER RTB DIRECTION MARKER', bullets: [
     'Added a dedicated cyan CARRIER RTB direction marker (on-screen diamond + off-screen edge chevron with distance and bearing, plus a compass heading-strip caret) after clearing any carrier mission.'
   ] },
