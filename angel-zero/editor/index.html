@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>ANGELS ZERO // Director Map Editor</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "../vendor/three/build/three.module.min.js",
+        "three/addons/": "../vendor/three/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --bg: #07101b;
+      --panel: #0c1826;
+      --panel2: #102033;
+      --border: #1e3a5f;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --ok: #22c55e;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; height: 100%; background: var(--bg); color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px; overflow: hidden;
+    }
+    #shell {
+      display: grid;
+      grid-template-rows: auto auto 1fr auto;
+      height: 100vh;
+    }
+    #topbar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+      padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--border);
+    }
+    #lifecycleBar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 4px 12px; background: #091422; border-bottom: 1px solid var(--border);
+      font-size: 11px; color: var(--muted);
+    }
+    .badge-draft {
+      padding: 2px 8px; border-radius: 4px; font-weight: 700; letter-spacing: 0.06em;
+      background: rgba(245, 158, 11, 0.16); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.45);
+    }
+    button, select, input {
+      background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 4px; padding: 5px 8px; font: inherit;
+    }
+    button { cursor: pointer; }
+    button:hover:not(:disabled) { border-color: var(--accent); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-danger { border-color: rgba(239, 68, 68, 0.5); color: #fca5a5; }
+    .btn-primary { background: #0369a1; border-color: #0ea5e9; color: #fff; font-weight: 700; }
+    #workspace {
+      display: grid; grid-template-columns: 280px 1fr 310px; min-height: 0;
+    }
+    aside {
+      background: var(--panel); overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 12px;
+    }
+    #leftPane { border-right: 1px solid var(--border); }
+    #rightPane { border-left: 1px solid var(--border); }
+    h2 {
+      margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent);
+    }
+    .sec { border-bottom: 1px solid rgba(30, 58, 95, 0.65); padding-bottom: 10px; }
+    #viewportWrap { position: relative; min-width: 0; min-height: 0; background: #050b13; }
+    #viewport { width: 100%; height: 100%; touch-action: none; }
+    #legend {
+      position: absolute; left: 10px; bottom: 10px; display: flex; flex-wrap: wrap; gap: 10px;
+      padding: 6px 10px; border-radius: 6px; background: rgba(7, 16, 27, 0.88);
+      border: 1px solid var(--border); font-size: 11px;
+    }
+    .leg-item { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+    .layer-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 0;
+    }
+    .layer-row label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    .cnt { color: var(--muted); font-size: 11px; }
+    #outlinerList { display: flex; flex-direction: column; gap: 4px; max-height: 44vh; overflow-y: auto; }
+    .ent-btn {
+      text-align: left; padding: 6px 8px; border-radius: 4px; background: rgba(16, 32, 51, 0.7);
+      border: 1px solid transparent; display: flex; flex-direction: column; gap: 2px;
+    }
+    .ent-btn.active { border-color: var(--accent); background: rgba(56, 189, 248, 0.14); }
+    .ent-sub { font-size: 10px; color: var(--muted); }
+    .field { display: grid; grid-template-columns: 118px 1fr; align-items: center; gap: 6px; margin-bottom: 6px; }
+    .field label { color: var(--muted); font-size: 11px; }
+    .ro { color: #cbd5e1; background: rgba(7, 16, 27, 0.7); padding: 4px 6px; border-radius: 4px; border: 1px solid #162a44; word-break: break-all; }
+    #wpList { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+    .wp-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 4px; }
+    #statusBar {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 6px 12px; background: var(--panel); border-top: 1px solid var(--border); font-size: 11px;
+    }
+    #statusMsg.error { color: #fca5a5; }
+    #statusMsg.ok { color: #86efac; }
+    #resetModal {
+      position: fixed; inset: 0; background: rgba(4, 9, 16, 0.78); display: none;
+      place-items: center; z-index: 40;
+    }
+    #resetModal.open { display: grid; }
+    .modal-card {
+      width: min(380px, 92vw); padding: 18px; background: var(--panel);
+      border: 1px solid var(--border); border-radius: 8px;
+    }
+    @media (max-width: 960px) {
+      html, body { overflow: auto; }
+      #shell { height: auto; min-height: 100vh; }
+      #workspace { grid-template-columns: 1fr; grid-template-rows: auto 52vh auto; }
+      #leftPane { border-right: 0; border-bottom: 1px solid var(--border); }
+      #rightPane { border-left: 0; border-top: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+  <div id="shell">
+    <header id="topbar">
+      <strong>ANGELS ZERO // DIRECTOR</strong>
+      <label>Theatre
+        <select id="theatreSel"></select>
+      </label>
+      <button id="fitAllBtn" type="button" title="Shortcut: F">Fit All (F)</button>
+      <label>Zone
+        <select id="zoneSel"></select>
+      </label>
+      <button id="fitZoneBtn" type="button">Fit Zone</button>
+      <label>Snap
+        <select id="snapSel">
+          <option value="0">Off</option>
+          <option value="25">25 m</option>
+          <option value="100" selected>100 m</option>
+          <option value="250">250 m</option>
+          <option value="500">500 m</option>
+        </select>
+      </label>
+      <button id="undoBtn" type="button">Undo</button>
+      <button id="redoBtn" type="button">Redo</button>
+      <button id="exportBtn" type="button" class="btn-primary">Export Proposal</button>
+      <button id="importBtn" type="button">Import Draft</button>
+      <input id="importFile" type="file" accept="application/json,.json" hidden />
+      <button id="resetBtn" type="button" class="btn-danger">Reset Draft</button>
+      <form method="POST" action="/editor/logout" style="margin-left:auto">
+        <button id="logoutBtn" type="submit">Logout</button>
+      </form>
+    </header>
+
+    <div id="lifecycleBar">
+      <span class="badge-draft" id="draftBadge">DRAFT ONLY — DOES NOT MUTATE LIVE GAMEPLAY</span>
+      <span id="lifecycleText">production source -&gt; editor document -&gt; isolated draft -&gt; validated export -&gt; reviewed source integration</span>
+    </div>
+
+    <main id="workspace">
+      <aside id="leftPane">
+        <div class="sec">
+          <h2>Kind Layers</h2>
+          <div id="layersList"></div>
+        </div>
+        <div class="sec" style="border-bottom:0">
+          <h2>Outliner</h2>
+          <input id="searchInput" type="search" placeholder="Filter label, sourceId, zone..." style="width:100%;margin-bottom:8px" />
+          <div id="outlinerList"></div>
+        </div>
+      </aside>
+
+      <section id="viewportWrap">
+        <div id="viewport"></div>
+        <div id="legend">
+          <label class="leg-item"><input type="checkbox" data-ov="facing" checked /><span class="dot" style="background:#38bdf8"></span>Facing</label>
+          <label class="leg-item"><input type="checkbox" data-ov="aggro" checked /><span class="dot" style="background:#f59e0b"></span>Aggro</label>
+          <label class="leg-item"><input type="checkbox" data-ov="leash" checked /><span class="dot" style="background:#ef4444"></span>Leash</label>
+          <label class="leg-item"><input type="checkbox" data-ov="patrol" checked /><span class="dot" style="background:#22c55e"></span>Patrol</label>
+          <label class="leg-item"><input type="checkbox" data-ov="path" checked /><span class="dot" style="background:#a855f7"></span>Gate Path</label>
+        </div>
+      </section>
+
+      <aside id="rightPane">
+        <h2>Inspector</h2>
+        <div id="inspectorBody">Select an entity in the viewport or outliner.</div>
+      </aside>
+    </main>
+
+    <footer id="statusBar">
+      <span id="statusMsg">Loaded production source.</span>
+      <span id="diffStats">0 pending diffs</span>
+    </footer>
+  </div>
+
+  <div id="resetModal" role="dialog" aria-modal="true" aria-labelledby="resetTitle">
+    <div class="modal-card">
+      <h2 id="resetTitle" style="color:#fca5a5">Reset Isolated Draft?</h2>
+      <p style="color:#cbd5e1;line-height:1.45">This clears all local draft edits for the current theatre and reloads the authoritative production source.</p>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
+        <button id="resetCancelBtn" type="button">Cancel</button>
+        <button id="resetConfirmBtn" type="button" class="btn-danger">Confirm Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

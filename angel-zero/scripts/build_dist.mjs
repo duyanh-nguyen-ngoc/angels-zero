@@ -41,6 +41,7 @@ function copyDir(rel, filter) {
 for (const f of ['index.html', '_headers', '_redirects']) copyFile(f);
 for (const f of fs.readdirSync(ROOT)) if (/^favicon\./i.test(f)) copyFile(f);
 copyDir('src');
+copyDir('editor');
 copyDir('vendor');
 // Raw Sketchfab sources and build reports are dev-only; the four GLBs referenced
 // by index.html / src/*.js are kept (verified by grep before this list was made).
@@ -123,5 +124,21 @@ if (esbuild) {
   out = out.replace(/<!-- MODULEPRELOAD:START -->[\s\S]*?<!-- MODULEPRELOAD:END -->/, '');
   fs.writeFileSync(path.join(DIST, 'index.html'), out);
   console.log(`[DIST] bundled app.${mainHash}.js + src/terrain_worker.${workerHash}.js`);
+
+  // Bundle editor/app.js into dist/editor/app.<hash>.js and drop raw unbundled editor JS.
+  const editorOut = await esbuild.build({
+    entryPoints: [path.join(ROOT, 'editor', 'app.js')], bundle: true, write: false,
+    format: 'esm', minify: true, platform: 'browser', target: 'es2022', plugins: [alias], logLevel: 'silent'
+  });
+  const editorCode = editorOut.outputFiles[0].text;
+  const editorHash = sha8(editorCode);
+  fs.writeFileSync(path.join(DIST, 'editor', `app.${editorHash}.js`), editorCode);
+  for (const f of fs.readdirSync(path.join(DIST, 'editor'))) {
+    if (f.endsWith('.js') && f !== `app.${editorHash}.js`) fs.rmSync(path.join(DIST, 'editor', f));
+  }
+  const edHtmlPath = path.join(DIST, 'editor', 'index.html');
+  const edHtml = fs.readFileSync(edHtmlPath, 'utf8').replace('./app.js', `./app.${editorHash}.js`);
+  fs.writeFileSync(edHtmlPath, edHtml);
+  console.log(`[DIST] bundled editor/app.${editorHash}.js`);
 }
 console.log('[DIST] done -> ' + DIST);

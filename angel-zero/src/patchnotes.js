@@ -3,6 +3,11 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.44', title: 'DIRECTOR MAP EDITOR & ACCESS GATE', bullets: [
+    'Added a paused Three.js orthographic top-down Director Map Editor (/editor) derived directly from authoritative maps, missions, gorge sites, and geography modules.',
+    'Includes outliner search, kind layers with counts, atomic snap drag-and-drop, bounded undo/redo, enemy AI aggro/leash/patrol overlays, isolated local draft recovery, and validated proposal export/import.',
+    'Added fail-closed Cloudflare Pages middleware (/editor/*) enforcing exact IP allowlisting, constant-time passphrase verification, and IP-bound HMAC-SHA256 HttpOnly Strict cookies.'
+  ] },
   { version: 'v1.2.43', title: 'DYNAMIC BATTLE DAMAGE & COCKPIT DISTRESS', bullets: [
     'Added localized airframe damage zones with exterior scorch/burn decals, trailing oil smoke, wing fuel-vapor wisps, and slipstream sparks in external views (flight physics unchanged).',
     'Added peripheral canopy oil/soot streaks, F-15C/F-22A MFD power dips, scanline glitches, and zone-damage planform readouts, plus first-person cockpit electrical sparks.',
