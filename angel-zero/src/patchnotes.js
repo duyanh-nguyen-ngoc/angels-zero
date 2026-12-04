@@ -3,6 +3,9 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.53', title: 'CLEAN AIRFRAME BATTLE DAMAGE', bullets: [
+    'Removed the circular exterior scorch decal quads while keeping localized damage smoke, wing fuel-vapor wisps, slipstream sparks, and first-person cockpit electrical sparks.'
+  ] },
   { version: 'v1.2.52', title: 'SLENDER ENGINE-DAMAGE SMOKE RIBBON', bullets: [
     'Reduced damaged-engine exhaust smoke spawn rate, puff expansion, velocity carry, and opacity so engine fires/seizures trail a crisp ribbon instead of obscuring the chase camera.',
     'Fixed s0/s1 particle size keys in damagefx.js localized wing/fuselage smoke emitters.'

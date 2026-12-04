@@ -1,96 +1,11 @@
-// ANGELS ZERO — Dynamic battle damage VFX: exterior airframe scorch decals,
-// localized wing/fuselage smoke, fuel vapor & spark trails, plus first-person
-// cockpit electrical sparks. Purely sensory; zero per-frame allocations.
+// ANGELS ZERO — Dynamic battle damage VFX: localized wing/fuselage smoke,
+// fuel vapor & spark trails, plus first-person cockpit electrical sparks.
+// Purely sensory; zero per-frame allocations.
 
 export function createDamageFX(THREE, env) {
-  const { jet, camera, state, combat, emitSmoke, spark } = env;
+  const { camera, state, combat, emitSmoke, spark } = env;
 
-  // ---- 1. Procedural 128x128 scorch / burn decal texture ----
-  function makeScorchTexture() {
-    const c = document.createElement('canvas');
-    c.width = c.height = 128;
-    const x = c.getContext('2d');
-    x.clearRect(0, 0, 128, 128);
-
-    // Outer ragged soot halo
-    for (let i = 0; i < 18; i++) {
-      const a = (i / 18) * Math.PI * 2 + (i % 3) * 0.21;
-      const r = 14 + (i % 5) * 6;
-      const px = 64 + Math.cos(a) * (10 + (i % 4) * 5);
-      const py = 64 + Math.sin(a) * (12 + (i % 3) * 6);
-      const g = x.createRadialGradient(px, py, 2, px, py, r + 18);
-      g.addColorStop(0, 'rgba(18, 14, 12, 0.55)');
-      g.addColorStop(0.55, 'rgba(26, 20, 17, 0.26)');
-      g.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      x.fillStyle = g;
-      x.beginPath();
-      x.arc(px, py, r + 18, 0, Math.PI * 2);
-      x.fill();
-    }
-
-    // Trailing slipstream soot streaks (down +Y in UV = aft on wing)
-    for (let i = 0; i < 9; i++) {
-      const sx = 46 + i * 4.5;
-      const len = 34 + (i % 3) * 14;
-      const g = x.createLinearGradient(sx, 50, sx, 50 + len);
-      g.addColorStop(0, 'rgba(16, 12, 10, 0.65)');
-      g.addColorStop(0.6, 'rgba(28, 22, 18, 0.25)');
-      g.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      x.fillStyle = g;
-      x.fillRect(sx - 2, 50, 4, len);
-    }
-
-    // Hot-amber inner rim + dark carbon core
-    const core = x.createRadialGradient(64, 62, 3, 64, 62, 32);
-    core.addColorStop(0, 'rgba(8, 7, 7, 0.96)');
-    core.addColorStop(0.42, 'rgba(18, 14, 12, 0.88)');
-    core.addColorStop(0.65, 'rgba(195, 88, 24, 0.35)');
-    core.addColorStop(0.84, 'rgba(30, 22, 18, 0.4)');
-    core.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    x.fillStyle = core;
-    x.beginPath();
-    x.arc(64, 62, 32, 0, Math.PI * 2);
-    x.fill();
-
-    const tex = new THREE.CanvasTexture(c);
-    tex.needsUpdate = true;
-    return tex;
-  }
-
-  const scorchTex = makeScorchTexture();
-  const decalGeo = new THREE.PlaneGeometry(1, 1);
-
-  const DECAL_SPECS = [
-    { zone: 'L_WING', pos: [-3.2, 0.18, 0.8], rot: [-Math.PI / 2, 0, 0], base: 1.9 },
-    { zone: 'L_WING', pos: [-4.4, 0.16, 1.4], rot: [-Math.PI / 2, 0, 0.2], base: 1.5 },
-    { zone: 'R_WING', pos: [3.2, 0.18, 0.8], rot: [-Math.PI / 2, 0, 0], base: 1.9 },
-    { zone: 'R_WING', pos: [4.4, 0.16, 1.4], rot: [-Math.PI / 2, 0, -0.2], base: 1.5 },
-    { zone: 'L_FUSE', pos: [-1.15, 0.45, -1.2], rot: [0, -Math.PI / 2, 0], base: 1.7 },
-    { zone: 'R_FUSE', pos: [1.15, 0.45, -1.2], rot: [0, Math.PI / 2, 0], base: 1.7 },
-    { zone: 'TAIL', pos: [0.0, 0.55, 5.2], rot: [-Math.PI / 2, 0, 0], base: 2.0 },
-  ];
-
-  const decals = DECAL_SPECS.map((sp, i) => {
-    const mat = new THREE.MeshBasicMaterial({
-      map: scorchTex,
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2,
-      side: THREE.DoubleSide,
-    });
-    const m = new THREE.Mesh(decalGeo, mat);
-    m.position.set(sp.pos[0], sp.pos[1], sp.pos[2]);
-    m.rotation.set(sp.rot[0], sp.rot[1], sp.rot[2]);
-    m.visible = false;
-    m.renderOrder = 2;
-    jet.add(m);
-    return { mesh: m, mat, zone: sp.zone, base: sp.base, threshold: i === 1 || i === 3 ? 0.35 : 0.08 };
-  });
-
-  // ---- 2. Localized smoke / fuel-vapor / spark emitter anchors ----
+  // ---- 1. Localized smoke / fuel-vapor / spark emitter anchors ----
   const ZONE_ANCHORS = [
     { zone: 'L_WING', x: -3.6, y: 0.15, z: 1.1, isWing: true },
     { zone: 'R_WING', x: 3.6, y: 0.15, z: 1.1, isWing: true },
@@ -185,22 +100,6 @@ export function createDamageFX(THREE, env) {
 
   function update(dt, firstPerson, active) {
     const zones = combat.zones;
-    const showExterior = active && !firstPerson && !combat.dead && zones;
-
-    // Update exterior scorch decals
-    for (let i = 0; i < decals.length; i++) {
-      const d = decals[i];
-      const sev = showExterior ? (zones[d.zone] || 0) : 0;
-      if (sev < d.threshold) {
-        d.mesh.visible = false;
-        continue;
-      }
-      d.mesh.visible = true;
-      const k = Math.min(1, (sev - d.threshold) / (1 - d.threshold));
-      const sc = d.base * (0.55 + 0.65 * k);
-      d.mesh.scale.set(sc, sc * 1.15, 1);
-      d.mat.opacity = 0.28 + 0.64 * k;
-    }
 
     // Update localized smoke / fuel-vapor / spark emitters
     if (active && !combat.dead && zones) {
@@ -283,10 +182,6 @@ export function createDamageFX(THREE, env) {
   }
 
   function reset() {
-    for (let i = 0; i < decals.length; i++) {
-      decals[i].mesh.visible = false;
-      decals[i].mat.opacity = 0;
-    }
     for (let i = 0; i < zoneAcc.length; i++) { zoneAcc[i] = 0; sparkAcc[i] = 0; }
     for (let i = 0; i < COCKPIT_SPARKS; i++) {
       spLife[i] = 0;
@@ -303,9 +198,7 @@ export function createDamageFX(THREE, env) {
     onHit,
     reset,
     get stats() {
-      let visibleDecals = 0;
-      for (let i = 0; i < decals.length; i++) if (decals[i].mesh.visible) visibleDecals++;
-      return { decals: visibleDecals, cockpitSparks: activeCockpitSparks };
+      return { decals: 0, cockpitSparks: activeCockpitSparks };
     }
   };
 }
