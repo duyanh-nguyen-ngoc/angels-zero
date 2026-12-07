@@ -3,6 +3,12 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.54', title: 'GLASS COCKPIT, CONTOUR MAP HUD & CARRIER HANGAR LAUNCH', bullets: [
+    'Upgraded F-22A cockpit MFDs with cyan HSI compass rose, blue/orange ADI, top-down status planform, dual circular F119 engine gauges, glareshield annunciator pills, and lower attitude wireframe.',
+    'Added first-person curved canopy HUD arcs (fuel, AoA/Mach/G, climb/throttle dial, airbrake, wing/flap schematic) and upgraded the bottom-left radar into a cyan coastline/contour tactical map tablet with forward FOV cone.',
+    'Added a carrier hangar-bay opening with hazard-striped deck-edge elevator, pulsing red perimeter warning lights, cyan holographic taxi chevrons, nosewheel landing-light pool, coordinated JBD raise, and SHIFT/Enter skip.',
+    'Added nosewheel and main-wheel tire/shuttle smoke trailing off all three gear contacts plus denser lingering volumetric white catapult-slot steam.'
+  ] },
   { version: 'v1.2.53', title: 'CLEAN AIRFRAME BATTLE DAMAGE', bullets: [
     'Removed the circular exterior scorch decal quads while keeping localized damage smoke, wing fuel-vapor wisps, slipstream sparks, and first-person cockpit electrical sparks.'
   ] },
