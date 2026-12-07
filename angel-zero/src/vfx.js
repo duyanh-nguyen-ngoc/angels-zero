@@ -1182,8 +1182,8 @@ export function createVFX(THREE, env) {
   };
 
   /* ------------------------------------------- bow catapult steam (pooled) */
-  // 48 deck-roll puffs (HOLD) + 64 stroke plumes (LAUNCH) share one Points draw.
-  const STEAM_LOW_N = 48, STEAM_PLUME_N = 64, STEAM_N = STEAM_LOW_N + STEAM_PLUME_N;
+  // 48 deck-roll puffs (HOLD) + 112 slot plumes + 64 wheel puffs share one Points draw.
+  const STEAM_LOW_N = 48, STEAM_PLUME_N = 112, STEAM_WHEEL_N = 64, STEAM_N = STEAM_LOW_N + STEAM_PLUME_N + STEAM_WHEEL_N;
   const csGeo = new THREE.BufferGeometry();
   const csPos = new Float32Array(STEAM_N * 3), csAlpha = new Float32Array(STEAM_N), csSize = new Float32Array(STEAM_N);
   csGeo.setAttribute('position', new THREE.BufferAttribute(csPos, 3).setUsage(THREE.DynamicDrawUsage));
@@ -1212,9 +1212,9 @@ export function createVFX(THREE, env) {
   const catSteamPoints = new THREE.Points(csGeo, csMat);
   catSteamPoints.frustumCulled = false; catSteamPoints.visible = false;
   scene.add(catSteamPoints);
-  const steamP = Array.from({ length: STEAM_N }, () => ({ on: false, age: 0, life: 1, s0: 1, s1: 8,
+  const steamP = Array.from({ length: STEAM_N }, () => ({ on: false, age: 0, life: 1, s0: 1, s1: 8, alphaK: 0.62,
     x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 }));
-  let steamLowNext = 0, steamPlumeNext = STEAM_LOW_N, steamLowAcc = 0;
+  let steamLowNext = 0, steamPlumeNext = STEAM_LOW_N, steamWheelNext = STEAM_LOW_N + STEAM_PLUME_N, steamLowAcc = 0;
   const catSteam = {
     hold(start, fwd, dt) {
       steamLowAcc += 24 * dt;
@@ -1223,18 +1223,49 @@ export function createVFX(THREE, env) {
         steamLowAcc -= 1;
         const q = steamP[steamLowNext]; steamLowNext = (steamLowNext + 1) % STEAM_LOW_N;
         const side = steamLowNext & 1 ? 1 : -1, lat = (2 + rand() * 7) * side;
-        q.on = true; q.age = 0; q.life = 2.5; q.s0 = 1.6 + rand(); q.s1 = 7 + rand() * 4;
+        q.on = true; q.age = 0; q.life = 2.5; q.s0 = 1.6 + rand(); q.s1 = 7 + rand() * 4; q.alphaK = 0.62;
         q.x = start.x + lx * lat; q.z = start.z + lz * lat; q.y = start.y + 0.3;
         q.vx = lx * 1.5 * side + (rand() - 0.5); q.vz = lz * 1.5 * side + (rand() - 0.5); q.vy = 1.2 + rand();
       }
     },
-    stroke(pos, fwd, k, dt) {
-      for (let i = 0; i < 6; i++) {
-        const q = steamP[steamPlumeNext]; steamPlumeNext = steamPlumeNext + 1 >= STEAM_N ? STEAM_LOW_N : steamPlumeNext + 1;
-        const lat = (rand() - 0.5) * 9;
-        q.on = true; q.age = 0; q.life = 1.2; q.s0 = 2 + 2 * k; q.s1 = 9 + 7 * k;
-        q.x = pos.x - fwd.z * lat; q.z = pos.z + fwd.x * lat; q.y = pos.y + 0.4 + rand() * 1.2;
-        q.vx = -fwd.x * 25 + (rand() - 0.5) * 4; q.vz = -fwd.z * 25 + (rand() - 0.5) * 4; q.vy = 4 + rand() * 3;
+    stroke(pos, fwd, k, dt, right = null, gearDy = 1.9) {
+      const rx = right ? right.x : -fwd.z, rz = right ? right.z : fwd.x;
+      const ry = right ? right.y : 0;
+      // Dense volumetric slot steam behind the shuttle; lingers across the deck.
+      for (let i = 0; i < 8; i++) {
+        const q = steamP[steamPlumeNext];
+        steamPlumeNext = steamPlumeNext + 1 >= STEAM_LOW_N + STEAM_PLUME_N ? STEAM_LOW_N : steamPlumeNext + 1;
+        const lat = (rand() - 0.5) * 9, back = 1 + rand() * 3;
+        q.on = true; q.age = 0; q.alphaK = 0.62;
+        q.life = 2.6 + rand() * 1.4; q.s0 = 2.4 + 2.2 * k; q.s1 = 11 + 8 * k;
+        q.x = pos.x - fwd.x * back + rx * lat; q.z = pos.z - fwd.z * back + rz * lat;
+        q.y = pos.y - gearDy + 0.4 + ry * lat + rand() * 0.8;
+        q.vx = -fwd.x * 18 + rx * (rand() - 0.5) * 3 + (rand() - 0.5) * 2;
+        q.vz = -fwd.z * 18 + rz * (rand() - 0.5) * 3 + (rand() - 0.5) * 2;
+        q.vy = 2.6 + rand() * 2.2;
+      }
+      // Tight tire/shuttle smoke directly off the three gear contacts.
+      if (right) {
+        const ux = right.y * fwd.z - right.z * fwd.y;
+        const uy = right.z * fwd.x - right.x * fwd.z;
+        const uz = right.x * fwd.y - right.y * fwd.x;
+        for (let c = 0; c < 3; c++) {
+          const along = c === 0 ? 4.2 : -1.4;
+          const side = c === 0 ? 0 : (c === 1 ? -1.9 : 1.9);
+          for (let i = 0; i < 2; i++) {
+            const q = steamP[steamWheelNext];
+            steamWheelNext = steamWheelNext + 1 >= STEAM_N ? STEAM_LOW_N + STEAM_PLUME_N : steamWheelNext + 1;
+            q.on = true; q.age = 0; q.alphaK = 0.88;
+            q.life = 0.65 + rand() * 0.35; q.s0 = 0.45; q.s1 = 2.4 + 1.2 * k;
+            q.x = pos.x + fwd.x * along + right.x * side - ux * gearDy + (rand() - 0.5) * 0.5;
+            q.y = pos.y + fwd.y * along + right.y * side - uy * gearDy + (rand() - 0.5) * 0.3;
+            q.z = pos.z + fwd.z * along + right.z * side - uz * gearDy + (rand() - 0.5) * 0.5;
+            const trail = 12 + 18 * k;
+            q.vx = -fwd.x * trail + ux * (0.7 + rand() * 0.8) + (rand() - 0.5) * 1.5;
+            q.vy = -fwd.y * trail + uy * (0.7 + rand() * 0.8);
+            q.vz = -fwd.z * trail + uz * (0.7 + rand() * 0.8) + (rand() - 0.5) * 1.5;
+          }
+        }
       }
     },
     update(dt) {
@@ -1248,7 +1279,7 @@ export function createVFX(THREE, env) {
         const drag = 1 - 1.1 * dt; q.vx *= drag; q.vz *= drag; q.vy *= 1 - 0.5 * dt;
         const f = q.age / q.life;
         csPos[i * 3] = q.x; csPos[i * 3 + 1] = q.y; csPos[i * 3 + 2] = q.z;
-        csAlpha[i] = Math.pow(1 - f, 1.25) * Math.min(1, q.age * 8) * 0.7;
+        csAlpha[i] = Math.pow(1 - f, 1.25) * Math.min(1, q.age * 8) * q.alphaK;
         csSize[i] = q.s0 + (q.s1 - q.s0) * f;
         live++;
       }

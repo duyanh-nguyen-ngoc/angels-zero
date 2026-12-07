@@ -1104,14 +1104,14 @@ export function createHUD(THREE, A) {
     const Lx = -0.62, Ly = 0.42, Lz = -0.66;                 // NW, low sun: slopes read as relief
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const c = h[j * N + i], k = (j * N + i) * 4;
-      if (c <= 0) { img.data[k] = 40; img.data[k + 1] = 140; img.data[k + 2] = 110; img.data[k + 3] = c > -25 ? 14 : 0; continue; }
+      if (c <= 0) { img.data[k] = 14; img.data[k + 1] = 42; img.data[k + 2] = 66; img.data[k + 3] = c > -25 ? 20 : 0; continue; }
       const hl = h[j * N + Math.max(0, i - 1)], hr = h[j * N + Math.min(N - 1, i + 1)];
       const hu = h[Math.max(0, j - 1) * N + i], hd = h[Math.min(N - 1, j + 1) * N + i];
       let nx = (hl - hr) / (2 * cell), nz = (hu - hd) / (2 * cell);
       const inv = 1 / Math.hypot(nx, 1, nz); nx *= inv; nz *= inv;
       const lam = Math.max(0, nx * Lx + inv * Ly + nz * Lz);     // 0 (away) .. 1 (facing the light)
       const tone = 0.35 + 0.65 * lam;
-      img.data[k] = 70 * tone; img.data[k + 1] = 255 * tone; img.data[k + 2] = 140 * tone;
+      img.data[k] = 42 * tone; img.data[k + 1] = 130 * tone; img.data[k + 2] = 195 * tone;
       img.data[k + 3] = 24 + 62 * Math.abs(lam - 0.42);           // relief: both lit and shaded faces lift off
     }
     sctx.putImageData(img, 0, 0);
@@ -1144,14 +1144,14 @@ export function createHUD(THREE, A) {
       tri(i, j, a, i + 1, j + 1, d, i, j + 1, c);
     }
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.strokeStyle = 'rgba(82,255,156,0.42)'; ctx.lineWidth = 1.1; ctx.stroke(minor);   // ~0.6 px on the radar / debrief
-    ctx.strokeStyle = 'rgba(150,255,190,0.85)'; ctx.lineWidth = 1.9; ctx.stroke(major);  // ~1.0 px index contours
+    ctx.strokeStyle = 'rgba(64,188,255,0.44)'; ctx.lineWidth = 1.1; ctx.stroke(minor);   // ~0.6 px on the radar / debrief
+    ctx.strokeStyle = 'rgba(170,236,255,0.88)'; ctx.lineWidth = 2.0; ctx.stroke(major);  // coastline + index contours
     // Runway + bridge spans as bright strokes (only where those structures exist on the active map).
     if (mode === 'archipelago' || mode === 'gorge') {
       const toPx = ([wx, wz]) => [((wx - entry.x0) / T.size) * TOPO_PX, ((wz - entry.z0) / T.size) * TOPO_PX];
       for (const m of T.marks || []) {
         if (mode === 'gorge' && m.kind === 'bridge' && m.pts[0][0] < 0) continue; // west bridge omitted inside gorge bbox
-        ctx.strokeStyle = m.kind === 'runway' ? 'rgba(220,255,235,1)' : 'rgba(88,255,154,0.95)';
+        ctx.strokeStyle = m.kind === 'runway' ? 'rgba(224,248,255,1)' : 'rgba(110,224,255,0.95)';
         ctx.lineWidth = m.kind === 'runway' ? 5 : 3.6;
         ctx.beginPath(); m.pts.map(toPx).forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
       }
@@ -1160,6 +1160,7 @@ export function createHUD(THREE, A) {
     return entry;
   }
 
+  let _fovGrad = null, _fovKey = -1;   // cached FOV-cone gradient (rebuilt only on resize)
   function drawSquareRadar(ctx) {
     const s = Math.round(Math.min(216, HH * 0.30, HW * 0.22)), x0 = 20, y0 = HH - s - 20;
     const cx = x0 + s / 2, cy = y0 + s * 0.54, half = s / 2;
@@ -1171,7 +1172,7 @@ export function createHUD(THREE, A) {
     ctx.save();
     const RR = 5;                                             // rounded micro-corners
     const frame = new Path2D(); frame.roundRect(x0 + 0.5, y0 + 0.5, s - 1, s - 1, RR);
-    noGlow(ctx); ctx.fillStyle = 'rgba(6, 26, 14, 0.30)'; ctx.fill(frame);
+    noGlow(ctx); ctx.fillStyle = 'rgba(4, 10, 18, 0.84)'; ctx.fill(frame);
     ctx.save();
     ctx.clip(frame);
 
@@ -1185,7 +1186,7 @@ export function createHUD(THREE, A) {
     }
 
     // Three concentric range rings.
-    ctx.strokeStyle = 'rgba(88, 255, 154, 0.34)'; ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(103, 232, 249, 0.34)'; ctx.lineWidth = 1;
     for (const fr of [0.33, 0.66, 0.97]) { ctx.beginPath(); ctx.arc(cx, cy, half * 0.90 * fr, 0, Math.PI * 2); ctx.stroke(); }
 
     // Friendly ESM umbrella: a translucent cyan circle in the same heading-up
@@ -1201,11 +1202,22 @@ export function createHUD(THREE, A) {
       ctx.stroke(); ctx.restore();
     }
 
-    // Forward FOV wedge: diagonals from the ownship arrow to the two top corners.
-    ctx.strokeStyle = 'rgba(88, 255, 154, 0.62)'; ctx.lineWidth = 1;
+    // Forward FOV cone: translucent gradient wedge from ownship to the top edge.
+    const fovKey = Math.round(y0 * 1000 + cy * 10 + s);
+    if (!_fovGrad || _fovKey !== fovKey) {
+      _fovKey = fovKey;
+      const gr = ctx.createLinearGradient(0, cy, 0, y0);
+      gr.addColorStop(0, 'rgba(110, 225, 255, 0.24)');
+      gr.addColorStop(1, 'rgba(110, 225, 255, 0.02)');
+      _fovGrad = gr;
+    }
+    const fx0 = x0 + s * 0.14, fx1 = x0 + s * 0.86;
+    ctx.fillStyle = _fovGrad;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(fx0, y0); ctx.lineTo(fx1, y0); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(120, 230, 255, 0.50)'; ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(cx, cy); ctx.lineTo(x0, y0);
-    ctx.moveTo(cx, cy); ctx.lineTo(x0 + s, y0);
+    ctx.moveTo(cx, cy); ctx.lineTo(fx0, y0);
+    ctx.moveTo(cx, cy); ctx.lineTo(fx1, y0);
     ctx.stroke();
 
     // Rotated N / E / S / W letters tucked just inside the outer ring.
@@ -1324,13 +1336,13 @@ export function createHUD(THREE, A) {
       ctx.beginPath(); ctx.arc(cx, cy, pr, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
     }
     // Ownship triangle.
-    glow(ctx, GB, 5);
+    glow(ctx, '#7dd3fc', 5); ctx.fillStyle = '#7dd3fc';
     ctx.beginPath(); ctx.moveTo(cx, cy - 8); ctx.lineTo(cx + 5.5, cy + 6); ctx.lineTo(cx, cy + 3); ctx.lineTo(cx - 5.5, cy + 6); ctx.closePath(); ctx.fill();
     ctx.restore();
 
-    // Subtle 1px emerald border with rounded corners + corner range/RWR labels.
-    glow(ctx, border === G ? 'rgba(88, 255, 154, 0.55)' : border, alertOn() ? 7 : 0);
-    if (border === G) ctx.strokeStyle = 'rgba(88, 255, 154, 0.55)';
+    // Subtle 1px slate-cyan border with rounded corners + corner range/RWR labels.
+    glow(ctx, border === G ? 'rgba(88, 205, 255, 0.62)' : border, alertOn() ? 7 : 0);
+    if (border === G) ctx.strokeStyle = 'rgba(88, 205, 255, 0.62)';
     ctx.lineWidth = 1;
     ctx.stroke(frame);
     ctx.font = f(11, true); ctx.textAlign = 'left'; ctx.textBaseline = 'top';
@@ -1954,6 +1966,83 @@ export function createHUD(THREE, A) {
   }
 
   let spdPrev = null, spdAcc = 0;
+
+  // Curved canopy arcs (first-person combiner). Scalars only; text via labelText.
+  function drawCurvedCanopyArcs(ctx, g, hudCol, kts) {
+    const R = g.boxW * 0.44, cx = g.cx, cy = g.cy, D2Rc = Math.PI / 180;
+    const fuelK = clamp((S.fuel || 0) / 13455, 0, 1);
+    const thrK = clamp((S.throttle || 0) + (S.afterburner || 0) * 0.25, 0, 1.25);
+    // Left FUEL arc: 145deg -> 215deg through the left side (canvas angles).
+    noGlow(ctx);
+    ctx.strokeStyle = 'rgba(104, 247, 204, 0.55)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(cx, cy, R, 145 * D2Rc, 215 * D2Rc); ctx.stroke();
+    ctx.strokeStyle = '#68f7cc'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(cx, cy, R, 145 * D2Rc, (145 + 70 * fuelK) * D2Rc); ctx.stroke();
+    const topA = 215 * D2Rc, botA = 145 * D2Rc;
+    ctx.strokeStyle = 'rgba(104, 247, 204, 0.35)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(cx, cy, R * 0.94, 145 * D2Rc, 215 * D2Rc); ctx.stroke();
+    ctx.font = f(13, true); ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+    labelText(ctx, `${Math.round(fuelK * 100)}%`, cx + Math.cos(topA) * R, cy + Math.sin(topA) * R - 12, hudCol, 3);
+    labelText(ctx, 'FUEL', cx + Math.cos(botA) * R, cy + Math.sin(botA) * R + 12, hudCol, 3);
+    ctx.textAlign = 'left'; ctx.font = f(12, true);
+    const lx = cx - R + 14;
+    labelText(ctx, `${Math.round(kts)} KT`, lx, cy - 30, hudCol, 3);
+    labelText(ctx, `A ${((S.alpha || 0) * R2D).toFixed(1)}`, lx, cy - 12, hudCol, 3);
+    labelText(ctx, `M ${(S.mach || 0).toFixed(2)}`, lx, cy + 6, hudCol, 3);
+    labelText(ctx, `G ${(S.gLoad || 1).toFixed(1)}`, lx, cy + 24, hudCol, 3);
+
+    // Right arc: -35deg -> +35deg through the right side.
+    ctx.strokeStyle = 'rgba(104, 247, 204, 0.55)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(cx, cy, R, -35 * D2Rc, 35 * D2Rc); ctx.stroke();
+    ctx.strokeStyle = '#68f7cc'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(cx, cy, R, -35 * D2Rc, (-35 + 70 * clamp(thrK, 0, 1)) * D2Rc); ctx.stroke();
+    if ((S.afterburner || 0) > 0.2) {
+      ctx.strokeStyle = AMBER; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(cx, cy, R, 18 * D2Rc, 35 * D2Rc); ctx.stroke();
+    }
+    const gearDown = (S.gear || 0) > 0.9, gearMove = (S.gear || 0) > 0.01 && !gearDown;
+    const braking = !!((S.ctl && S.ctl.airbrake > 0.05) || S.wheelBrake || S.brakeLatch);
+    ctx.textAlign = 'right'; ctx.font = f(12, true);
+    const rx = cx + R - 14;
+    labelText(ctx, gearDown ? 'GEAR DOWN' : gearMove ? 'GEAR MOV' : 'GEAR UP', rx, cy - 48, gearDown ? G : gearMove ? AMBER : GD, 3);
+    labelText(ctx, braking ? 'BRAKE' : '', rx, cy - 30, AMBER, 3);
+    const vsiMs = S.velocity ? S.velocity.y : 0;
+    labelText(ctx, `${vsiMs >= 0 ? '+' : ''}${vsiMs.toFixed(1)}m/s`, rx, cy - 12, hudCol, 3);
+    labelText(ctx, `${Math.round(S.position.y)}m`, rx, cy + 6, hudCol, 3);
+    labelText(ctx, `R[${Math.max(0, Math.round(S.radalt || 0))}m]`, rx, cy + 24, hudCol, 3);
+    // Circular THROTTLE dial, bottom-right inside the arc.
+    const tx = cx + R * 0.84, ty = cy + R * 0.57, tr = 22;
+    ctx.strokeStyle = 'rgba(104, 247, 204, 0.45)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(tx, ty, tr, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = '#68f7cc'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(tx, ty, tr, 135 * D2Rc, (135 + 270 * clamp(thrK, 0, 1)) * D2Rc); ctx.stroke();
+    if ((S.afterburner || 0) > 0.2) {
+      ctx.strokeStyle = AMBER;
+      ctx.beginPath(); ctx.arc(tx, ty, tr, 330 * D2Rc, 405 * D2Rc); ctx.stroke();
+    }
+    ctx.font = f(11, true); ctx.textAlign = 'center';
+    labelText(ctx, `${Math.round(clamp(thrK, 0, 1) * 100)}%`, tx, ty, hudCol, 3);
+    labelText(ctx, 'THR', tx, ty + 32, hudCol, 3);
+    if (braking) labelText(ctx, 'AIRBRAKE', tx, ty + 46, AMBER, 3);
+    // Top-right wing/flap wireframe schematic.
+    const wx = g.maxX - 86, wy = g.minY + 58;
+    ctx.strokeStyle = '#68f7cc'; ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(wx, wy - 22); ctx.lineTo(wx, wy + 22);
+    ctx.moveTo(wx, wy - 10); ctx.lineTo(wx + 42, wy + 18);
+    ctx.moveTo(wx - 42, wy + 18); ctx.lineTo(wx, wy - 10);
+    ctx.stroke();
+    const flapDeg = gearDown ? 25 : 0;
+    ctx.strokeStyle = AMBER;
+    ctx.beginPath(); ctx.moveTo(wx + 18, wy + 8); ctx.lineTo(wx + 42, wy + 18 + flapDeg * 0.4); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(wx - 18, wy + 8); ctx.lineTo(wx - 42, wy + 18 + flapDeg * 0.4); ctx.stroke();
+    ctx.textAlign = 'center'; ctx.font = f(11, true);
+    labelText(ctx, `WING ${gearDown ? 'DN' : 'UP'}`, wx, wy + 42, hudCol, 3);
+    labelText(ctx, `FLAP ${flapDeg}`, wx, wy + 56, hudCol, 3);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  }
+
   function drawCentralHUD(ctx, g, dt, compact) {
     if (spdPrev !== null && dt > 0) spdAcc += (((S.speed - spdPrev) / dt) - spdAcc) * Math.min(1, dt * 2.5);
     spdPrev = S.speed;
@@ -2007,6 +2096,7 @@ export function createHUD(THREE, A) {
         label: 'ALT', sub: raltFt < 1000 ? raltText : '', subCol: raltCol, compact: true }, altCol);
       if (S.afterburner > 0.3) drawModeTag(ctx, g.minX + 18, g.minY + 14, 'A/B', AMBER, true);
       if (!C.dead && !(C.mcfg && C.mcfg.freeFlight) && (C.missiles > 0 || C.ammo > 0)) drawModeTag(ctx, g.minX + 18, g.minY + 35, 'ARM', hudCol, true);
+      drawCurvedCanopyArcs(ctx, g, hudCol, kts);
     }
 
     ctx.restore();
@@ -2600,19 +2690,25 @@ export function createHUD(THREE, A) {
     if (!C.dead && !ff && !minHud) drawKillFlash(hctx, g);
     if (!minFp) drawStamps(hctx, dt);
     radarPulseT += dt;
-    if (!ff && !minHud) {
-      if (C.jamming > 0) {
-        // EW jitter: radar is painted directly on this canvas, so translate the
-        // draw by +/-2 px instead of a drawImage source-offset.
-        hctx.save();
-        hctx.translate((Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4);
-        drawSquareRadar(hctx);
-        hctx.restore();
-      } else drawSquareRadar(hctx);
-      drawDLZ(hctx); drawJHMCS(hctx);
-      drawSectorBadge(hctx);
-      drawBottomRight(hctx);
-      drawObjective(hctx);
+    if (!ff && hudPower > 0.25) {
+      // Tactical map tablet stays bottom-left in first person even in minimal
+      // cockpit HUD; the rest of the chase cluster remains gated by minHud.
+      if (fp || !minHud) {
+        if (C.jamming > 0) {
+          // EW jitter: radar is painted directly on this canvas, so translate the
+          // draw by +/-2 px instead of a drawImage source-offset.
+          hctx.save();
+          hctx.translate((Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4);
+          drawSquareRadar(hctx);
+          hctx.restore();
+        } else drawSquareRadar(hctx);
+      }
+      if (!minHud) {
+        drawDLZ(hctx); drawJHMCS(hctx);
+        drawSectorBadge(hctx);
+        drawBottomRight(hctx);
+        drawObjective(hctx);
+      }
     }
     drawCenterBanners(hctx, fp ? g : null);
     if (!C.dead && !ff) drawApproach(hctx, g);
@@ -3052,7 +3148,9 @@ export function createHUD(THREE, A) {
     const w2 = ctx.measureText(rest).width;
     const x0 = HW / 2 - (w1 + w2) / 2, y = HH * 0.87;
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.shadowColor = 'rgba(0,0,0,0.88)'; ctx.shadowBlur = 6;
+    ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(0,0,0,0.88)';
+    ctx.fillText(verb, x0 + 1, y + 1); ctx.fillText(rest, x0 + w1 + 1, y + 1);
     ctx.fillStyle = '#ffaa33'; ctx.fillText(verb, x0, y);
     ctx.fillStyle = '#f2f7f4'; ctx.fillText(rest, x0 + w1, y);
     ctx.restore();

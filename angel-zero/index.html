@@ -27,7 +27,7 @@
 <link rel="modulepreload" href="./src/blastfx.js?v=229331b8" />
 <link rel="modulepreload" href="./src/canopy.js?v=d22b17ca" />
 <link rel="modulepreload" href="./src/canopyglass.js?v=8797546c" />
-<link rel="modulepreload" href="./src/carrier_deck.js?v=7f955d2d" />
+<link rel="modulepreload" href="./src/carrier_deck.js?v=20b9a0e2" />
 <link rel="modulepreload" href="./src/clipmap.js?v=0f7910d2" />
 <link rel="modulepreload" href="./src/clutter.js?v=731848c9" />
 <link rel="modulepreload" href="./src/damagefx.js?v=8ec48938" />
@@ -35,7 +35,7 @@
 <link rel="modulepreload" href="./src/drones.js?v=5887898c" />
 <link rel="modulepreload" href="./src/eject.js?v=956f2679" />
 <link rel="modulepreload" href="./src/erosion.js?v=710646bd" />
-<link rel="modulepreload" href="./src/flight.js?v=744a289e" />
+<link rel="modulepreload" href="./src/flight.js?v=d9cd7a02" />
 <link rel="modulepreload" href="./src/freeflight.js?v=f99f431b" />
 <link rel="modulepreload" href="./src/freelook.js?v=cc9a66c2" />
 <link rel="modulepreload" href="./src/gear.js?v=6decdf2b" />
@@ -44,7 +44,7 @@
 <link rel="modulepreload" href="./src/gforceShader.js?v=e062e666" />
 <link rel="modulepreload" href="./src/gorgesites.js?v=4caeb8d7" />
 <link rel="modulepreload" href="./src/headlook.js?v=e613ab26" />
-<link rel="modulepreload" href="./src/hud.js?v=9524119d" />
+<link rel="modulepreload" href="./src/hud.js?v=fc31a7f3" />
 <link rel="modulepreload" href="./src/input_ext.js?v=1f1d00fe" />
 <link rel="modulepreload" href="./src/leaderboard.js?v=e16399c7" />
 <link rel="modulepreload" href="./src/livery.js?v=aa0191b6" />
@@ -68,7 +68,7 @@
 <link rel="modulepreload" href="./src/training.js?v=09136de6" />
 <link rel="modulepreload" href="./src/ui_radio.js?v=cb2912af" />
 <link rel="modulepreload" href="./src/ui_social.js?v=e5bb9afe" />
-<link rel="modulepreload" href="./src/vfx.js?v=ef1ec214" />
+<link rel="modulepreload" href="./src/vfx.js?v=f6508381" />
 <link rel="modulepreload" href="./src/weather.js?v=0d9e06d5" />
 <link rel="modulepreload" href="./src/wetdeck.js?v=287119cf" />
 <link rel="modulepreload" href="./src/wingmen.js?v=5fdcf826" />
@@ -443,14 +443,14 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // Bump the ?v= build tag on every release so CDN edges never mix module versions.
-import { createVFX } from './src/vfx.js?v=ef1ec214';
+import { createVFX } from './src/vfx.js?v=f6508381';
 import { createAmbient } from './src/ambient.js?v=75fc01a5';
 import { createStormFX } from './src/stormfx.js?v=9eef61d7';
 import { createWetDeck } from './src/wetdeck.js?v=287119cf';
 import { createBlastFX } from './src/blastfx.js?v=229331b8';
-import { createHUD } from './src/hud.js?v=9524119d';
+import { createHUD } from './src/hud.js?v=fc31a7f3';
 import { createCockpit3D } from './src/cockpit3d.js?v=1c14249e';
-import { createCockpitF22 } from './src/cockpit_f22.js?v=86911f2e';
+import { createCockpitF22 } from './src/cockpit_f22.js?v=4796516a';
 import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=af646463';
 import { createEjection } from './src/eject.js?v=956f2679';
 import { createAudio } from './src/audio.js?v=524e9b36';
@@ -490,7 +490,7 @@ import { createTraining } from './src/training.js?v=09136de6';
 import { createInputExt } from './src/input_ext.js?v=1f1d00fe';
 import { createOcean } from './src/ocean.js?v=abe9f30b';
 import { createWingmenFlight } from './src/wingmen.js?v=5fdcf826';
-import { createFlightPhysics } from './src/flight.js?v=744a289e';
+import { createFlightPhysics } from './src/flight.js?v=d9cd7a02';
 import { createGForce } from './src/gforce.js?v=c7f53b6d';
 
 const Q = new URLSearchParams(location.search);
@@ -930,7 +930,7 @@ function triggerHitStop(sec = 0.042) {
 }
 let missionT = 0, duelCheckT = 0, crimsonLaunches = 0, ceilClockBias = 0;
 function inCutscene() {
-  return cat.ph === 'WAIT' || cat.ph === 'HOLD' || cat.ph === 'LAUNCH' || state.onGround ||
+  return cat.ph === 'WAIT' || cat.ph === 'ELEVATOR' || cat.ph === 'TAXI' || cat.ph === 'HOLD' || cat.ph === 'LAUNCH' || state.onGround ||
     autoland.on || combat.climb.on || timeScale < 1 || appMode !== 'PLAY' || !debriefEl.hidden;
 }
 // RTB is an object flag ({on,type,t0}) in combat; tolerate the boolean legacy form too.
@@ -982,7 +982,8 @@ const AL_CAPTURE_T = 2.5, AL_VAPP = 70, AL_FLARE_H = 8, AL_FLARE_DEG = 2, AL_ROL
 const DECK_HALF_W = 26, DECK_HALF_L = 175;
 const carrier = { phase: null, t: 0, v0: 0, wire: 0, cool: 0, pitDone: false };
 // Bow catapult launch opening: HOLD -> LAUNCH -> AIRBORNE. Preallocated scratch: no per-frame allocations.
-const cat = { ph: 'NONE', t: 0, arm: 0, trackIdx: 0, grace: 0, forceAB: false, diagAt: 0, resnapLogged: false };
+const cat = { ph: 'NONE', t: 0, arm: 0, trackIdx: 0, grace: 0, forceAB: false, diagAt: 0, resnapLogged: false, seqT: 0, elevK: 1, taxiK: 1 };
+const CAT_ELEV_T = 3.5, CAT_TAXI_T = 4.5, CAT_ELEV_X = 24, CAT_ELEV_Z = -18, CAT_ELEV_DEPTH = 8.5;
 const CAT_SNAP_TOL = 0.5;
 // Hot scramble: inert raiders sweep the bow while the catapult is armed.
 const SCR_CHANCE = 0.30, SCR_RAIDERS = 2, SCR_PASS_T = 7, SCR_ALT = 180, SCR_V = 260, SCR_OFF_X = 220;
@@ -990,6 +991,7 @@ const CIWS_RPS = 25, SCR_SPLASH_RATE = 10;
 const scramble = { st: 'IDLE', t: 0, ids: new Int16Array(SCR_RAIDERS).fill(-1), rolled: false, ciwsAcc: 0, splashT: 0, whooshT: 0 };
 const _scrMuzzle = new THREE.Vector3(), _scrAim = new THREE.Vector3(), _scrVel = new THREE.Vector3(), _scrRefs = [];
 const _catFwd = new THREE.Vector3(), _catPos = new THREE.Vector3(), _catQ = new THREE.Quaternion();
+const _catRight = new THREE.Vector3(), _catTan = new THREE.Vector3();
 const _catBox = new THREE.Box3(), _catRay = new THREE.Raycaster(), _catDown = new THREE.Vector3(0, -1, 0);
 const _catDiagOrigin = new THREE.Vector3(), _catHitTargets = [];
 const _catYaw = new THREE.Quaternion(), _catAxisY = new THREE.Vector3(0, 1, 0);
@@ -1979,12 +1981,49 @@ function catTrackQuat(track, out) {
   if (squat.y > 0.001) out.multiply(_catSquatQ.setFromAxisAngle(AX_X, -Math.atan(squat.y / 5.6)));
   return out;
 }
+// Cubic Bezier hangar-elevator -> Catapult 1 taxi path (carrier-local XZ).
+function catTaxiPoint(u, out) {
+  const v = 1 - u;
+  out.x = v * v * v * CAT_ELEV_X + 3 * v * v * u * 8 + 3 * v * u * u * -6 + u * u * u * -6;
+  out.z = v * v * v * CAT_ELEV_Z + 3 * v * v * u * -22 + 3 * v * u * u * -42 + u * u * u * -72;
+  out.y = 0;
+  return out;
+}
+function catTaxiDerivative(u, out) {
+  const v = 1 - u;
+  out.x = 3 * v * v * (8 - CAT_ELEV_X) + 6 * v * u * (-6 - 8) + 3 * u * u * (-6 - -6);
+  out.z = 3 * v * v * (-22 - CAT_ELEV_Z) + 6 * v * u * (-42 - -22) + 3 * u * u * (-72 - -42);
+  out.y = 0;
+  return out;
+}
+function catTaxiTangent(u, out) { return catTaxiDerivative(u, out).normalize(); }
+// Pose the jet on the hangar elevator / taxi path in carrier-local space.
+function catOpenPose(outPos, outQuat) {
+  const root = combatSys.allyRoot;
+  if (!root) return;
+  const deckY = catDeckY(CAT_BOW[0]);
+  let yaw;
+  if (cat.ph === 'ELEVATOR') {
+    const y = deckY - CAT_ELEV_DEPTH * (1 - (cat.elevK || 0)) + JET_GEAR_DY;
+    root.localToWorld(outPos.set(CAT_ELEV_X, y, CAT_ELEV_Z));
+    yaw = 75 * D2R;
+  } else {
+    const u = THREE.MathUtils.clamp(cat.taxiK || 0, 0, 1);
+    catTaxiPoint(u, _catTan);
+    root.localToWorld(outPos.set(_catTan.x, deckY + JET_GEAR_DY, _catTan.z));
+    catTaxiTangent(u, _catTan);
+    yaw = Math.atan2(-_catTan.x, -_catTan.z);
+  }
+  _catYaw.setFromAxisAngle(_catAxisY, yaw);
+  outQuat.copy(root.quaternion).multiply(_catYaw);
+}
 // Re-pose every carrier-relative actor from the mounted root's deck rays.
 function catSnapAll() {
   const a = combat.ally;
   if (!a || !a.root) return;
   const trk = CAT_BOW[cat.trackIdx] || CAT_BOW[0];
-  catTrackWorld(trk, state.position); catTrackQuat(trk, state.quaternion);
+  if (cat.ph === 'ELEVATOR' || cat.ph === 'TAXI') catOpenPose(state.position, state.quaternion);
+  else { catTrackWorld(trk, state.position); catTrackQuat(trk, state.quaternion); }
   state.velocity.copy(a.vel); state.speed = 0; state.onGround = true;
   state.pitchRate = state.rollRate = state.yawRate = 0;
   for (const w of wingmen) {
@@ -2008,7 +2047,8 @@ function carrierDiag(tag) {
   root.traverse(o => { if (o.isMesh) meshes++; });
   const overDeck = state.position.x >= _catBox.min.x && state.position.x <= _catBox.max.x &&
     state.position.z >= _catBox.min.z && state.position.z <= _catBox.max.z;
-  const deckY = catDeckY(CAT_BOW[cat.trackIdx] || CAT_BOW[0]) + root.position.y;
+  const deckY = catDeckY(CAT_BOW[cat.trackIdx] || CAT_BOW[0]) + root.position.y -
+    (cat.ph === 'ELEVATOR' ? CAT_ELEV_DEPTH * (1 - (cat.elevK || 0)) : 0);
   const gap = state.position.y - JET_GEAR_DY - deckY;
   _catHitTargets[0] = root; _catHitTargets[1] = ocean; _catHitTargets.length = 2;
   _catRay.set(_catDiagOrigin.set(state.position.x, state.position.y + 5, state.position.z), _catDown);
@@ -2090,17 +2130,28 @@ function advanceColdStart(reqStep) {
   }
   return false;
 }
+// Instant skip of the hangar opening (SHIFT / Enter): straight to HOLD.
+function skipCatOpenSequence() {
+  if (cat.ph !== 'ELEVATOR' && cat.ph !== 'TAXI') return false;
+  cat.ph = 'HOLD'; cat.t = 0; cat.seqT = 0; cat.elevK = 1; cat.taxiK = 1; cat.arm = 0;
+  catSnapAll();
+  onCatHold();
+  if (combat.ally) combatSys.updateJbd(combat.ally, true, 1);
+  return true;
+}
 function catEnter() {
   const a = combat.ally;
   if (!a) return;
-  cat.ph = 'HOLD'; cat.t = 0; cat.arm = 0; cat.trackIdx = 0; cat.grace = 0;
-  onCatHold();                                            // shuttle-lock clank + tension squat
+  const useOpenSeq = !pitstopCat && !cat.forceAB && !Q.has('nocoldstart') && !navigator.webdriver;
+  cat.seqT = 0; cat.elevK = useOpenSeq ? 0 : 1; cat.taxiK = useOpenSeq ? 0 : 1;
+  cat.ph = useOpenSeq ? 'ELEVATOR' : 'HOLD'; cat.t = 0; cat.arm = 0; cat.trackIdx = 0; cat.grace = 0;
+  if (!useOpenSeq) onCatHold();                            // shuttle-lock clank + tension squat (at HOLD)
   if (DEBUG && !catDiagEnterLogged) cat.diagAt = simTime + 1.0;
   cat.resnapLogged = false;
   state.onGround = true; state.gearDown = true; state.gear = 1; gearAutoLock = true;
   state.speed = 0; state.velocity.copy(a.vel);
   state.pitchRate = state.rollRate = state.yawRate = 0;
-  combatSys.updateJbd(a, true, 1);
+  combatSys.updateJbd(a, !useOpenSeq, 1);
   vfx.catSteam.reset();
   const useCold = !pitstopCat && !cat.forceAB && !Q.has('nocoldstart') && ((!DEBUG && !navigator.webdriver) || Q.has('coldstart'));
   if (useCold) {
@@ -2275,7 +2326,38 @@ function catTick(dt) {
   if (cat.forceAB) { state.throttle = 1; state.afterburner = 1; }
   if (cat.grace > 0) cat.grace = Math.max(0, cat.grace - dt);
   const trk = CAT_BOW[cat.trackIdx];
-  if (cat.ph === 'HOLD') {
+  if (cat.ph === 'ELEVATOR') {
+    cat.t += dt; cat.seqT += dt;
+    const u = THREE.MathUtils.clamp(cat.t / CAT_ELEV_T, 0, 1);
+    cat.elevK = THREE.MathUtils.smoothstep(u, 0, 1);
+    catOpenPose(state.position, state.quaternion);
+    state.velocity.copy(a.vel); state.speed = 0; state.onGround = true;
+    state.gearDown = true; state.gear = 1; gearAutoLock = true;
+    state.pitchRate = state.rollRate = state.yawRate = 0;
+    combatSys.updateJbd(a, false, dt);
+    if (cat.t >= CAT_ELEV_T) { cat.ph = 'TAXI'; cat.t = 0; cat.seqT = 0; cat.taxiK = 0; }
+  } else if (cat.ph === 'TAXI') {
+    cat.t += dt; cat.seqT += dt;
+    const u = THREE.MathUtils.clamp(cat.t / CAT_TAXI_T, 0, 1);
+    cat.taxiK = THREE.MathUtils.smoothstep(u, 0, 1);
+    catOpenPose(state.position, state.quaternion);
+    catTaxiTangent(cat.taxiK, _catTan);
+    const deriv = 6 * u * (1 - u);
+    // Tangent speed (m/s) from the Bezier derivative; HUD reads state.speed.
+    catTaxiDerivative(cat.taxiK, _catPos);
+    const tanSpd = Math.hypot(_catPos.x, _catPos.z) * deriv / CAT_TAXI_T;
+    _catFwd.set(_catTan.x, 0, _catTan.z).applyQuaternion(a.root.quaternion).normalize();
+    state.velocity.copy(a.vel).addScaledVector(_catFwd, tanSpd);
+    state.speed = tanSpd; state.onGround = true;
+    state.gearDown = true; state.gear = 1; gearAutoLock = true;
+    state.pitchRate = state.rollRate = state.yawRate = 0;
+    combatSys.updateJbd(a, u >= 0.72, dt);
+    if (u >= 1) {
+      cat.ph = 'HOLD'; cat.t = 0; cat.seqT = 0; cat.elevK = 1; cat.taxiK = 1; cat.arm = 0;
+      onCatHold();
+    }
+  } else if (cat.ph === 'HOLD') {
+    combatSys.updateJbd(a, true, dt);
     cat.t += dt;
     cat.arm = (!coldStart.active || coldStart.step >= 3) && (state.throttle >= 1 && state.afterburner) ? cat.arm + dt : 0;
     if (cat.arm >= CAT_ARM_T) catFire();
@@ -2306,8 +2388,11 @@ function catTick(dt) {
     state.pitchRate = state.rollRate = state.yawRate = 0;
     blastShake = Math.max(blastShake, 0.6 * (1 - t / CAT_T));
     flyShake.t = 0;
-    vfx.catSteam.stroke(state.position, _catFwd, v / CAT_VEND, dt);
+    _catRight.set(1, 0, 0).applyQuaternion(state.quaternion);
+    vfx.catSteam.stroke(state.position, _catFwd, v / CAT_VEND, dt, _catRight, JET_GEAR_DY);
     if (cat.t >= CAT_T) catRelease();
+  } else if (cat.ph === 'AIRBORNE') {
+    combatSys.updateJbd(a, false, dt);
   }
 }
 async function startSortie() {
@@ -3074,6 +3159,7 @@ addEventListener('keydown', e => {
     else if (!freeFlight.active) keys.fire = true;
   }
   if (k === 'm') { if (!e.repeat && !freeFlight.active) { combatSys.fireSelected(); mcam.held = true; } }
+  if (!e.repeat && (e.code === 'Enter' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') && skipCatOpenSequence()) { e.preventDefault(); return; }
   if (coldStart.active && appMode === 'PLAY' && !uiModal) {
     if (e.code === 'KeyI' && !e.repeat) { advanceColdStart(); return; }
     if (e.code === 'Digit1' && !e.repeat) { advanceColdStart(0); return; }
@@ -3406,7 +3492,7 @@ function updateThrottle(dt) {
   const abK = state.afterburner;
   if (abCD > 0) abCD = Math.max(0, abCD - dt);
   const abEdge = abPrev <= AB_EDGE && abK > AB_EDGE;
-  const catBusy = cat.ph === 'HOLD' || cat.ph === 'LAUNCH' || cat.forceAB;
+  const catBusy = cat.ph === 'ELEVATOR' || cat.ph === 'TAXI' || cat.ph === 'HOLD' || cat.ph === 'LAUNCH' || cat.forceAB;
   if (abEdge && !catBusy && abCD <= 0) {
     onBurnerLight();
     abCD = AB_THUMP_CD;
@@ -5984,7 +6070,7 @@ function stepSim(dt) {
   if (DEBUG && cat.diagAt && simTime >= cat.diagAt) { cat.diagAt = 0; carrierDiag('catEnter+1s'); }
   iceForcedCloud = DEBUG && iceCloudUntil > simTime;
   if (cat.ph === 'WAIT') return;                          // deck prep: sim frozen until the GLB is mounted
-  combat.allyHold = autoland.on || !!carrier.phase || cat.ph === 'HOLD' || cat.ph === 'LAUNCH';
+  combat.allyHold = autoland.on || !!carrier.phase || cat.ph === 'ELEVATOR' || cat.ph === 'TAXI' || cat.ph === 'HOLD' || cat.ph === 'LAUNCH';
   if (flightMode === 'FLY' && !autoland.on) autolandGateCheck();   // final approach gate -> CARRIER_AUTOLAND
   if (DEBUG && Q.has('alprompt')) {
     const np = autolandPrompt();

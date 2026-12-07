@@ -246,50 +246,77 @@ export function createCockpitF22(THREE, env) {
   const gaugeStats = { dials: 0, mfd: { page: 0, uploads: 0 } };
   let nvgMode = false;
 
-  function paintUfdLeft() {
+  // Glareshield annunciator pill: crisp beveled status chip on obsidian glass.
+  function pill(ctx, x, y, w, h, label, fg, bg) {
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, w, h, 6); else ctx.rect(x, y, w, h);
+    ctx.fill();
+    ctx.strokeStyle = fg; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.fillStyle = fg; ctx.font = `bold 11px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(label, x + w / 2, y + h / 2 + 1);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  }
+
+  function paintUfdLeft(now = 0) {
     const ctx = ufdL.ctx, W = 256, H = 200;
-    ctx.fillStyle = '#030b14'; ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = '#1b5e8a'; ctx.lineWidth = 2; ctx.strokeRect(4, 4, W - 8, H - 8);
-    ctx.font = `bold 17px ${FONT}`; ctx.textBaseline = 'top';
-    ctx.fillStyle = '#5eead4'; ctx.fillText('ICAW // CNI', 14, 10);
+    ctx.fillStyle = '#030a12'; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#155e8a'; ctx.lineWidth = 2; ctx.strokeRect(4, 4, W - 8, H - 8);
+    const gearK = S.gear || 0;
+    const gearCol = gearK > 0.9 ? '#4ade80' : gearK > 0.01 ? '#fbbf24' : '#64748b';
+    const brkOn = !!(S.wheelBrake || (S.ctl && S.ctl.airbrake > 0.05));
+    pill(ctx, 12, 10, 52, 24, 'BATT', '#4ade80', 'rgba(20,60,35,0.55)');
+    pill(ctx, 70, 10, 52, 24, 'GEAR', gearCol, gearK > 0.9 ? 'rgba(20,60,35,0.55)' : gearK > 0.01 ? 'rgba(70,50,10,0.55)' : 'rgba(30,41,59,0.55)');
+    pill(ctx, 128, 10, 52, 24, 'FLAP', gearK > 0.9 ? '#38bdf8' : '#64748b', 'rgba(15,45,70,0.55)');
+    pill(ctx, 186, 10, 52, 24, 'BRK', brkOn ? '#fbbf24' : '#64748b', brkOn ? 'rgba(70,50,10,0.55)' : 'rgba(30,41,59,0.55)');
+    ctx.font = `bold 16px ${FONT}`; ctx.textBaseline = 'top';
+    ctx.fillStyle = '#5eead4'; ctx.fillText('ICAW // CNI', 14, 42);
     ctx.fillStyle = '#7dd3fc';
     const fuelPct = Math.round((S.fuel / 13455) * 100);
-    ctx.fillText(`FUEL  ${fuelPct}%`, 14, 38);
-    ctx.fillText(`MACH  ${(S.mach || 0).toFixed(2)}`, 14, 60);
-    ctx.fillText(`UHF1  220.00`, 14, 82);
+    ctx.fillText(`FUEL  ${fuelPct}%`, 14, 66);
+    ctx.fillText(`MACH  ${(S.mach || 0).toFixed(2)}`, 14, 88);
+    ctx.fillText(`UHF1  220.00`, 14, 110);
     const superC = !S.afterburner && (S.mach || 0) >= 1.0;
     ctx.fillStyle = superC ? '#4ade80' : S.afterburner > 0.2 ? '#fbbf24' : '#38bdf8';
-    ctx.fillText(superC ? 'SUPERCRUISE' : S.afterburner > 0.2 ? 'AFTERBURNER' : 'MIL CRUISE', 14, 108);
+    ctx.fillText(superC ? 'SUPERCRUISE' : S.afterburner > 0.2 ? 'AFTERBURNER' : 'MIL CRUISE', 14, 132);
     if (C.mcfg && C.mcfg.freeFlight) {
-      ctx.fillStyle = '#5eead4'; ctx.fillText('FREE FLIGHT', 14, 136);
+      ctx.fillStyle = '#5eead4'; ctx.fillText('FREE FLIGHT', 14, 154);
     } else if (C.incoming > 0 || C.missileWarning > 0.3) {
-      ctx.fillStyle = '#ff4444'; ctx.fillText('! MISSILE !', 14, 136);
+      ctx.fillStyle = '#ff4444'; ctx.fillText('! MISSILE !', 14, 154);
     } else if (S.gLoad > 8) {
-      ctx.fillStyle = '#fbbf24'; ctx.fillText('OVER-G WARN', 14, 136);
+      ctx.fillStyle = '#fbbf24'; ctx.fillText('OVER-G WARN', 14, 154);
     } else if (C.bayOpen > 0.1) {
-      ctx.fillStyle = '#fbbf24'; ctx.fillText('BAY OPEN // RCS', 14, 136);
+      ctx.fillStyle = '#fbbf24'; ctx.fillText('BAY OPEN // RCS', 14, 154);
     } else {
-      ctx.fillStyle = '#4ade80'; ctx.fillText('SYS NORMAL', 14, 136);
+      ctx.fillStyle = '#4ade80'; ctx.fillText('SYS NORMAL', 14, 154);
     }
     ctx.fillStyle = '#94a3b8'; ctx.font = `14px ${FONT}`;
-    ctx.fillText(`FLR ${C.flares || 0}  CHF ${C.chaff || 0}`, 14, 168);
+    ctx.fillText(`FLR ${C.flares || 0}  CHF ${C.chaff || 0}`, 14, 176);
+    paintScreenGlitch(ctx, W, H, C.mfdGlitch || 0, now);
     ufdL.tex.needsUpdate = true;
   }
 
-  function paintUfdRight() {
-    const ctx = ufdR.ctx, W = 256, H = 200, cx = W / 2, cy = H / 2;
-    ctx.fillStyle = '#030b14'; ctx.fillRect(0, 0, W, H);
+  function paintUfdRight(now = 0) {
+    const ctx = ufdR.ctx, W = 256, H = 200, cx = W / 2, cy = H / 2 + 8;
+    ctx.fillStyle = '#030a12'; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#155e8a'; ctx.lineWidth = 2; ctx.strokeRect(4, 4, W - 8, H - 8);
+    const armed = !(C.mcfg && C.mcfg.freeFlight) && ((C.ammo || 0) > 0 || (C.missiles || 0) > 0 || (C.aam4 || 0) > 0 || (C.qaam || 0) > 0 || (C.bombs || 0) > 0);
+    const abOn = (S.afterburner || 0) > 0.2;
+    const warnOn = (C.incoming > 0) || (C.missileWarning || 0) > 0.3 || (S.gLoad || 0) > 8;
+    pill(ctx, 12, 10, 82, 24, 'MASTER ARM', armed ? '#fca5a5' : '#64748b', armed ? 'rgba(80,18,18,0.60)' : 'rgba(30,41,59,0.55)');
+    pill(ctx, 100, 10, 52, 24, 'A/B', abOn ? '#fbbf24' : '#64748b', abOn ? 'rgba(70,50,10,0.55)' : 'rgba(30,41,59,0.55)');
+    pill(ctx, 158, 10, 52, 24, 'WARN', warnOn ? '#ff6b6b' : '#64748b', warnOn ? 'rgba(80,18,18,0.60)' : 'rgba(30,41,59,0.55)');
     ctx.save();
-    ctx.beginPath(); ctx.rect(8, 8, W - 16, H - 16); ctx.clip();
+    ctx.beginPath(); ctx.rect(8, 40, W - 16, H - 72); ctx.clip();
     ctx.translate(cx, cy); ctx.rotate(-S.bank);
-    const py = clamp(S.pitch / (45 * D2R), -1.2, 1.2) * 70;
-    ctx.fillStyle = '#0e4a7a'; ctx.fillRect(-240, -240 + py, 480, 240);
-    ctx.fillStyle = '#4a3118'; ctx.fillRect(-240, py, 480, 240);
+    const py = clamp(S.pitch / (45 * D2R), -1.2, 1.2) * 62;
+    ctx.fillStyle = '#0284c7'; ctx.fillRect(-240, -240 + py, 480, 240);
+    ctx.fillStyle = '#c26a28'; ctx.fillRect(-240, py, 480, 240);
     ctx.strokeStyle = '#e2f1ff'; ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.moveTo(-220, py); ctx.lineTo(220, py); ctx.stroke();
     ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 1.5;
     for (const deg of [-20, -10, 10, 20]) {
-      const yy = py - (deg / 45) * 70;
+      const yy = py - (deg / 45) * 62;
       ctx.beginPath(); ctx.moveTo(-36, yy); ctx.lineTo(36, yy); ctx.stroke();
     }
     ctx.restore();
@@ -297,11 +324,12 @@ export function createCockpitF22(THREE, env) {
     ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(cx - 26, cy); ctx.lineTo(cx - 8, cy); ctx.lineTo(cx, cy + 8);
     ctx.lineTo(cx + 8, cy); ctx.lineTo(cx + 26, cy); ctx.stroke();
-    ctx.font = `bold 18px ${FONT}`; ctx.fillStyle = '#4ade80'; ctx.textBaseline = 'top';
-    ctx.fillText(`${Math.round(S.speed * 1.94384)}`, 14, 14);
+    ctx.font = `bold 17px ${FONT}`; ctx.fillStyle = '#4ade80'; ctx.textBaseline = 'top';
+    ctx.fillText(`${Math.round(S.speed * 1.94384)} KTS`, 14, 170);
     ctx.textAlign = 'right';
-    ctx.fillText(`${Math.round(S.position.y * 3.28084)}`, W - 14, 14);
+    ctx.fillText(`${Math.round(S.position.y * 3.28084)} FT`, W - 14, 170);
     ctx.textAlign = 'left';
+    paintScreenGlitch(ctx, W, H, C.mfdGlitch || 0, now);
     ufdR.tex.needsUpdate = true;
   }
 
@@ -329,67 +357,178 @@ export function createCockpitF22(THREE, env) {
   }
 
   function paintCenterTSD(now) {
-    const ctx = pmfd.ctx, W = 512, H = 512, cx = W / 2, cy = H * 0.56;
-    ctx.fillStyle = '#020810'; ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = '#1d4ed8'; ctx.lineWidth = 2; ctx.strokeRect(4, 4, W - 8, H - 8);
-    for (const r of [68, 136, 204]) {
-      ctx.strokeStyle = r === 136 ? '#38bdf8' : '#1e40af';
-      ctx.lineWidth = r === 136 ? 2.5 : 1.5;
-      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
-    }
-    ctx.font = `bold 20px ${FONT}`; ctx.fillStyle = '#7dd3fc'; ctx.textBaseline = 'top';
+    const ctx = pmfd.ctx, W = 512, H = 512;
+    ctx.fillStyle = '#030a12'; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#155e8a'; ctx.lineWidth = 2; ctx.strokeRect(4, 4, W - 8, H - 8);
     const hdg = Math.round(((S.heading || 0) % 360 + 360) % 360);
-    ctx.fillText(`TSD  HDG ${String(hdg).padStart(3, '0')}`, 18, 16);
+    ctx.font = `bold 19px ${FONT}`; ctx.fillStyle = '#7dd3fc'; ctx.textBaseline = 'top';
+    ctx.fillText(`HDG ${String(hdg).padStart(3, '0')}`, 18, 14);
     ctx.textAlign = 'right'; ctx.fillStyle = '#4ade80';
-    ctx.fillText(MFD_PAGES[mfdPage], W - 18, 16);
+    ctx.fillText(MFD_PAGES[mfdPage], W - 18, 14);
     ctx.textAlign = 'left';
+    ctx.strokeStyle = 'rgba(103,232,249,0.55)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(256, 42); ctx.lineTo(256, 470); ctx.stroke();
 
-    ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(cx, cy - 14); ctx.lineTo(cx - 10, cy + 10); ctx.lineTo(cx, cy + 5); ctx.lineTo(cx + 10, cy + 10); ctx.closePath(); ctx.stroke();
+    // --- Left half: blue/orange ADI + digital block ---
+    const lx = 130, ly = 258, lw = 228, lh = 400;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(16, 48, lw, lh); ctx.clip();
+    ctx.translate(lx, ly); ctx.rotate(-S.bank);
+    const py = clamp(S.pitch / D2R, -45, 45) * 2.2;
+    ctx.fillStyle = '#0284c7'; ctx.fillRect(-260, -260 + py, 520, 260);
+    ctx.fillStyle = '#c26a28'; ctx.fillRect(-260, py, 520, 260);
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(-240, py); ctx.lineTo(240, py); ctx.stroke();
+    ctx.lineWidth = 1.4; ctx.strokeStyle = '#bae6fd';
+    for (let d = -20; d <= 20; d += 10) {
+      if (!d) continue;
+      const yy = py - d * 2.2;
+      ctx.beginPath(); ctx.moveTo(d < 0 ? -44 : -30, yy); ctx.lineTo(d < 0 ? 44 : 30, yy); ctx.stroke();
+    }
+    ctx.restore();
+    // Flight-path datum + fixed aircraft symbol
+    const fpX = lx + clamp((S.beta || 0) / D2R, -8, 8) * 2, fpY = ly - clamp((S.alpha || 0) / D2R, -8, 12) * 2;
+    ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(fpX, fpY, 9, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(fpX - 18, fpY); ctx.lineTo(fpX - 9, fpY); ctx.moveTo(fpX + 9, fpY); ctx.lineTo(fpX + 18, fpY); ctx.stroke();
+    ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(lx - 24, ly); ctx.lineTo(lx - 7, ly); ctx.lineTo(lx, ly + 7); ctx.lineTo(lx + 7, ly); ctx.lineTo(lx + 24, ly); ctx.stroke();
+    ctx.font = `bold 16px ${FONT}`; ctx.fillStyle = '#7dd3fc'; ctx.textBaseline = 'top';
+    ctx.fillText(`HDG ${String(hdg).padStart(3, '0')}`, 22, 52);
+    ctx.fillText(`KTS ${Math.round(S.speed * 1.94384)}`, 22, 76);
+    ctx.fillText(`ALT ${Math.round(S.position.y * 3.28084)}`, 22, 100);
+    const vsi = S.velocity ? S.velocity.y : 0;
+    ctx.fillText(`VSI ${vsi >= 0 ? '+' : ''}${Math.round(vsi * 196.85)}`, 22, 124);
 
-    const hRad = ((S.heading || 0) * D2R);
-    const cosH = Math.cos(hRad), sinH = Math.sin(hRad);
-    const scale = 204 / 25000;
-    const enemies = env.getEnemies ? env.getEnemies() : [];
-    for (const e of enemies) {
-      if (!e || !e.alive) continue;
-      const dx = e.pos.x - S.position.x, dz = e.pos.z - S.position.z;
-      const rx = (dx * cosH + dz * sinH) * scale;
-      const ry = (-dx * sinH + dz * cosH) * scale;
-      const px = cx + rx, py = cy + ry;
-      if (Math.hypot(rx, ry) > 215) continue;
-      ctx.strokeStyle = e === C.designated ? '#fde047' : '#ef4444'; ctx.lineWidth = 2.2;
-      ctx.beginPath(); ctx.moveTo(px, py - 9); ctx.lineTo(px + 8, py + 7); ctx.lineTo(px - 8, py + 7); ctx.closePath(); ctx.stroke();
+    // --- Right half: F-22A planform, zone tints, contacts, engine gauges ---
+    const rcx = 384, rcy = 222, sc = 122;
+    const zones = C.zones;
+    const zoneAt = (x, y, rx, ry, key) => {
+      const k = zones ? clamp(zones[key] || 0, 0, 1) : 0;
+      if (k <= 0.01) return;
+      ctx.fillStyle = `rgba(239,68,68,${(k * 0.5).toFixed(3)})`;
+      ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+    };
+    zoneAt(rcx - 72, rcy + 18, 58, 26, 'L_WING');
+    zoneAt(rcx + 72, rcy + 18, 58, 26, 'R_WING');
+    zoneAt(rcx - 26, rcy - 2, 26, 52, 'L_FUSE');
+    zoneAt(rcx + 26, rcy - 2, 26, 52, 'R_FUSE');
+    zoneAt(rcx, rcy + 82, 48, 28, 'TAIL');
+    ctx.strokeStyle = '#67e8f9'; ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    for (let i = 0; i < F22_PLANFORM.length; i++) {
+      const px = F22_PLANFORM[i][0], pyI = F22_PLANFORM[i][1];
+      if (i === 0) ctx.moveTo(rcx + px * sc, rcy + pyI * sc); else ctx.lineTo(rcx + px * sc, rcy + pyI * sc);
     }
-    const wing = env.getWingmen ? env.getWingmen() : [];
-    for (const w of wing) {
-      if (!w || !w.alive) continue;
-      const dx = w.pos.x - S.position.x, dz = w.pos.z - S.position.z;
-      const px = cx + (dx * cosH + dz * sinH) * scale;
-      const py = cy + (-dx * sinH + dz * cosH) * scale;
-      ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(px, py, 6, 0, Math.PI * 2); ctx.stroke();
+    for (let i = F22_PLANFORM.length - 1; i >= 0; i--) ctx.lineTo(rcx - F22_PLANFORM[i][0] * sc, rcy + F22_PLANFORM[i][1] * sc);
+    ctx.closePath(); ctx.stroke();
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(rcx, rcy - 118); ctx.lineTo(rcx, rcy + 116); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(rcx - 112, rcy + 34); ctx.lineTo(rcx + 112, rcy + 34); ctx.stroke();
+
+    if (mfdPage === 0 || mfdPage === 2) {
+      const hRad = (S.heading || 0) * D2R, cosH = Math.cos(hRad), sinH = Math.sin(hRad);
+      const cScale = 128 / 25000;
+      const enemies = env.getEnemies ? env.getEnemies() : [];
+      for (const e of enemies) {
+        if (!e || !e.alive) continue;
+        const dx = e.pos.x - S.position.x, dz = e.pos.z - S.position.z;
+        const rx = (dx * cosH + dz * sinH) * cScale, ry = (-dx * sinH + dz * cosH) * cScale;
+        const px = rcx + rx, py = rcy + ry;
+        if (Math.hypot(rx, ry) > 132) continue;
+        ctx.strokeStyle = e === C.designated ? '#fde047' : '#ef4444'; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.moveTo(px, py - 9); ctx.lineTo(px + 8, py + 7); ctx.lineTo(px - 8, py + 7); ctx.closePath(); ctx.stroke();
+      }
+      const wing = env.getWingmen ? env.getWingmen() : [];
+      for (const w of wing) {
+        if (!w || !w.alive) continue;
+        const dx = w.pos.x - S.position.x, dz = w.pos.z - S.position.z;
+        const px = rcx + (dx * cosH + dz * sinH) * cScale, py = rcy + (-dx * sinH + dz * cosH) * cScale;
+        ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(px, py, 6, 0, Math.PI * 2); ctx.stroke();
+      }
     }
+    const rpm = Math.round(28 + (S.throttle || 0) * 72 + (S.afterburner || 0) * 8);
+    const egt = Math.round(380 + (S.throttle || 0) * 420 + (S.afterburner || 0) * 180);
+    for (let gi = 0; gi < 2; gi++) {
+      const gx = gi ? 444 : 324, gy = 420, gr = 42;
+      ctx.strokeStyle = 'rgba(103,232,249,0.45)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(gx, gy, gr, Math.PI * 0.75, Math.PI * 2.25); ctx.stroke();
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(gx, gy, gr, Math.PI * 0.75, Math.PI * (0.75 + 1.5 * clamp(rpm / 108, 0, 1))); ctx.stroke();
+      ctx.font = `bold 15px ${FONT}`; ctx.fillStyle = '#e2f1ff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(`${rpm}%`, gx, gy - 4);
+      ctx.font = `11px ${FONT}`; ctx.fillStyle = '#7dd3fc';
+      ctx.fillText(`${gi ? 'R' : 'L'} F119`, gx, gy + 12);
+      ctx.fillText(`EGT ${egt}`, gx, gy + 54);
+    }
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
     paintScreenGlitch(ctx, W, H, C.mfdGlitch || 0, now);
     pmfd.tex.needsUpdate = true;
   }
 
   function paintLeftRadar(now) {
     const ctx = smfdL.ctx, W = 384, H = 384, cx = W / 2, cy = H * 0.56;
-    ctx.fillStyle = '#020810'; ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = '#1e3a8a'; ctx.lineWidth = 2; ctx.strokeRect(4, 4, W - 8, H - 8);
-    for (const r of [52, 104, 156]) {
-      ctx.strokeStyle = r === 104 ? '#38bdf8' : '#1e40af';
-      ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#030a12'; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#155e8a'; ctx.lineWidth = 2; ctx.strokeRect(4, 4, W - 8, H - 8);
+    if (mfdPage === 1) {
+      for (const r of [52, 104, 156]) {
+        ctx.strokeStyle = r === 104 ? '#38bdf8' : '#1e40af';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+      }
+      const ang = -Math.PI / 2 + Math.sin(now * 2.2) * 0.85;
+      ctx.strokeStyle = 'rgba(74, 222, 128, 0.55)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(ang) * 156, cy + Math.sin(ang) * 156); ctx.stroke();
+      ctx.font = `bold 18px ${FONT}`; ctx.fillStyle = '#7dd3fc'; ctx.textBaseline = 'top';
+      ctx.fillText('APG-77 AESA', 14, 14);
+      ctx.fillStyle = C.lockState === 'LOCK' ? '#4ade80' : '#94a3b8';
+      ctx.fillText(C.lockState || 'SEARCH', 14, 38);
+      paintScreenGlitch(ctx, W, H, C.mfdGlitch || 0, now);
+      smfdL.tex.needsUpdate = true;
+      return;
     }
-    const ang = -Math.PI / 2 + Math.sin(now * 2.2) * 0.85;
-    ctx.strokeStyle = 'rgba(74, 222, 128, 0.55)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(ang) * 156, cy + Math.sin(ang) * 156); ctx.stroke();
-    ctx.font = `bold 18px ${FONT}`; ctx.fillStyle = '#7dd3fc'; ctx.textBaseline = 'top';
-    ctx.fillText('APG-77 AESA', 14, 14);
-    ctx.fillStyle = C.lockState === 'LOCK' ? '#4ade80' : '#94a3b8';
-    ctx.fillText(C.lockState || 'SEARCH', 14, 38);
+    // Cyan HSI compass rose (heading-up) + AoA/IAS mini-dial.
+    const hdg = ((S.heading || 0) % 360 + 360) % 360, R = 132;
+    ctx.lineWidth = 2; ctx.strokeStyle = '#67e8f9';
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(56,189,248,0.5)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(cx, cy, R * 0.62, 0, Math.PI * 2); ctx.stroke();
+    ctx.font = `bold 15px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (let deg = 0; deg < 360; deg += 10) {
+      const a = (deg - hdg) * D2R, major = deg % 30 === 0, len = major ? 14 : 7;
+      const sin = Math.sin(a), cos = Math.cos(a);
+      ctx.strokeStyle = deg % 90 === 0 ? '#67e8f9' : '#38bdf8'; ctx.lineWidth = major ? 2 : 1.2;
+      ctx.beginPath();
+      ctx.moveTo(cx + sin * (R - len), cy - cos * (R - len));
+      ctx.lineTo(cx + sin * R, cy - cos * R);
+      ctx.stroke();
+      if (deg % 90 === 0) {
+        ctx.fillStyle = deg === 0 ? '#67e8f9' : '#7dd3fc';
+        ctx.fillText(deg === 0 ? 'N' : deg === 90 ? 'E' : deg === 180 ? 'S' : 'W',
+          cx + sin * (R - 24), cy - cos * (R - 24));
+      }
+    }
+    // Top lubber caret + center aircraft datum
+    ctx.strokeStyle = '#fde68a'; ctx.fillStyle = '#fde68a'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(cx - 7, cy - R - 12); ctx.lineTo(cx + 7, cy - R - 12); ctx.lineTo(cx, cy - R - 2); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#67e8f9'; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(cx, cy - 16); ctx.lineTo(cx - 12, cy + 12); ctx.lineTo(cx, cy + 6); ctx.lineTo(cx + 12, cy + 12); ctx.closePath(); ctx.stroke();
+    ctx.font = `bold 17px ${FONT}`; ctx.fillStyle = '#7dd3fc'; ctx.textBaseline = 'top';
+    ctx.fillText(`HDG ${String(Math.round(hdg)).padStart(3, '0')}`, cx, 14);
+    // AoA / IAS mini-dial, top-left
+    const ax = 52, ay = 56, ar = 30;
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(ax, ay, ar, 0, Math.PI * 2); ctx.stroke();
+    const aoa = (S.alpha || 0) / D2R;
+    const aa = (-aoa - 10) / 30 * Math.PI * 1.5 - Math.PI * 0.75 - Math.PI / 2;
+    ctx.strokeStyle = aoa > 18 ? '#fbbf24' : '#67e8f9'; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ax + Math.cos(aa) * (ar - 6), ay + Math.sin(aa) * (ar - 6)); ctx.stroke();
+    ctx.font = `bold 11px ${FONT}`; ctx.fillStyle = '#7dd3fc'; ctx.textAlign = 'center';
+    ctx.fillText(`AOA ${aoa.toFixed(1)}`, ax, ay + ar + 5);
+    ctx.fillStyle = '#94a3b8'; ctx.font = `11px ${FONT}`;
+    ctx.fillText(`${Math.round(S.speed * 1.94384)} KT`, ax, ay + ar + 20);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
     paintScreenGlitch(ctx, W, H, C.mfdGlitch || 0, now);
     smfdL.tex.needsUpdate = true;
   }
@@ -423,39 +562,54 @@ export function createCockpitF22(THREE, env) {
   }
 
   function paintBottomStores(now) {
-    const ctx = smfdC.ctx, W = 384, H = 384, cx = W / 2, cy = H * 0.56;
-    ctx.fillStyle = '#020810'; ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = '#1e3a8a'; ctx.lineWidth = 2; ctx.strokeRect(4, 4, W - 8, H - 8);
-    const rpm = Math.round(28 + (S.throttle || 0) * 72 + (S.afterburner || 0) * 8);
-    for (const [dx, lbl] of [[-78, 'L F119'], [78, 'R F119']]) {
-      ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(cx + dx, 62, 32, Math.PI * 0.8, Math.PI * (0.8 + 1.4 * clamp(rpm / 108, 0, 1))); ctx.stroke();
-      ctx.font = `bold 16px ${FONT}`; ctx.fillStyle = '#e2f1ff'; ctx.textAlign = 'center';
-      ctx.fillText(`${rpm}%`, cx + dx, 55);
-      ctx.font = `12px ${FONT}`; ctx.fillStyle = '#7dd3fc'; ctx.fillText(lbl, cx + dx, 102);
+    const ctx = smfdC.ctx, W = 384, H = 384, cx = W / 2;
+    ctx.fillStyle = '#030a12'; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#155e8a'; ctx.lineWidth = 2; ctx.strokeRect(4, 4, W - 8, H - 8);
+    // Upper 70%: angled pitch/roll wireframe attitude indicator over a bezel.
+    const ay = 150;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(14, 36, W - 28, H * 0.70 - 28); ctx.clip();
+    ctx.translate(cx, ay); ctx.rotate(-S.bank);
+    const py = clamp(S.pitch / D2R, -45, 45) * 1.8;
+    ctx.fillStyle = 'rgba(2,132,199,0.55)'; ctx.fillRect(-260, -200 + py, 520, 200);
+    ctx.fillStyle = 'rgba(194,106,40,0.55)'; ctx.fillRect(-260, py, 520, 200);
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-240, py); ctx.lineTo(240, py); ctx.stroke();
+    ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 1.2;
+    for (const d of [-20, -10, 10, 20]) {
+      const yy = py - d * 1.8;
+      ctx.beginPath(); ctx.moveTo(-40, yy); ctx.lineTo(40, yy); ctx.stroke();
     }
-    ctx.textAlign = 'left';
-    ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 2.2;
+    ctx.restore();
+    // Fixed swept-wing datum + bank arc scale
+    ctx.strokeStyle = '#67e8f9'; ctx.lineWidth = 2.2;
     ctx.beginPath();
-    for (let i = 0; i < F22_PLANFORM.length; i++) {
-      const [px, py] = F22_PLANFORM[i];
-      if (i === 0) ctx.moveTo(cx + px * 95, cy + py * 95);
-      else ctx.lineTo(cx + px * 95, cy + py * 95);
+    ctx.moveTo(cx - 74, ay + 10); ctx.lineTo(cx - 22, ay + 2); ctx.lineTo(cx - 8, ay + 8);
+    ctx.lineTo(cx, ay + 15); ctx.lineTo(cx + 8, ay + 8); ctx.lineTo(cx + 22, ay + 2); ctx.lineTo(cx + 74, ay + 10);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(103,232,249,0.65)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(cx, ay, 104, Math.PI * 1.25, Math.PI * 1.75); ctx.stroke();
+    for (const aDeg of [-45, -30, -15, 0, 15, 30, 45]) {
+      const a = (-90 + aDeg) * D2R, r1 = 96, r2 = aDeg % 30 === 0 ? 112 : 105;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * r1, ay + Math.sin(a) * r1);
+      ctx.lineTo(cx + Math.cos(a) * r2, ay + Math.sin(a) * r2);
+      ctx.stroke();
     }
-    for (let i = F22_PLANFORM.length - 1; i >= 0; i--) {
-      const [px, py] = F22_PLANFORM[i];
-      ctx.lineTo(cx - px * 95, cy + py * 95);
-    }
-    ctx.closePath(); ctx.stroke();
-
-    ctx.font = `bold 20px ${FONT}`; ctx.textAlign = 'center';
+    ctx.font = `bold 14px ${FONT}`; ctx.fillStyle = '#7dd3fc'; ctx.textBaseline = 'top'; ctx.textAlign = 'center';
+    ctx.fillText(`BANK ${Math.round(S.bank / D2R)}`, cx, 44);
+    ctx.fillText(`PITCH ${Math.round(S.pitch / D2R)}`, cx, 64);
+    // Bottom edge: compact stores readout.
+    ctx.strokeStyle = 'rgba(103,232,249,0.45)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(14, H - 58); ctx.lineTo(W - 14, H - 58); ctx.stroke();
+    ctx.font = `bold 19px ${FONT}`;
     if (C.mcfg && C.mcfg.freeFlight) {
       ctx.fillStyle = '#5eead4'; ctx.fillText('UNARMED', cx, H - 46);
     } else {
       ctx.fillStyle = '#4ade80';
       ctx.fillText(`GUN ${C.ammo || 0}  MSL ${C.missiles || 0}  SPW ${C.weapon === 'AAM4' ? (C.aam4 || 0) : C.weapon === 'QAAM' ? (C.qaam || 0) : (C.bombs || 0)}`, cx, H - 46);
     }
-    ctx.textAlign = 'left';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
     paintScreenGlitch(ctx, W, H, C.mfdGlitch || 0, now);
     smfdC.tex.needsUpdate = true;
   }
@@ -555,7 +709,7 @@ export function createCockpitF22(THREE, env) {
     wasGlitching = glitching;
     if (frame % 3 === 1 || mfdDirty) {
       mfdDirty = false;
-      paintUfdLeft(); paintUfdRight(); paintCenterTSD(now);
+      paintUfdLeft(now); paintUfdRight(now); paintCenterTSD(now);
       paintLeftRadar(now); paintRightDefense(now); paintBottomStores(now);
       gaugeStats.dials += 6; gaugeStats.mfd.uploads += 4;
     }

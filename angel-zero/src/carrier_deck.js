@@ -12,7 +12,9 @@ export function createCarrierDeck(THREE, env) {
   const crewGroup = new THREE.Group();
   const propsGroup = new THREE.Group();
   const fresnelGroup = new THREE.Group();
-  deckGroup.add(crewGroup, propsGroup, fresnelGroup);
+  const hangarGroup = new THREE.Group();
+  const taxiGroup = new THREE.Group();
+  deckGroup.add(crewGroup, propsGroup, fresnelGroup, hangarGroup, taxiGroup);
 
   // Shared materials
   const matPants = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.85, metalness: 0.05 });
@@ -147,7 +149,7 @@ export function createCarrierDeck(THREE, env) {
 
   const PARK_SPOTS = [
     [19, -58, -0.55],
-    [20, -24, -0.55],
+    [20, 4, -0.55],
     [21, 95, -0.45],
     [20, 128, -0.45],
   ];
@@ -243,11 +245,155 @@ export function createCarrierDeck(THREE, env) {
   iccLight.position.set(-11.5, 0.55, -64);
   propsGroup.add(iccLight);
 
+  /* ---- Hangar bay, deck-edge elevator, taxi chevrons & nose light pool ---- */
+  const ELEV_X = 24, ELEV_Z = -18, ELEV_DEPTH = 8.5;
+  const matHangar = new THREE.MeshStandardMaterial({ color: 0x1b2129, roughness: 0.78, metalness: 0.45 });
+  const matHangarDark = new THREE.MeshStandardMaterial({ color: 0x11161d, roughness: 0.9, metalness: 0.3 });
+  const hangarFloor = new THREE.Mesh(new THREE.BoxGeometry(22, 0.4, 20), matHangarDark);
+  hangarFloor.position.set(ELEV_X, -ELEV_DEPTH - 0.2, ELEV_Z);
+  hangarGroup.add(hangarFloor);
+  const wallSideGeo = new THREE.BoxGeometry(0.5, 8.4, 20);
+  const wallEndGeo = new THREE.BoxGeometry(22, 8.4, 0.5);
+  // Port interior wall only (starboard +X side stays open to the sunlit ocean horizon)
+  // and tops sit at y = -0.20 m cleanly below flight-deck level so the jet never clips on taxi-out.
+  const wallPort = new THREE.Mesh(wallSideGeo, matHangar);
+  wallPort.position.set(ELEV_X - 10.75, -ELEV_DEPTH / 2 - 0.15, ELEV_Z);
+  hangarGroup.add(wallPort);
+  for (const sz of [-1, 1]) {
+    const w = new THREE.Mesh(wallEndGeo, matHangar);
+    w.position.set(ELEV_X, -ELEV_DEPTH / 2 - 0.15, ELEV_Z + sz * 9.75);
+    hangarGroup.add(w);
+  }
+  const ribVGeo = new THREE.BoxGeometry(0.55, 8.4, 0.55);
+  const ribHGeo = new THREE.BoxGeometry(21.5, 0.45, 0.55);
+  for (let i = 0; i < 3; i++) {
+    const dz = -7 + i * 7;
+    const rib = new THREE.Mesh(ribVGeo, matHangar);
+    rib.position.set(ELEV_X - 10.2, -ELEV_DEPTH / 2 - 0.15, ELEV_Z + dz);
+    hangarGroup.add(rib);
+    const beam = new THREE.Mesh(ribHGeo, matHangar);
+    beam.position.set(ELEV_X, -0.55, ELEV_Z + dz);
+    hangarGroup.add(beam);
+  }
+  const stripMat = new THREE.MeshBasicMaterial({ color: 0x9fd8ff });
+  const strip = new THREE.Mesh(new THREE.BoxGeometry(16, 0.12, 0.5), stripMat);
+  strip.position.set(ELEV_X, -0.55, ELEV_Z);
+  hangarGroup.add(strip);
+
+  // Hazard-striped elevator slab (top face carries the canvas texture).
+  const hazardTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 256;
+    const x = c.getContext('2d');
+    x.fillStyle = '#252b33'; x.fillRect(0, 0, 256, 256);
+    x.strokeStyle = 'rgba(255,255,255,0.10)'; x.lineWidth = 2;
+    for (let i = 0; i <= 4; i++) { x.beginPath(); x.moveTo(i * 64, 0); x.lineTo(i * 64, 256); x.stroke(); }
+    const stripe = (x0, y0, w, h, vertical) => {
+      for (let s = -1; s < 8; s++) {
+        x.fillStyle = s % 2 ? '#e8b90a' : '#101216'; x.save(); x.beginPath(); x.rect(x0, y0, w, h); x.clip();
+        if (vertical) x.fillRect(x0 + s * 14, y0, 8, h); else x.fillRect(x0, y0 + s * 14, w, 8);
+        x.restore();
+      }
+    };
+    stripe(0, 0, 256, 18, true); stripe(0, 238, 256, 18, true);
+    stripe(0, 0, 18, 256, false); stripe(238, 0, 18, 256, false);
+    x.fillStyle = '#e8b90a'; x.font = 'bold 26px monospace'; x.textAlign = 'center';
+    x.fillText('ELEVATOR', 128, 134);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    return t;
+  })();
+  const elevGroup = new THREE.Group();
+  elevGroup.position.set(ELEV_X, -ELEV_DEPTH, ELEV_Z);
+  const matElevSide = new THREE.MeshStandardMaterial({ color: 0x2b323b, roughness: 0.7, metalness: 0.45 });
+  const matElevTop = new THREE.MeshStandardMaterial({ map: hazardTex, roughness: 0.72, metalness: 0.35 });
+  const elevSlab = new THREE.Mesh(new THREE.BoxGeometry(18, 0.6, 15),
+    [matElevSide, matElevSide, matElevTop, matElevSide, matElevSide, matElevSide]);
+  elevSlab.position.y = -0.3;
+  elevGroup.add(elevSlab);
+  // 8 pulsing red perimeter beacons + additive deck-wash glow.
+  const elevBeaconMat = new THREE.MeshBasicMaterial({ color: 0xff2222 });
+  const beaconGeo = new THREE.SphereGeometry(0.16, 8, 6);
+  for (let i = 0; i < 8; i++) {
+    const bx = (i % 2 ? 8.6 : -8.6), bz = -6.8 + (i >> 1) * 4.55;
+    const b = new THREE.Mesh(beaconGeo, elevBeaconMat);
+    b.position.set(bx, 0.18, bz);
+    elevGroup.add(b);
+  }
+  const glowTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const x = c.getContext('2d');
+    const g = x.createRadialGradient(64, 64, 4, 64, 64, 64);
+    g.addColorStop(0, 'rgba(255,32,32,0.55)'); g.addColorStop(0.55, 'rgba(255,32,32,0.18)'); g.addColorStop(1, 'rgba(255,32,32,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(c);
+  })();
+  const elevWashMat = new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  const elevWash = new THREE.Mesh(new THREE.PlaneGeometry(21, 18), elevWashMat);
+  elevWash.rotation.x = -Math.PI / 2;
+  elevWash.position.y = 0.16;
+  elevGroup.add(elevWash);
+  hangarGroup.add(elevGroup);
+
+  // Cyan holographic taxi chevrons along the Bezier to Catapult 1.
+  const taxiBezier = (u, out) => {
+    const v = 1 - u;
+    out.x = v * v * v * ELEV_X + 3 * v * v * u * 8 + 3 * v * u * u * -6 + u * u * u * -6;
+    out.z = v * v * v * ELEV_Z + 3 * v * v * u * -22 + 3 * v * u * u * -42 + u * u * u * -72;
+    return out;
+  };
+  const taxiTangent = (u, out) => {
+    const v = 1 - u;
+    out.x = 3 * v * v * (8 - ELEV_X) + 6 * v * u * (-6 - 8) + 3 * u * u * (-6 - -6);
+    out.z = 3 * v * v * (-22 - ELEV_Z) + 6 * v * u * (-42 - -22) + 3 * u * u * (-72 - -42);
+    return out;
+  };
+  const chevTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const x = c.getContext('2d');
+    x.strokeStyle = '#38e8ff'; x.lineWidth = 15; x.lineJoin = 'round'; x.lineCap = 'round';
+    x.beginPath(); x.moveTo(18, 88); x.lineTo(64, 36); x.lineTo(110, 88); x.stroke();
+    x.beginPath(); x.moveTo(18, 112); x.lineTo(64, 62); x.lineTo(110, 112); x.stroke();
+    return new THREE.CanvasTexture(c);
+  })();
+  const chevGeo = new THREE.PlaneGeometry(3.4, 2.4);
+  chevGeo.rotateX(-Math.PI / 2);
+  const chevMats = [];
+  const _tb = new THREE.Vector3(), _tt = new THREE.Vector3();
+  taxiGroup.visible = false;
+  for (let i = 0; i < 8; i++) {
+    const u = (i + 0.5) / 8;
+    const m = new THREE.MeshBasicMaterial({ map: chevTex, color: 0x38e8ff, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending });
+    chevMats.push(m);
+    const mesh = new THREE.Mesh(chevGeo, m);
+    taxiBezier(u, _tb); taxiTangent(u, _tt);
+    mesh.position.set(_tb.x, 0.09, _tb.z);
+    mesh.rotation.y = Math.atan2(-_tt.x, -_tt.z);
+    taxiGroup.add(mesh);
+  }
+
+  // Warm nosewheel landing-light pool ahead of the jet.
+  const poolTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const x = c.getContext('2d');
+    const g = x.createRadialGradient(64, 64, 4, 64, 64, 64);
+    g.addColorStop(0, 'rgba(255,240,200,0.75)'); g.addColorStop(0.5, 'rgba(255,225,170,0.22)'); g.addColorStop(1, 'rgba(255,225,170,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(c);
+  })();
+  const poolGeo = new THREE.PlaneGeometry(6.5, 14);
+  poolGeo.rotateX(-Math.PI / 2);
+  const lightPool = new THREE.Mesh(poolGeo, new THREE.MeshBasicMaterial({
+    map: poolTex, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending
+  }));
+  lightPool.visible = false;
+  deckGroup.add(lightPool);
+
   let mountedAlly = null;
   let ballErr = 0;
 
   // Scratch vectors (zero per-frame heap allocations)
   const _locP = new THREE.Vector3();
+  const _locF = new THREE.Vector3();
   const _invQ = new THREE.Quaternion();
 
   function mount(ally) {
@@ -275,6 +421,35 @@ export function createCarrierDeck(THREE, env) {
     crewGroup.visible = dist < 1200;
     propsGroup.visible = dist < 2400;
     fresnelGroup.visible = dist < 3200;
+    hangarGroup.visible = dist < 900;
+
+    // Hangar elevator, taxi chevrons and nosewheel light pool (cat phases).
+    {
+      const cat0 = getCat ? getCat() : null;
+      const ph0 = cat0 ? cat0.ph : 'NONE';
+      const elevK = cat0 && cat0.elevK !== undefined ? THREE.MathUtils.clamp(cat0.elevK, 0, 1) : 1;
+      elevGroup.position.y = -ELEV_DEPTH * (1 - elevK);
+      const bp = ph0 === 'ELEVATOR' ? 0.55 + 0.45 * Math.sin(now * 21.99) : 0.18;
+      elevBeaconMat.color.setRGB(bp, 0.13 * bp, 0.13 * bp);
+      elevWashMat.opacity = ph0 === 'ELEVATOR' ? bp * 0.85 * (1 - elevK * 0.75) : 0;
+      const taxiOn = ph0 === 'TAXI';
+      taxiGroup.visible = taxiOn;
+      if (taxiOn) {
+        for (let i = 0; i < chevMats.length; i++) {
+          const o = 0.25 + 0.70 * Math.sin(now * 6 - i * 0.8);
+          chevMats[i].opacity = o < 0.08 ? 0.08 : o;
+        }
+      }
+      lightPool.visible = (ph0 === 'ELEVATOR' || ph0 === 'TAXI' || ph0 === 'HOLD') && dist < 600;
+      if (lightPool.visible) {
+        _invQ.copy(mountedAlly.root.quaternion).invert();
+        _locP.copy(state.position).sub(mountedAlly.root.position).applyQuaternion(_invQ);
+        _locF.set(0, 0, -1).applyQuaternion(state.quaternion).applyQuaternion(_invQ);
+        const poolY = ph0 === 'ELEVATOR' ? -ELEV_DEPTH * (1 - elevK) + 0.08 : 0.08;
+        lightPool.position.set(_locP.x + _locF.x * 8, poolY, _locP.z + _locF.z * 8);
+        lightPool.rotation.y = Math.atan2(-_locF.x, -_locF.z);
+      }
+    }
 
     // 1. Animate flight-deck crew
     if (crewGroup.visible) {
@@ -345,7 +520,9 @@ export function createCarrierDeck(THREE, env) {
     mount,
     update,
     get stats() {
-      return { mounted: !!mountedAlly, ballErr: +ballErr.toFixed(2), deckVisible: deckGroup.visible };
+      const c = getCat ? getCat() : null;
+      return { mounted: !!mountedAlly, ballErr: +ballErr.toFixed(2), deckVisible: deckGroup.visible,
+        ph: c ? c.ph : 'NONE', elevK: c && c.elevK !== undefined ? +c.elevK.toFixed(2) : 1 };
     },
   };
 }

@@ -14,9 +14,9 @@ function updatePhysics(dt) {
   if (autoland.on) { updateAutoland(dt); return; }
   if (combat.ally) {
     updateWingCat(dt, combat.ally);                        // wingmen finish their stroke after lead releases
-    combatSys.updateJbd(combat.ally, cat.ph === 'HOLD' || cat.ph === 'LAUNCH', dt);
+    combatSys.updateJbd(combat.ally, cat.ph === 'HOLD' || cat.ph === 'LAUNCH' || (cat.ph === 'TAXI' && (cat.taxiK || 0) >= 0.72), dt);
   }
-  if (cat.ph === 'HOLD' || cat.ph === 'LAUNCH') { catTick(dt); return; }
+  if (cat.ph === 'ELEVATOR' || cat.ph === 'TAXI' || cat.ph === 'HOLD' || cat.ph === 'LAUNCH') { catTick(dt); return; }
   // Cloud ice: scalar state, no allocations. Clear air and afterburner melt it off.
   if (flightMode === 'FLY' && !autoland.on && !state.onGround) {
     const wet = E.iceForcedCloud ? 1 : (combat.playerCloud || 0);
