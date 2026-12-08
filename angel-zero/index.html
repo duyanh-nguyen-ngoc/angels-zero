@@ -23,7 +23,7 @@
 <link rel="modulepreload" href="./src/ace_bfm.js?v=62f3462e" />
 <link rel="modulepreload" href="./src/ambient.js?v=32db901e" />
 <link rel="modulepreload" href="./src/atmosphere.js?v=ce1c5894" />
-<link rel="modulepreload" href="./src/audio.js?v=d0855fb2" />
+<link rel="modulepreload" href="./src/audio.js?v=5fce0bce" />
 <link rel="modulepreload" href="./src/blastfx.js?v=82413e46" />
 <link rel="modulepreload" href="./src/canopy.js?v=8fd027fb" />
 <link rel="modulepreload" href="./src/canopyglass.js?v=9fa91873" />
@@ -35,7 +35,7 @@
 <link rel="modulepreload" href="./src/drones.js?v=5887898c" />
 <link rel="modulepreload" href="./src/eject.js?v=956f2679" />
 <link rel="modulepreload" href="./src/erosion.js?v=710646bd" />
-<link rel="modulepreload" href="./src/flight.js?v=fd4be625" />
+<link rel="modulepreload" href="./src/flight.js?v=06340f2b" />
 <link rel="modulepreload" href="./src/freeflight.js?v=93488a16" />
 <link rel="modulepreload" href="./src/freelook.js?v=cc9a66c2" />
 <link rel="modulepreload" href="./src/gear.js?v=6decdf2b" />
@@ -44,7 +44,7 @@
 <link rel="modulepreload" href="./src/gforceShader.js?v=e062e666" />
 <link rel="modulepreload" href="./src/gorgesites.js?v=4caeb8d7" />
 <link rel="modulepreload" href="./src/headlook.js?v=e613ab26" />
-<link rel="modulepreload" href="./src/hud.js?v=c425f659" />
+<link rel="modulepreload" href="./src/hud.js?v=b0323bb6" />
 <link rel="modulepreload" href="./src/input_ext.js?v=26ef7592" />
 <link rel="modulepreload" href="./src/leaderboard.js?v=e16399c7" />
 <link rel="modulepreload" href="./src/livery.js?v=0ef56355" />
@@ -54,7 +54,7 @@
 <link rel="modulepreload" href="./src/noise.js?v=6d065a5a" />
 <link rel="modulepreload" href="./src/nvg.js?v=06217c70" />
 <link rel="modulepreload" href="./src/ocean.js?v=abe9f30b" />
-<link rel="modulepreload" href="./src/patchnotes.js?v=157052d2" />
+<link rel="modulepreload" href="./src/patchnotes.js?v=1f3801e4" />
 <link rel="modulepreload" href="./src/profile.js?v=fc9070fe" />
 <link rel="modulepreload" href="./src/profile_sync.js?v=d5d280e9" />
 <link rel="modulepreload" href="./src/radio.js?v=8d5eff09" />
@@ -289,6 +289,8 @@
       <button class="sbRow" data-k="spw" type="button"><span class="sbLabel">SPECIAL WEAPON</span><span class="sbValue" id="sbSpwVal"></span></button>
       <button class="sbRow" data-k="liv" type="button"><span class="sbLabel">AIRFRAME LIVERY</span><span class="sbValue" id="sbLivVal"></span></button>
       <button class="sbRow" data-k="wx" type="button"><span class="sbLabel">WEATHER / TIME</span><span class="sbValue" id="sbWxVal"></span></button>
+      <button class="sbRow" data-k="feel" type="button"><span class="sbLabel">FLIGHT FEEL</span><span class="sbValue" id="sbFeelVal"></span></button>
+      <button class="sbRow" data-k="mousemode" type="button"><span class="sbLabel">MOUSE MODE</span><span class="sbValue" id="sbMouseVal"></span></button>
       <button class="sbRow" data-k="ctrl" type="button"><span class="sbLabel">CONTROLS &amp; AUDIO</span><span class="sbValue"></span></button>
       <button class="sbRow" data-k="patch" type="button"><span class="sbLabel" id="sbPatchLabel">PATCH NOTES</span><span class="sbValue"></span></button>
     </nav>
@@ -391,6 +393,17 @@
     <div id="ctrlPanel" role="dialog" aria-modal="true" aria-labelledby="ctrlTitle">
       <div class="ctrlHead"><h2 id="ctrlTitle">[ CONTROLS &amp; AUDIO ]</h2><button class="ctrlClose" id="ctrlCloseX" type="button">[ CLOSE ]</button></div>
       <div id="ctrlBody">
+        <div id="ctrlFeelHost" style="margin-bottom:12px;border-bottom:1px solid rgba(255,255,255,.18);padding-bottom:10px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
+            <span style="font-size:13px">[ FLIGHT FEEL ]</span>
+            <button id="ctrlFeelBtn" type="button">[ ARCADE ]</button>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+            <span style="font-size:13px">[ MOUSE MODE ]</span>
+            <button id="ctrlMouseBtn" type="button">[ STICK ]</button>
+          </div>
+          <div style="font-size:10px;opacity:.65;margin-top:5px" id="ctrlFeelHint"></div>
+        </div>
         <div id="ctrlBindHost"></div>
         <div id="ctrlGpHost" style="margin-top:12px;border-top:1px solid rgba(255,255,255,.18);padding-top:10px">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
@@ -459,13 +472,13 @@ import { createAmbient } from './src/ambient.js?v=32db901e';
 import { createStormFX } from './src/stormfx.js?v=48357d51';
 import { createWetDeck } from './src/wetdeck.js?v=085746d7';
 import { createBlastFX } from './src/blastfx.js?v=82413e46';
-import { createHUD } from './src/hud.js?v=c425f659';
+import { createHUD } from './src/hud.js?v=b0323bb6';
 import { createCockpit3D } from './src/cockpit3d.js?v=1d7af3e1';
 import { createCockpitF22 } from './src/cockpit_f22.js?v=9fe966ad';
 import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=aec76c29';
 import { createGameState } from './src/state.js?v=cb1ed3d5';
 import { createEjection } from './src/eject.js?v=956f2679';
-import { createAudio } from './src/audio.js?v=d0855fb2';
+import { createAudio } from './src/audio.js?v=5fce0bce';
 import { createYouTubeMusic } from './src/ytmusic.js?v=4f50a174';
 import { createRadio } from './src/radio.js?v=8d5eff09';
 import { createProfile, createCampaign, LIVERIES, liveryById, BW_KEY } from './src/profile.js?v=fc9070fe';
@@ -487,7 +500,7 @@ import { createSocialUI } from './src/ui_social.js';
 import { createRadioUI } from './src/ui_radio.js';
 import { DIFFICULTY_PRESETS, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from './src/difficulty.js?v=99f3cb09';
 import { SPW, SQUADRON, MODES, ROLES, ROLE_LABELS, LOADOUTS, LOADOUT_ORDER, loadLoadout, saveLoadout, loadSPW, saveSPW, loadLivery, saveLivery, loadMode, saveMode, loadRoles, saveRoles } from './src/loadout.js?v=7ca34302';
-import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=157052d2';
+import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=1f3801e4';
 import { RADIO_LINES, RADIO_BY_EVENT, RADIO_SPEAKERS, RADIO_HERO, RADIO_EVENTS } from './src/radioScript.js?v=2f05327f';
 import { createTelemetry, EV, EV_MAX } from './src/telemetry.js?v=5a0b684b';
 import { createRadioQueue } from './src/radioQueue.js?v=26851b63';
@@ -502,7 +515,7 @@ import { createTraining } from './src/training.js?v=09136de6';
 import { createInputExt } from './src/input_ext.js?v=26ef7592';
 import { createOcean } from './src/ocean.js?v=abe9f30b';
 import { createWingmenFlight } from './src/wingmen.js?v=5fdcf826';
-import { createFlightPhysics } from './src/flight.js?v=fd4be625';
+import { createFlightPhysics } from './src/flight.js?v=06340f2b';
 import { createGForce } from './src/gforce.js?v=c7f53b6d';
 
 const Q = new URLSearchParams(location.search);
@@ -910,6 +923,29 @@ const ICE_CTRL_LOSS = 0.20, ICE_DRAG_K = 0.12;
 let iceCaution = false, iceCautionT = 0, iceCloudUntil = -1, iceForcedCloud = false;
 
 const mouse = { nx: 0, ny: 0 };
+// PC control revamp: flight feel + pointer mode are live-read every tick (never
+// copied into the physics env), persisted under their own localStorage keys.
+const FEEL_KEY = 'az_flight_feel', MOUSE_MODE_KEY = 'az_mouse_mode';
+let flightFeel = 'ARCADE', mouseMode = 'STICK';
+try { const f = localStorage.getItem(FEEL_KEY); if (f === 'SIM' || f === 'ARCADE') flightFeel = f; } catch (e) { /* storage unavailable */ }
+try { const mm = localStorage.getItem(MOUSE_MODE_KEY); if (mm === 'STICK' || mm === 'AIM') mouseMode = mm; } catch (e) { /* storage unavailable */ }
+if (DEBUG && Q.has('feel')) flightFeel = String(Q.get('feel')).toUpperCase() === 'SIM' ? 'SIM' : 'ARCADE';
+if (DEBUG && Q.has('aim')) mouseMode = 'AIM';
+const psmState = { armed: false, armT: 0, active: false, kulbit: false, popPlayed: false, snapT: 0 };
+let psmCamK = 0;                                   // PSM/Kulbit chase-camera blend (eases out over 0.45 s)
+function resetPSM() {
+  psmState.armed = false; psmState.armT = 0; psmState.active = false;
+  psmState.kulbit = false; psmState.popPlayed = false; psmState.snapT = 0;
+  state.psm = false; psmCamK = 0;
+}
+function setFlightFeel(v) {
+  flightFeel = v === 'SIM' ? 'SIM' : 'ARCADE';
+  try { localStorage.setItem(FEEL_KEY, flightFeel); } catch (e) { /* ignore */ }
+}
+function setMouseMode(v) {
+  mouseMode = v === 'AIM' ? 'AIM' : 'STICK';
+  try { localStorage.setItem(MOUSE_MODE_KEY, mouseMode); } catch (e) { /* ignore */ }
+}
 const keys = { w: false, s: false, a: false, d: false, shift: false, fire: false, b: false,
   q: false, e: false, arrowup: false, arrowdown: false, ctrl: false };
 let camMode = Q.has('nose') ? 'NOSE' : Q.has('cockpit') ? 'COCKPIT' : 'CHASE';
@@ -1233,6 +1269,7 @@ function applyCarrierDebugPose() {
 }
 function resetAircraft() {
   resetPhysInterp();
+  resetPSM();
   state.position.copy(SPAWN);
   state.velocity.set(0, 0, -200);
   state.quaternion.identity();
@@ -1292,6 +1329,7 @@ let flightMode = 'FLY', viewBeforeEject = false;
 function triggerEject(reason) {
   if (flightMode !== 'FLY' || !modelReady) return;
   flightMode = 'EJECT';
+  resetPSM();
   autoland.on = false;
   clearFlightInput();
   audio.setBgmPause(false);
@@ -1580,6 +1618,7 @@ function applyMapProps(mapDef) {
 let launchGen = 0;
 function loadMissionScene(m) {
   launchGen++;
+  resetPSM();
   if (!(DEBUG && Q.has('bgmtrack'))) audio.setAuto(true);
   combatSys.resetMission();
   if (hud.clearGlitch) hud.clearGlitch();
@@ -2250,6 +2289,7 @@ function skipCatOpenSequence() {
 function catEnter() {
   const a = combat.ally;
   if (!a) return;
+  resetPSM();
   const useOpenSeq = !pitstopCat && !cat.forceAB && !Q.has('nocoldstart') && !navigator.webdriver;
   cat.seqT = 0; cat.elevK = useOpenSeq ? 0 : 1; cat.taxiK = useOpenSeq ? 0 : 1;
   cat.ph = useOpenSeq ? 'ELEVATOR' : 'HOLD'; cat.t = 0; cat.arm = 0; cat.trackIdx = 0; cat.grace = 0;
@@ -3563,6 +3603,16 @@ function renderCtrlGpGrid() {
 const ctrlGpXboxBtn = document.getElementById('ctrlGpXbox'), ctrlGpPsBtn = document.getElementById('ctrlGpPs');
 if (ctrlGpXboxBtn) ctrlGpXboxBtn.addEventListener('click', () => { ctrlGpMode = 'xbox'; renderCtrlGpGrid(); });
 if (ctrlGpPsBtn) ctrlGpPsBtn.addEventListener('click', () => { ctrlGpMode = 'ps'; renderCtrlGpGrid(); });
+const ctrlFeelBtn = document.getElementById('ctrlFeelBtn');
+if (ctrlFeelBtn) ctrlFeelBtn.addEventListener('click', e => {
+  e.stopPropagation(); audio.unlockUi(); audio.menuCycle(1);
+  setFlightFeel(flightFeel === 'ARCADE' ? 'SIM' : 'ARCADE'); syncCtrlUI();
+});
+const ctrlMouseBtn = document.getElementById('ctrlMouseBtn');
+if (ctrlMouseBtn) ctrlMouseBtn.addEventListener('click', e => {
+  e.stopPropagation(); audio.unlockUi(); audio.menuCycle(1);
+  setMouseMode(mouseMode === 'STICK' ? 'AIM' : 'STICK'); syncCtrlUI();
+});
 function syncCtrlUI() {
   sbMusicSlider.value = String(Math.round(audio.musicVolume * 100));
   document.getElementById('sbMusicVolVal').textContent = sbMusicSlider.value;
@@ -3572,6 +3622,12 @@ function syncCtrlUI() {
   if (gs && inputExt) gs.textContent = inputExt.hasGamepad ? 'GAMEPAD: ' + (inputExt.padName || 'CONNECTED') : 'GAMEPAD: NONE';
   if (inputExt && inputExt.hasGamepad) ctrlGpMode = inputExt.padKind === 'ps' ? 'ps' : 'xbox';
   renderCtrlGpGrid();
+  const feelBtn = document.getElementById('ctrlFeelBtn'), mouseBtn = document.getElementById('ctrlMouseBtn'), feelHint = document.getElementById('ctrlFeelHint');
+  if (feelBtn) feelBtn.textContent = '[ ' + flightFeel + ' ]';
+  if (mouseBtn) mouseBtn.textContent = '[ ' + (mouseMode === 'AIM' ? 'AIM // POINTER' : 'STICK') + ' ]';
+  if (feelHint) feelHint.textContent = flightFeel === 'ARCADE'
+    ? 'ARCADE: full-authority feel, softened Mach stiffening, high-G carve boost. SIM: classic physics with G-limited controls.'
+    : 'SIM: classic physics — G-limited controls and natural Mach stiffening. ARCADE: full-authority feel.';
   syncAudioUI();
 }
 const gpInvertEl = document.getElementById('gpInvert');
@@ -3744,6 +3800,7 @@ function touchdownCheck(ground) {
   return { ok: !why, why, kts, vy, bank: bankDeg, pitch: pitchDeg };
 }
 function enterGround(td) {
+  resetPSM();
   const fwdH = _fwd.set(0, 0, -1).applyQuaternion(state.quaternion).setY(0);
   if (fwdH.lengthSq() < 1e-6) fwdH.set(0, 0, -1);
   fwdH.normalize();
@@ -3777,6 +3834,11 @@ function enterGround(td) {
   if (DEBUG) console.log('[ANGELS_ZERO] touchdown', JSON.stringify(state.touchdown));
 }
 const _stickOut = { pitch: 0, roll: 0 };
+// Pointer-Aim gate: menus, ground ops, autoland, free-look and WASD all defeat it.
+function pointerAimGate() {
+  return appMode === 'PLAY' && flightMode === 'FLY' && !state.onGround && !inCutscene() &&
+    !autoland.on && !freeLook.active && !kbActive && !uiModal;
+}
 function updateStickAxes(dt) {
   const clamp = THREE.MathUtils.clamp;
   // WASD keyboard axes: ramped, blended with the mouse over KB_BLEND_OUT after release.
@@ -3794,11 +3856,42 @@ function updateStickAxes(dt) {
     _stickOut.pitch = clamp(ip - kbAxis.pitch, -1, 1);
     _stickOut.roll = clamp(ir + kbAxis.roll, -1, 1);
     if (ip || ir) { mouse.nx = 0; mouse.ny = 0; }
+  } else if (mouseMode === 'AIM') {
+    // Pointer-Aim: bank-to-turn PD controller. Cursor x sets the target bank,
+    // cursor y pulls/pushes; both fade to (0, 0) outside active air flight so
+    // menus, carriers and autoland never see a phantom stick.
+    const mx = mouse.nx, my = mouse.ny;
+    if (pointerAimGate() && Number.isFinite(mx) && Number.isFinite(my)) {
+      const dz = 0.04;
+      const ax = Math.abs(mx) <= dz ? 0 : (mx - Math.sign(mx) * dz) / (1 - dz);
+      const ay = Math.abs(my) <= dz ? 0 : (my - Math.sign(my) * dz) / (1 - dz);
+      const bankNow = -state.bank;                           // + = right bank
+      const targetBank = clamp(ax * 1.25, -1.25, 1.25);
+      const rollCmd = clamp((targetBank - bankNow) * 1.7 + state.rollRate * 0.30, -1, 1);
+      const turnPull = Math.abs(ax) * Math.min(1, Math.abs(bankNow) * 1.15);
+      let pitchCmd = (ay >= 0 ? ay : ay * 0.85) + (ay > -0.15 ? turnPull * 0.85 : 0);
+      pitchCmd = clamp(pitchCmd - state.pitchRate * 0.18, -1, 1);
+      _stickOut.pitch = clamp(pitchCmd - kbAxis.pitch, -1, 1);
+      _stickOut.roll = clamp(rollCmd + kbAxis.roll, -1, 1);
+    } else {
+      _stickOut.pitch = clamp(-kbAxis.pitch, -1, 1);
+      _stickOut.roll = clamp(kbAxis.roll, -1, 1);
+    }
   } else {
     _stickOut.pitch = clamp(clamp(shaped(mouse.ny) * mouseW, -1, 1) - kbAxis.pitch, -1, 1);
     _stickOut.roll = shaped(mouse.nx) * mouseW + kbAxis.roll;
   }
   return _stickOut;
+}
+// Zero-allocation HUD mouse-stick snapshot (reused object).
+const _mouseStick = { active: false, nx: 0, ny: 0, aim: false };
+function mouseStickState() {
+  _mouseStick.nx = Number.isFinite(mouse.nx) ? mouse.nx : 0;
+  _mouseStick.ny = Number.isFinite(mouse.ny) ? mouse.ny : 0;
+  _mouseStick.active = appMode === 'PLAY' && flightMode === 'FLY' && !state.onGround &&
+    !firstPerson && !uiModal && !combat.dead && (_mouseStick.nx * _mouseStick.nx + _mouseStick.ny * _mouseStick.ny) > 0.0004;
+  _mouseStick.aim = mouseMode === 'AIM';
+  return _mouseStick;
 }
 let rotateCueAt = -99;
 function updateGround(dt) {
@@ -3941,7 +4034,8 @@ function toggleGear() {
 
 const chaseBasePos = new THREE.Vector3();
 const _cv = { eye: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), vel: new THREE.Vector3(), horiz: new THREE.Vector3(), des: new THREE.Vector3(),
-  e: new THREE.Euler(0, 0, 0, 'YXZ'), nq: new THREE.Quaternion(), drift: new THREE.Vector3() };
+  e: new THREE.Euler(0, 0, 0, 'YXZ'), nq: new THREE.Quaternion(), drift: new THREE.Vector3(), psm: new THREE.Vector3() };
+const lastHorizFwd = new THREE.Vector3(0, 0, -1);
 let chaseOrbited = false;
 // Missile-cam arming runs on REAL dt so slow-mo can never stall the input latch.
 function updateMissileCamState(realDt) {
@@ -4121,18 +4215,33 @@ function updateCameraAndVisuals(dt, now) {
     const velDir = _cv.vel.copy(state.velocity).normalize();
     const horiz = _cv.horiz.copy(velDir).setY(0);
     if (horiz.lengthSq() < 1e-4) horiz.set(0, 0, -1).applyQuaternion(rQuat).setY(0);
-    horiz.normalize();
+    if (horiz.lengthSq() < 1e-6) horiz.copy(lastHorizFwd);
+    else { horiz.normalize(); lastHorizFwd.copy(horiz); }
     // Camera frame: halfway between the nose and the real velocity vector, so high-AoA
     // pulls show the jet pitched above its flight path, carving with visible inertia.
-    _camAlign.setFromUnitVectors(_camNose.set(0, 0, -1).applyQuaternion(rQuat), velDir);
+    _camNose.set(0, 0, -1).applyQuaternion(rQuat);
+    const noseVert = THREE.MathUtils.smoothstep(Math.abs(_camNose.y), 0.82, 0.98);
+    _camAlign.setFromUnitVectors(_camNose, velDir);
     _camQ.identity().slerp(_camAlign, 0.55).multiply(rQuat);
     const ffCam = freeFlight.active;
     const camOff = ffCam ? FF_CAM_OFFSET : CAM_OFFSET;
     const lookOff = ffCam ? FF_LOOK_OFFSET : LOOK_OFFSET;
     camFrame.slerp(_camQ, 1 - Math.exp(-dt * (ffCam ? 7.5 : 9.5)));
     const cq = camFrame;
-    const desired = _cv.des.copy(camOff).applyQuaternion(cq).add(rPos)
+    // Kulbit / PSM chase: horizon-upright, sitting 3.5 m further back and 1.2 m
+    // lower. psmCamK eases back over 0.45 s after the maneuver exits.
+    const psmCam = state.psm || psmState.kulbit;
+    psmCamK += ((psmCam ? 1 : 0) - psmCamK) * Math.min(1, dt / (psmCam ? 0.22 : 0.45));
+    _cv.psm.copy(camOff); _cv.psm.y -= 1.2 * psmCamK; _cv.psm.z += 3.5 * psmCamK;
+    const desired = _cv.des.copy(_cv.psm).applyQuaternion(cq).add(rPos)
       .lerp(_cv.b.copy(rPos).setY(rPos.y + 42).addScaledVector(horiz, -9), dive);
+    // Gimbal-lock guard: above 82 deg of nose-up/down the plane-frame offset is
+    // blended toward a strictly horizontal chase anchored on the velocity (or the
+    // last valid horizontal heading), so lookAt + camera.up never degenerate.
+    if (noseVert > 0.001) {
+      _cv.b.copy(rPos).addScaledVector(horiz, -_cv.psm.z).add(_cv.a.set(0, _cv.psm.y, 0));
+      desired.lerp(_cv.b, noseVert);
+    }
     if (!ffCam) {
       _cv.drift.set(
         THREE.MathUtils.clamp(-state.rollRate * 0.95, -2.6, 2.6),
@@ -4164,7 +4273,9 @@ function updateCameraAndVisuals(dt, now) {
       const s = state.afterburner * 0.10;
       camera.position.x += (Math.random() - 0.5) * s; camera.position.y += (Math.random() - 0.5) * s; camera.position.z += (Math.random() - 0.5) * s;
     }
-    camera.up.copy(AX_Y).applyQuaternion(cq).lerp(horiz, dive).normalize();
+    camera.up.copy(AX_Y).applyQuaternion(cq).lerp(horiz, dive);
+    if (psmCamK > 0.001) camera.up.lerp(AX_Y, psmCamK * (1 - dive));
+    camera.up.normalize();
     camera.lookAt(_cv.des.copy(lookOff).applyQuaternion(cq).add(rPos).lerp(_cv.b.copy(rPos).addScaledVector(velDir, 45), dive));
     // Free look: orbit the chase camera about the jet at the current radius (360 deg / -70..+75 deg).
     chaseBasePos.copy(camera.position);
@@ -5346,6 +5457,7 @@ const hud = createHUD(THREE, {
   getMissileCam: () => (mcam.active && mcam.m) ? { dist: mcam.m.target ? mcam.m.mesh.position.distanceTo(mcam.m.target.pos) : 0, k: mcam.k } : null,
   getKillCam: () => kcam.active,
   getWingWheel: () => wingWheel.open ? wingWheel : null,
+  getMouseStick: mouseStickState,
   getStrikeTargets: () => combatSys.strikeTargets,
   getWeakTargets: () => combatSys.weakTargets,
   getShortcut: () => combatSys.sc, getESM: () => combatSys.esm,
@@ -6715,6 +6827,8 @@ function syncSBMenu(paused) {
   const wx = (document.getElementById('wxChip')?.textContent || '').replace(/^WX:\s*/, '').split(' // ')[0];
   const tod = ((document.getElementById('todChip')?.textContent || '').match(/TIME:\s*([\d:]+)/) || [])[1] || '--:--';
   document.getElementById('sbWxVal').textContent = wx + ' // ' + tod;
+  document.getElementById('sbFeelVal').textContent = flightFeel;
+  document.getElementById('sbMouseVal').textContent = mouseMode === 'AIM' ? 'AIM // POINTER' : 'STICK';
   sbSetActive(sbActive, { silent: true }); syncSBCam(); syncSBRoster(); syncSBBenchmark();
 }
 function sbAction(k, dir) {
@@ -6771,6 +6885,8 @@ function sbAction(k, dir) {
       selectedLivery = id; saveLivery(id); profile.data.selectedLivery = id; setLivery(id); renderHangar(); break;
     }
     case 'wx': audio.menuCycle(d); (d < 0 ? todBtn : wxBtn).click(); break;
+    case 'feel': audio.menuCycle(d); setFlightFeel(flightFeel === 'ARCADE' ? 'SIM' : 'ARCADE'); syncCtrlUI(); break;
+    case 'mousemode': audio.menuCycle(d); setMouseMode(mouseMode === 'STICK' ? 'AIM' : 'STICK'); syncCtrlUI(); break;
     case 'ctrl': audio.menuConfirm('open'); setCtrlOpen(true); break;
     case 'patch': audio.menuConfirm('open'); setPatchOpen(true); break;
   }
@@ -6849,6 +6965,8 @@ const flightPhysics = createFlightPhysics(THREE, {
   state,
   combat,
   combatSys,
+  get flightFeel() { return flightFeel; },
+  psmState,
   cruise,
   isFreeLook: () => freeLook.active,
   cat,

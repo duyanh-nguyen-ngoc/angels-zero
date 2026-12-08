@@ -798,6 +798,20 @@ export function createAudio(opts = {}) {
     hg.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
     h.connect(hg).connect(N.body); h.start(t + 0.03); h.stop(t + 0.48);
   }
+  // PSM arm cue: a short pneumatic "pop" as the FCS opens the post-stall envelope.
+  // Safe before the WebAudio context is unlocked: returns without touching ctx.
+  function psmPop() {
+    if (!ready || !ctx) return;
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(190, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.18);
+    const g = gain(0); g.gain.setValueAtTime(0.42, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+    o.connect(g).connect(N.body); o.start(t); o.stop(t + 0.24);
+    const n = ctx.createOscillator(); n.type = 'triangle';
+    n.frequency.setValueAtTime(96, t + 0.02); n.frequency.exponentialRampToValueAtTime(30, t + 0.3);
+    const ng = gain(0); ng.gain.setValueAtTime(0.22, t + 0.02); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+    n.connect(ng).connect(N.body); n.start(t + 0.02); n.stop(t + 0.36);
+  }
   function spoolStart() {
     if (!ready) return;
     if (playSample('f15JfsStart', cockpitLP, 0.38) > 0) return;
@@ -2586,7 +2600,7 @@ export function createAudio(opts = {}) {
   }
 
   return {
-    init, resume, suspend, update, updateMusic, bgmCut, bgmDip, bgmStaticEnd, attachYouTubeMusic, setSpray, setFlagCharge, setDroneHum, enemyGun, gunSnap, gunhit, shootCue, explosion, sonicBoom, flybyWhoosh, fireBell, extinguisher, relightCrank, relightBoom, compressorStall, missileLaunch, samLaunch, hit, hullImpact, airframeStress, depressurize, bombRelease, bombDetonation, flare, chaff, designate, lockDrop, nvg, rwrChirp, ecm, thunder, glocChime, overheat, flameout, masterCaution, mfdClick, aceWarning, cableScreech, catapult, slowMo, styleChime, missileWhoosh, steamHiss, flareClack, gearMotor, gearLock, tireScreech, switchClick, spoolStart, concuss, setMusic, setRadio, setBgmPause, bumpBgmDwell, setBgmForce, switchTo, selectTrack, skip, setAuto, onBgmChange, get bgmTracks() { return getBgmTracks(); }, radioSquelch, preloadRadio, playRadio, stopRadio, txOpen, txTail, txClose, preload, generateReactiveLine, textLineSecs, callsigns: CALLSIGNS, get reactive() { return rxStats; },
+    init, resume, suspend, update, updateMusic, bgmCut, bgmDip, bgmStaticEnd, attachYouTubeMusic, setSpray, setFlagCharge, setDroneHum, enemyGun, gunSnap, gunhit, shootCue, explosion, sonicBoom, flybyWhoosh, fireBell, extinguisher, relightCrank, relightBoom, compressorStall, missileLaunch, samLaunch, hit, hullImpact, airframeStress, depressurize, bombRelease, bombDetonation, flare, chaff, designate, lockDrop, nvg, rwrChirp, ecm, thunder, glocChime, overheat, flameout, masterCaution, mfdClick, aceWarning, cableScreech, catapult, slowMo, styleChime, missileWhoosh, steamHiss, flareClack, gearMotor, gearLock, tireScreech, switchClick, psmPop, spoolStart, concuss, setMusic, setRadio, setBgmPause, bumpBgmDwell, setBgmForce, switchTo, selectTrack, skip, setAuto, onBgmChange, get bgmTracks() { return getBgmTracks(); }, radioSquelch, preloadRadio, playRadio, stopRadio, txOpen, txTail, txClose, preload, generateReactiveLine, textLineSecs, callsigns: CALLSIGNS, get reactive() { return rxStats; },
     get radioAnalyser() { return N.rAnalyser || null; }, get radioFreq() { return N.rFreq || null; }, get radioTime() { return N.rTime || null; },
     get radioCh() { return RADIO_CH; },
     get radioDsp() { return { pttOpen: !!N.pttOpen, pttTail: !!N.pttTail, static: !!N.rStatic, hp: N.rHP ? N.rHP.frequency.value : 0,

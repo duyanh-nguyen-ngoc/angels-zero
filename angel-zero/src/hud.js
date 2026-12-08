@@ -2806,6 +2806,26 @@ export function createHUD(THREE, A) {
     hctx.restore();
   }
 
+  // Mouse-stick ring: a faint centre ring with a live dot, drawn only while the
+  // pointer is actually steering in flight. No glow / shadowBlur, NaN-guarded.
+  {
+    const ms = A.getMouseStick ? A.getMouseStick() : null;
+    if (ms && ms.active && Number.isFinite(ms.nx) && Number.isFinite(ms.ny)) {
+      const cx = HW * 0.5, cy = HH * 0.5, R = Math.max(34, Math.min(HW, HH) * 0.065);
+      const px = cx + clamp(ms.nx, -1, 1) * R, py = cy - clamp(ms.ny, -1, 1) * R;
+      const col = ms.aim ? '#5fe8ff' : '#58ff9a';
+      hctx.save();
+      hctx.globalAlpha = 0.28;
+      hctx.strokeStyle = col;
+      hctx.lineWidth = 1.2;
+      hctx.beginPath(); hctx.arc(cx, cy, R, 0, 6.2832); hctx.stroke();
+      hctx.globalAlpha = 0.62;
+      hctx.fillStyle = col;
+      hctx.beginPath(); hctx.arc(px, py, 2.8, 0, 6.2832); hctx.fill();
+      hctx.restore();
+    }
+  }
+
   // Style feed in center-peripheral vision, just below the reticle / combiner
   // lower edge (y ~ 64 %): bold callout + reward bracket, 0.15 s pop-in
   // (1.35x -> 1.0x), 1.6 s hold, then a 0.6 s slide-up fade. Newer callouts

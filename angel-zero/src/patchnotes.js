@@ -3,6 +3,12 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.63', title: 'PC CONTROL REVAMP: FLIGHT FEEL, PSM & POINTER AIM', bullets: [
+    'New ARCADE flight feel (default) with full-authority controls, softened Mach stiffening, stronger pitch/roll stop-damping and a high-G carve boost; SIM keeps the classic model. Cycle it from Standby or Controls & Audio.',
+    'PSM is now a deliberate two-step: hold Brake + Throttle with a centred stick for 0.65 s to arm (airframe pop cue), then pull to enter. Releasing Brake while holding Shift and the pull latches a Kulbit with reduced altitude sink; releasing the pull snaps the nose back and lights the burners.',
+    'New optional AIM mouse mode steers by bank-to-turn pointer control, and a faint mouse-stick ring shows the live pointer position; WASD, menus, ground ops and autoland always override it.',
+    'The PSM chase camera now stays horizon-upright, eases back/down for the Kulbit and blends its up vector smoothly on exit, with a horizontal gimbal-lock guard at +/-90 degrees pitch.'
+  ] },
   { version: 'v1.2.62', title: 'ROSTER CLEANUP: EAGLE & RAPTOR', bullets: [
     'Removed the EF-2 Viper third airframe preset; the playable roster is back to the F-15C Eagle and F-22A Raptor only.',
     'Players whose saved aircraft was the removed airframe now load straight into the F-22A Raptor instead of a broken airframe.'

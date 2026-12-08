@@ -2,14 +2,18 @@
 // Mutable scalars are read/written through E accessors so the host keeps exact state.
 export function createFlightPhysics(THREE, env) {
   const E = env;
+  // PC control revamp: ARCADE flight feel runs full authority; SIM keeps the
+  // classic G-limited / Mach-stiffened model. Values are live from E.flightFeel.
+  const AOA_COUPLE_ARCADE = 5.8, PSM_ARM_T = 0.65, PSM_ARM_KT = 285, PSM_SNAP_T = 0.35;
   // Pre-AoA-coupling velocity + preallocated tick context: the aerodynamic
   // rotation of the velocity vector must not register as a G onset / over-G.
   const _gAeroAcc = new THREE.Vector3();
   const _gTickCtx = { active: false, onGround: false, overrideG: 0, aeroAcc: _gAeroAcc, gFelt: 0 };
-  const { state, combat, combatSys, cat, carrier, man, roll, waveoff, autoland, mouse, keys, kbAxis, gforce, weather, world, rq, tele, vfx, audio, AC, AX_X, AX_Y, AX_Z, _dq, _fwd, _up, _right, _vdir, _force, _lift, _side, _aero, _nose, _fw, _ilsRight, _ilsE, _ilsQ, _lp, _qInv, _carrierVel, updateAutoland, updateWingCat, catTick, updateCarrierOp, updateGround, updateStickAxes, rudderInput, rotateBody, airDensity, storeCounts, aircraftMass, liftCoefficient, onMach1, ilsVisible, toggleGear, sinkFactor, onTouchdown, radioEvent, onSfx, groundLevel, lowestWheelY, touchdownCheck, enterGround, triggerEject, awardManeuver, updateAirbrake, updateThrottle, configDrag, ceilThrustK, shaped, BASE_MASS, WING_AREA, GRAVITY, INERTIA, CL_ALPHA, CL0, CD0, K_INDUCED, CY_BETA, STALL_AOA, ALPHA_LIMIT, ALPHA_MIN, AOA_COUPLE, AOA_COUPLE_PSM, PSM_KT, PSM_PITCH_K, PSM_YAW_K, PSM_DRAG_K, APEX_FY, APEX_KT, APEX_AUTH_MIN, Q_REF, THRUST_DRY, THRUST_AB, ICE_CLOUD_T, ICE_FROST_T, ICE_WARN_T, ICE_BUILD_S, ICE_MELT_S, ICE_AB_MELT_K, ICE_CTRL_LOSS, ICE_DRAG_K, gsys, D2R, TRAP_X, TRAP_DY, TRAP_KT, TRAP_PITCH, SUPER_M, WR_A0, WR_A1, WR_AMP_MIN, WR_AMP_MAX, WR_FREQ, WR_DAMP_STICK, ROLL_RATE, SINGLE_ENGINE_K, GEAR_TRAVEL, BASE_VS_MAX, BASE_LAT_TOL, CENTERLINE_K, AUTOBRAKE_DECEL, GEAR_H, aoaHoldDeg, aoaHoldDur, spdHold, simTime, flightMode, iceCloudUntil, DEBUG, Q, nogloc, kbActive } = env;
+  const { state, combat, combatSys, cat, carrier, man, roll, waveoff, autoland, mouse, keys, kbAxis, gforce, weather, world, rq, tele, vfx, audio, AC, AX_X, AX_Y, AX_Z, _dq, _fwd, _up, _right, _vdir, _force, _lift, _side, _aero, _nose, _fw, _ilsRight, _ilsE, _ilsQ, _lp, _qInv, _carrierVel, psmState, updateAutoland, updateWingCat, catTick, updateCarrierOp, updateGround, updateStickAxes, rudderInput, rotateBody, airDensity, storeCounts, aircraftMass, liftCoefficient, onMach1, ilsVisible, toggleGear, sinkFactor, onTouchdown, radioEvent, onSfx, groundLevel, lowestWheelY, touchdownCheck, enterGround, triggerEject, awardManeuver, updateAirbrake, updateThrottle, configDrag, ceilThrustK, shaped, BASE_MASS, WING_AREA, GRAVITY, INERTIA, CL_ALPHA, CL0, CD0, K_INDUCED, CY_BETA, STALL_AOA, ALPHA_LIMIT, ALPHA_MIN, AOA_COUPLE, AOA_COUPLE_PSM, PSM_KT, PSM_PITCH_K, PSM_YAW_K, PSM_DRAG_K, APEX_FY, APEX_KT, APEX_AUTH_MIN, Q_REF, THRUST_DRY, THRUST_AB, ICE_CLOUD_T, ICE_FROST_T, ICE_WARN_T, ICE_BUILD_S, ICE_MELT_S, ICE_AB_MELT_K, ICE_CTRL_LOSS, ICE_DRAG_K, gsys, D2R, TRAP_X, TRAP_DY, TRAP_KT, TRAP_PITCH, SUPER_M, WR_A0, WR_A1, WR_AMP_MIN, WR_AMP_MAX, WR_FREQ, WR_DAMP_STICK, ROLL_RATE, SINGLE_ENGINE_K, GEAR_TRAVEL, BASE_VS_MAX, BASE_LAT_TOL, CENTERLINE_K, AUTOBRAKE_DECEL, GEAR_H, aoaHoldDeg, aoaHoldDur, spdHold, simTime, flightMode, iceCloudUntil, DEBUG, Q, nogloc, kbActive } = env;
 
 function updatePhysics(dt) {
   const clamp = THREE.MathUtils.clamp, sstep = THREE.MathUtils.smoothstep;
+  const arcade = E.flightFeel !== 'SIM';                              // live getter: toggling the preset applies next tick
   const q = state.quaternion;
   if (autoland.on) { updateAutoland(dt); return; }
   if (combat.ally) {
@@ -42,14 +46,40 @@ function updatePhysics(dt) {
     combat.iceSlow = state.cloudIce > ICE_WARN_T;
   }
   const iceK = 1 - ICE_CTRL_LOSS * THREE.MathUtils.smoothstep(state.cloudIce, ICE_FROST_T, 1);
-  // ---- PSM entry (air data from the last integrated velocity; one frame of lag is fine)
+  // ---- PSM entry: neutral stick + B+Shift held 0.65 s arms the maneuver; a pull
+  // then enters PSM. ?debug&psm bypasses the arm latch for deterministic tests.
   const kts = Math.max(1, state.velocity.length()) * 1.94384;
   const stStick = updateStickAxes(dt);
   const pitchIn0 = stStick.pitch;
   const rollIn0 = stStick.roll;
   const highG0 = (keys.shift || (DEBUG && Q.has('highg'))) && Math.abs(pitchIn0) > 0.6;
-  let psmActive = flightMode === 'FLY' && !state.onGround && kts < PSM_KT &&
-    ((keys.b && keys.shift) || (highG0 && Math.abs(mouse.ny) > 0.8)) || (DEBUG && Q.has('psm'));
+  const psmDebug = DEBUG && Q.has('psm');
+  const psmNeutral = Math.abs(pitchIn0) < 0.18 && Math.abs(rollIn0) < 0.18;
+  const psmPull = pitchIn0 > 0.3;
+  if (flightMode === 'FLY' && !state.onGround && kts < PSM_ARM_KT && psmNeutral && keys.b && keys.shift) {
+    psmState.armT = Math.min(PSM_ARM_T, psmState.armT + dt);
+  } else if (!psmState.armed && !psmState.active) {
+    psmState.armT = Math.max(0, psmState.armT - dt * 1.6);
+  }
+  if (!psmState.armed && psmState.armT >= PSM_ARM_T) {
+    psmState.armed = true;
+    if (!psmState.popPlayed) { psmState.popPlayed = true; if (audio.psmPop) audio.psmPop(); }
+  }
+  // Release B while keeping Shift + pull: latch the Kulbit through the full loop.
+  if (psmState.active && psmPull && !keys.b && keys.shift) psmState.kulbit = true;
+  if (psmState.kulbit && Math.abs(man.pitchAcc) >= 2 * Math.PI) psmState.kulbit = false;
+  const psmActive = psmDebug || (flightMode === 'FLY' && !state.onGround && kts < PSM_ARM_KT &&
+    psmPull && (psmState.armed || psmState.active || psmState.kulbit));
+  if (psmActive && !psmState.active) { man.pitchAcc = 0; man.kulbitT = -1; }   // fresh loop measurement per PSM entry
+  // Releasing the pull snaps the nose back (extra AoA coupling) and lights burners.
+  if (!psmDebug && psmState.active && !psmPull) {
+    psmState.snapT = PSM_SNAP_T;
+    state.afterburner = 1;
+    psmState.kulbit = false;
+  }
+  psmState.active = psmActive;
+  if (psmActive) { psmState.armed = false; psmState.armT = 0; psmState.popPlayed = false; }
+  psmState.snapT = Math.max(0, psmState.snapT - dt);
   state.psm = psmActive;
   _fw.set(0, 0, -1).applyQuaternion(q);
   const apex = Math.abs(_fw.y) > APEX_FY && kts < APEX_KT;
@@ -188,17 +218,17 @@ function updatePhysics(dt) {
   const rudderIn = rudderInput(dt);                                    // A / D, ramped 25 % -> 100 % over 0.22 s
   // High-G turn: hold W+S (throttle + brake) or Shift while pulling hard -> 9 G limit (7.5 G otherwise).
   state.highG = highG0;
-  const pilotK = gsys.state.pilotK;
-  state.pilotK = pilotK;
+  const pilotK = arcade ? 1 : gsys.state.pilotK;           // ARCADE: G physiology drives the vignette only
+  state.pilotK = gsys.state.pilotK;
 
   // --- control authority from dynamic pressure, Mach stiffening, inertia
-  const auth = sstep(qBar, 1500, Q_REF);                              // < ~230 kt / high altitude: mushy
+  const auth = arcade ? Math.max(0.62, sstep(qBar, 1500, Q_REF)) : sstep(qBar, 1500, Q_REF);   // ARCADE: never mushy
   // At the apex the nose is vertical and q-bar is tiny; keep yaw/pitch authority
   // (Hammerhead / Ranversman pivot) while roll stays at its natural low-q value.
   const authQ = pivot ? Math.max(auth, APEX_AUTH_MIN) : auth;
   const tvcThrust = AC.tvc ? clamp((state.throttle * 0.65 + state.afterburner * 0.55) * (combat.engineOut ? 0.6 : 1), 0, 1.15) : 0;
   const authPitch = AC.tvc ? Math.max(authQ, 0.58 * tvcThrust) : authQ;
-  const machStiff = 1 - 0.38 * sstep(mach, 1.05, 1.5);               // supersonic pitch stiffening
+  const machStiff = 1 - (arcade ? 0.14 : 0.38) * sstep(mach, 1.05, 1.5);   // ARCADE: softened supersonic stiffening
   const st = storeCounts();
   const Ixx = INERTIA.xx + st.msl * 85 * 2.9 * 2.9 + st.bomb * 230 * 0.9 * 0.9;
   const Iyy = INERTIA.yy + st.bomb * 230 * 2.5 * 2.5;
@@ -261,6 +291,8 @@ function updatePhysics(dt) {
     if (aErr > 0) aErr *= 1 - sstep(alphaPred, (20 + AC.stallAoaAdd) * Math.PI / 180, (26 + AC.stallAoaAdd) * Math.PI / 180);   // CAS taper: F-22 TVC holds higher AoA
     qCmd = clamp(gammaDotEff + aErr, -1.4 * AC.pitchK, 1.4 * AC.pitchK);
   }
+  // ARCADE high-G carve: 1.55x pitch-rate demand down to a 230 kt speed floor.
+  if (arcade && !psmActive && !state.stalled && state.highG) qCmd *= 1 + 0.55 * sstep(kts, 230, 260);
   if (waveoff.pitchBias > 0) {
     if (Math.abs(pitchIn0) > 0.15 || Math.abs(kbAxis.pitch) > 0.15 || Math.abs(rollIn0) > 0.15 || Math.abs(kbAxis.roll) > 0.15) waveoff.pitchBias = 0;  // pilot override
     else {
@@ -286,7 +318,8 @@ function updatePhysics(dt) {
     }
   }
   // Pitch moment: control chases qCmd (inertia + q-scaled authority) with aero damping.
-  const pitchGain = state.stalled ? (AC.tvc ? 2.2 + 2.4 * tvcThrust : 2.2) : (1.0 + 5.0 * authPitch);             // stalled: heavy, critically damped (TVC retains authority)
+  const pitchGain = (state.stalled ? (AC.tvc ? 2.2 + 2.4 * tvcThrust : 2.2) : (1.0 + 5.0 * authPitch)) *
+    (arcade && Math.abs(pitchIn) < 0.04 ? 1.9 : 1);          // ARCADE: stronger pitch stop-damping when centred
   let qDot = (qCmd - state.pitchRate) * pitchGain * kyy * machStiff * hydK * iceK * AC.pitchK;
   // Hammerhead pivot: with the nose vertical, neutral stick lets gravity tip it through.
   if (pivot) {
@@ -316,7 +349,7 @@ function updatePhysics(dt) {
   // Stop-damping: with no roll stick and no rudder key the rate converges 1.8x faster,
   // so the jet stops rotating when the input is released instead of coasting.
   const rollIdle = roll.left <= 0 && Math.abs(rollIn) < 0.04 && rudderIn === 0;
-  state.rollRate += (pCmd - state.rollRate) * Math.min(1, (roll.left > 0 ? 12 : 1.5 + 6.5 * auth) * kxx * (rollIdle ? 1.8 : 1) * dt);
+  state.rollRate += (pCmd - state.rollRate) * Math.min(1, (roll.left > 0 ? 12 : 1.5 + 6.5 * auth) * kxx * (rollIdle ? (arcade ? 3.42 : 1.8) : 1) * dt);
   if (E.wakeT > 0) { state.rollRate += E.wakeRoll * (E.wakeT / 0.25) * dt * 8; E.wakeT -= dt; }
 
   // --- High-AoA wing rock: bounded 20..24 deg roll oscillation, rate-only (no attitude snap).
@@ -416,6 +449,7 @@ function updatePhysics(dt) {
   _aero.copy(_lift).add(_side).addScaledVector(_vdir, -qBar * WING_AREA * CD * (1 + ICE_DRAG_K * state.cloudIce));
   _force.copy(_aero).addScaledVector(_fwd, thrust);
   _force.y -= W;
+  if (psmState.kulbit) _force.y += W * 0.45;              // Kulbit latch: reduced altitude sink through the loop
   // Storm gust: +/-0.4 G along the lift axis.
   if (weather && weather.current.turb > 0.01) _force.addScaledVector(_up, weather.gust.g * W);
   // Storm crosswind drift at low altitude (index raises crosswindK on carrier approaches).
@@ -435,7 +469,8 @@ function updatePhysics(dt) {
     if (sp > 1) {
       _nose.set(0, 0, -1).applyQuaternion(q);
       _vdir.copy(state.velocity).divideScalar(sp);
-      const k = 1 - Math.exp(-(psmActive ? AOA_COUPLE_PSM : AOA_COUPLE) * dt);
+      const couple = psmState.snapT > 0 ? 6.5 : psmActive ? AOA_COUPLE_PSM : (arcade ? AOA_COUPLE_ARCADE : AOA_COUPLE);
+      const k = 1 - Math.exp(-couple * dt);
       _vdir.lerp(_nose, k).normalize();
       state.velocity.copy(_vdir).multiplyScalar(sp);
     }
