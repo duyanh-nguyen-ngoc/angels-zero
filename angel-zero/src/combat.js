@@ -11,7 +11,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createDroneSwarm } from './drones.js?v=5887898c';
 import { createAceBFM } from './ace_bfm.js?v=62f3462e';
 import { DIFFICULTY_PRESETS } from './difficulty.js?v=99f3cb09';
-import { SPW } from './loadout.js?v=c49b456e';
+import { SPW } from './loadout.js?v=7ca34302';
 import { missionConfig } from './missions.js?v=85df9de9';
 import { gorgeCentreX, gorgeSlope, gorgeHeading, gorgeDist, GORGE_GATE_Z, GORGE_GATE_N, GORGE_FLOOR_Y, GORGE_RIM_Y,
   GORGE_CRATER_Z, GORGE_CRATER_R, GORGE_CRATER_WALL_Y, GORGE_FORT, GORGE_ARC_M, GORGE_SPAWN_Z, GORGE_Z0, GORGE_RAMP_W, CEIL_M,

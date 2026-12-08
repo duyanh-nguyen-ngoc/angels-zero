@@ -3,6 +3,10 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.62', title: 'ROSTER CLEANUP: EAGLE & RAPTOR', bullets: [
+    'Removed the EF-2 Viper third airframe preset; the playable roster is back to the F-15C Eagle and F-22A Raptor only.',
+    'Players whose saved aircraft was the removed airframe now load straight into the F-22A Raptor instead of a broken airframe.'
+  ] },
   { version: 'v1.2.61', title: 'FLIGHT SMOOTHING, CARRIER DECK & COCKPIT FLOOR FIXES', bullets: [
     'Fixed the chase-camera back-and-forth jitter from the 120 Hz physics interpolation: the render pose now blends across exactly one physics step, refreshes every frame, resets cleanly on teleports, and drives the jet, cockpit rig and every camera from the same pose.',
     'Removed the pixelated grey JBD heat-shimmer wall behind the jet on the carrier deck — catapult steam and nozzle haze already carry the effect.',

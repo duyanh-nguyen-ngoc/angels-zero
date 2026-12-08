@@ -38,24 +38,24 @@
 <link rel="modulepreload" href="./src/flight.js?v=fd4be625" />
 <link rel="modulepreload" href="./src/freeflight.js?v=93488a16" />
 <link rel="modulepreload" href="./src/freelook.js?v=cc9a66c2" />
-<link rel="modulepreload" href="./src/gear.js?v=ec79cd3f" />
+<link rel="modulepreload" href="./src/gear.js?v=6decdf2b" />
 <link rel="modulepreload" href="./src/geography.js?v=6e5a7d28" />
 <link rel="modulepreload" href="./src/gforce.js?v=c7f53b6d" />
 <link rel="modulepreload" href="./src/gforceShader.js?v=e062e666" />
 <link rel="modulepreload" href="./src/gorgesites.js?v=4caeb8d7" />
 <link rel="modulepreload" href="./src/headlook.js?v=e613ab26" />
-<link rel="modulepreload" href="./src/hud.js?v=0290b279" />
+<link rel="modulepreload" href="./src/hud.js?v=c425f659" />
 <link rel="modulepreload" href="./src/input_ext.js?v=26ef7592" />
 <link rel="modulepreload" href="./src/leaderboard.js?v=e16399c7" />
-<link rel="modulepreload" href="./src/livery.js?v=7a7ee07e" />
-<link rel="modulepreload" href="./src/loadout.js?v=c49b456e" />
+<link rel="modulepreload" href="./src/livery.js?v=0ef56355" />
+<link rel="modulepreload" href="./src/loadout.js?v=7ca34302" />
 <link rel="modulepreload" href="./src/maps.js?v=50cb4b9b" />
 <link rel="modulepreload" href="./src/missions.js?v=85df9de9" />
 <link rel="modulepreload" href="./src/noise.js?v=6d065a5a" />
 <link rel="modulepreload" href="./src/nvg.js?v=06217c70" />
 <link rel="modulepreload" href="./src/ocean.js?v=abe9f30b" />
-<link rel="modulepreload" href="./src/patchnotes.js?v=54ad9f32" />
-<link rel="modulepreload" href="./src/profile.js?v=0e858ec9" />
+<link rel="modulepreload" href="./src/patchnotes.js?v=157052d2" />
+<link rel="modulepreload" href="./src/profile.js?v=fc9070fe" />
 <link rel="modulepreload" href="./src/profile_sync.js?v=d5d280e9" />
 <link rel="modulepreload" href="./src/radio.js?v=8d5eff09" />
 <link rel="modulepreload" href="./src/radioQueue.js?v=26851b63" />
@@ -69,7 +69,7 @@
 <link rel="modulepreload" href="./src/training.js?v=09136de6" />
 <link rel="modulepreload" href="./src/ui_radio.js?v=cb2912af" />
 <link rel="modulepreload" href="./src/ui_social.js?v=e5bb9afe" />
-<link rel="modulepreload" href="./src/vfx.js?v=c67ddd70" />
+<link rel="modulepreload" href="./src/vfx.js?v=e2fbdb70" />
 <link rel="modulepreload" href="./src/weather.js?v=1c9fbbb2" />
 <link rel="modulepreload" href="./src/wetdeck.js?v=085746d7" />
 <link rel="modulepreload" href="./src/wingmen.js?v=5fdcf826" />
@@ -80,10 +80,11 @@
   var q = new URLSearchParams(location.search);
   var dbg = q.has('debug');
   var ac = dbg ? q.get('aircraft') : null;
-  if (ac !== 'F15C' && ac !== 'F22A' && ac !== 'EF2') {
+  if (ac !== 'F15C' && ac !== 'F22A') {
     try { ac = localStorage.getItem('angelsZero_aircraft'); } catch (e) { ac = null; }
   }
-  if (ac !== 'F15C' && ac !== 'F22A' && ac !== 'EF2') ac = 'F15C';
+  if (ac && ac !== 'F15C' && ac !== 'F22A') ac = 'F22A';       // saved-but-removed airframe: land on the Raptor
+  else if (ac !== 'F15C' && ac !== 'F22A') ac = 'F15C';        // nothing saved: default Eagle
   var glbUrl = ac === 'F15C' ? 'assets/angels_zero_jet.glb?v=7be10d8e' : 'assets/angels_zero_f22.glb?v=fa7c479b';
   var boot = window.__azBoot = { ac: ac, glbUrl: glbUrl, loaded: 0, total: 0, onProgress: null, airframe: null, terrain: null };
   boot.airframe = fetch(glbUrl).then(function (r) {
@@ -453,23 +454,23 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // Bump the ?v= build tag on every release so CDN edges never mix module versions.
-import { createVFX } from './src/vfx.js?v=c67ddd70';
+import { createVFX } from './src/vfx.js?v=e2fbdb70';
 import { createAmbient } from './src/ambient.js?v=32db901e';
 import { createStormFX } from './src/stormfx.js?v=48357d51';
 import { createWetDeck } from './src/wetdeck.js?v=085746d7';
 import { createBlastFX } from './src/blastfx.js?v=82413e46';
-import { createHUD } from './src/hud.js?v=0290b279';
+import { createHUD } from './src/hud.js?v=c425f659';
 import { createCockpit3D } from './src/cockpit3d.js?v=1d7af3e1';
 import { createCockpitF22 } from './src/cockpit_f22.js?v=9fe966ad';
-import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=df6d482e';
+import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=aec76c29';
 import { createGameState } from './src/state.js?v=cb1ed3d5';
 import { createEjection } from './src/eject.js?v=956f2679';
 import { createAudio } from './src/audio.js?v=d0855fb2';
 import { createYouTubeMusic } from './src/ytmusic.js?v=4f50a174';
 import { createRadio } from './src/radio.js?v=8d5eff09';
-import { createProfile, createCampaign, LIVERIES, liveryById, BW_KEY } from './src/profile.js?v=0e858ec9';
-import { createLivery } from './src/livery.js?v=7a7ee07e';
-import { createGear, GEAR_H, GEAR_PTS, GEAR_UNITS, setGearPoints } from './src/gear.js?v=ec79cd3f';
+import { createProfile, createCampaign, LIVERIES, liveryById, BW_KEY } from './src/profile.js?v=fc9070fe';
+import { createLivery } from './src/livery.js?v=0ef56355';
+import { createGear, GEAR_H, GEAR_PTS, GEAR_UNITS, setGearPoints } from './src/gear.js?v=6decdf2b';
 import { createAtmosphere, PRESETS } from './src/atmosphere.js?v=ce1c5894';
 import { createCanopyFX } from './src/canopy.js?v=8fd027fb';
 import { createNVG } from './src/nvg.js?v=06217c70';
@@ -485,8 +486,8 @@ import { createCarrierDeck } from './src/carrier_deck.js';
 import { createSocialUI } from './src/ui_social.js';
 import { createRadioUI } from './src/ui_radio.js';
 import { DIFFICULTY_PRESETS, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from './src/difficulty.js?v=99f3cb09';
-import { SPW, SQUADRON, MODES, ROLES, ROLE_LABELS, LOADOUTS, LOADOUT_ORDER, loadLoadout, saveLoadout, loadSPW, saveSPW, loadLivery, saveLivery, loadMode, saveMode, loadRoles, saveRoles } from './src/loadout.js?v=c49b456e';
-import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=54ad9f32';
+import { SPW, SQUADRON, MODES, ROLES, ROLE_LABELS, LOADOUTS, LOADOUT_ORDER, loadLoadout, saveLoadout, loadSPW, saveSPW, loadLivery, saveLivery, loadMode, saveMode, loadRoles, saveRoles } from './src/loadout.js?v=7ca34302';
+import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=157052d2';
 import { RADIO_LINES, RADIO_BY_EVENT, RADIO_SPEAKERS, RADIO_HERO, RADIO_EVENTS } from './src/radioScript.js?v=2f05327f';
 import { createTelemetry, EV, EV_MAX } from './src/telemetry.js?v=5a0b684b';
 import { createRadioQueue } from './src/radioQueue.js?v=26851b63';
@@ -794,20 +795,14 @@ const AIRCRAFT = {
     livery: false, interiorMat: /^Cabin_black/i, bellyHideY: -1.97, tipY: [-1.6, -0.6],
     gMaxClean: 9.0, gMaxHeavy: 9.0, gMin: -3.0, headBox: { x: 0.06, yMin: -0.08, yMax: 0.04, zMin: -0.05, zMax: 0.07 },
     nav: { finL: [-3.19, 1.98, 3.57], finR: [3.19, 1.98, 3.57], belly: [0, -1.96, 1.2], dorsal: [0, -0.27, 1.0], bellyBeacon: [0, -1.96, -0.6] },
-    thrustDryK: 1.35, thrustAbK: 1.18, pitchK: 1.22, rollK: 1.15, dragK: 0.90, stallAoaAdd: 5, stealthK: 0.62, radarLockK: 1.35, tvc: true },
-  // 3rd airframe: thrust-vectoring canard strike-interceptor preset flying the stealth
-  // airframe with procedural canards + TV trim (added to the model below) and hotter aero.
-  EF2: { id: 'EF2', name: 'EF-2 VIPER // TV CANARD', short: 'EF-2', glb: 'assets/angels_zero_f22.glb?v=fa7c479b', eye: [0, -0.054, -7.334],
-    livery: false, interiorMat: /^Cabin_black/i, bellyHideY: -1.97, tipY: [-1.6, -0.6],
-    gMaxClean: 9.5, gMaxHeavy: 9.0, gMin: -3.0, headBox: { x: 0.06, yMin: -0.08, yMax: 0.04, zMin: -0.05, zMax: 0.07 },
-    nav: { finL: [-3.19, 1.98, 3.57], finR: [3.19, 1.98, 3.57], belly: [0, -1.96, 1.2], dorsal: [0, -0.27, 1.0], bellyBeacon: [0, -1.96, -0.6] },
-    thrustDryK: 1.28, thrustAbK: 1.26, pitchK: 1.38, rollK: 1.28, dragK: 0.95, stallAoaAdd: 9, stealthK: 0.7, radarLockK: 1.25, tvc: true }
+    thrustDryK: 1.35, thrustAbK: 1.18, pitchK: 1.22, rollK: 1.15, dragK: 0.90, stallAoaAdd: 5, stealthK: 0.62, radarLockK: 1.35, tvc: true }
 };
 const AIRCRAFT_KEY = 'angelsZero_aircraft';
 const selectedAircraft = (() => {
   let id = DEBUG ? Q.get('aircraft') : null;
   if (!AIRCRAFT[id]) { try { id = localStorage.getItem(AIRCRAFT_KEY); } catch (e) { id = null; } }
-  return AIRCRAFT[id] ? id : 'F15C';
+  if (AIRCRAFT[id]) return id;
+  return id ? 'F22A' : 'F15C';   // saved-but-removed airframe (was EF2) -> Raptor; no save -> Eagle default
 })();
 const AC = AIRCRAFT[selectedAircraft];
 const AC_BASE = { ...AC };   // pristine aero for loadout drag/G re-derivation
@@ -4443,8 +4438,6 @@ function updateCameraAndVisuals(dt, now) {
     _surfOpts.active = flightMode === 'FLY' || appMode === 'MENU';
     surfaces.update(dt, _surfOpts);
     combat.bayOpen = surfaces.bayOpen || 0;
-    // EF-2 canards deflect with pitch demand; TV wedges trim with AoA.
-    for (let ci = 0; ci < ef2Canards.length; ci++) ef2Canards[ci].rotation.x = -state.ctl.pitch * 0.38 - _surfOpts.alpha * 0.35;
     // Rolling tire marks while tracking down the runway / deck.
     if (flightMode === 'FLY' && state.onGround && state.speed > 18) {
       skidRollT -= dt;
@@ -5279,7 +5272,7 @@ const cockpitOpts = { scene, camera, renderer, sunLight, sunDir: SUN_DIR, envTex
   missiles, STALL_AOA, debug: DEBUG, getEnemies: () => combatSys.enemies,
   getWingmen: () => wingmen, getStrikeTargets: () => combatSys.strikeTargets,
   isAutoLook: () => autoLookOn, isFreeLookActive: () => freeLook.active || pad.held || pad.k > 0.02, getAimLockK };
-const cockpit = AC.id !== 'F15C' ? createCockpitF22(THREE, cockpitOpts) : createCockpit3D(THREE, cockpitOpts);
+const cockpit = AC.id === 'F22A' ? createCockpitF22(THREE, cockpitOpts) : createCockpit3D(THREE, cockpitOpts);
 cockpit.setFreeLook(freeLook.view);
 if (DEBUG && Q.has('mfdpage')) {
   const p = ((Number(Q.get('mfdpage')) || 0) % 3 + 3) % 3;
@@ -5645,7 +5638,7 @@ async function onAirframeGltf(gltf) {
   // combatSys starts with the player model and swaps the pooled instances on arrival.
   let fleetModel = model, fleetNozzles = nozzleLocal;
   let fleetLoadPromise = Promise.resolve();
-  if (AC.id !== 'F15C') {
+  if (AC.id === 'F22A') {
     fleetLoadPromise = loader.loadAsync('assets/angels_zero_jet.glb?v=7be10d8e').then(gltf => {
       const fm = gltf.scene;
       normalizeGLBAttributes(fm);
@@ -5670,22 +5663,7 @@ async function onAirframeGltf(gltf) {
   if (combat.ally && carrierDeck) carrierDeck.mount(combat.ally);
   applyCarrierDebugPose();
   model.updateMatrixWorld(true);
-  surfaces = createSurfaces(THREE, model, { isF22: AC.id !== 'F15C' });              // Ctrl_* hinges + Nozzle_L/R + F-22A bays (after the fleet clone)
-  // EF-2: procedural foreplane canards + thrust-vector trim wedges on the stealth airframe.
-  if (AC.id === 'EF2') {
-    const canMat = new THREE.MeshStandardMaterial({ color: 0x3a4149, roughness: 0.5, metalness: 0.35 });
-    for (const sx of [-1, 1]) {
-      const cg = new THREE.Group(); cg.name = sx < 0 ? 'Canard_L' : 'Canard_R';
-      cg.position.set(sx * 1.15, -0.35, -4.6);
-      const blade = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.06, 0.85), canMat);
-      blade.position.x = sx * 0.75; blade.rotation.z = sx * -0.06;
-      cg.add(blade); model.add(cg); ef2Canards.push(cg);
-      const wedge = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.3, 0.8), canMat);
-      wedge.name = sx < 0 ? 'TV_L' : 'TV_R';
-      wedge.position.set(sx * 0.85, -0.28, 3.55); wedge.rotation.x = 0.12;
-      model.add(wedge);
-    }
-  }
+  surfaces = createSurfaces(THREE, model, { isF22: AC.id === 'F22A' });              // Ctrl_* hinges + Nozzle_L/R + F-22A bays (after the fleet clone)
   landingGear = createGear(THREE, model, GEAR_UNITS[AC.id] || GEAR_UNITS.F15C);   // procedural tricycle gear (after the fleet clone)
   landingGear.pose(1, 0, 0);
   const jetPos = jet.position.clone(); jet.position.set(0, 0, 0); jet.updateMatrixWorld(true);
@@ -6335,7 +6313,7 @@ let lastTime = performance.now(), simTime = 0;
 const FREEZE = Q.has('freeze');
 let DEBUG_FIRE = DEBUG && Q.has('fire');
 const DEBUG_HOLD = DEBUG && Q.has('hold') ? Q.get('hold').split(',') : null;
-let surfaces = null, landingGear = null, ef2Canards = [];
+let surfaces = null, landingGear = null;
 const RWY_X = () => world.runway.x;
 const DEBUG_OVERVIEW = DEBUG && Q.has('overview') ? (Number(Q.get('overview')) || 22000) : 0;
 const DEBUG_BANDCAM = DEBUG && Q.has('bandcam') ? Q.get('bandcam').split(',').map(Number) : null;

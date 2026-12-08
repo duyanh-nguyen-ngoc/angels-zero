@@ -24,7 +24,7 @@ function rng(seed) {
 export function createVFX(THREE, env) {
   const { scene, camera, jet, renderer, terrainHeight } = env;
   const distortScene = env.distortScene || null;
-  const isF22 = env.aircraft !== 'F15C';
+  const isF22 = env.aircraft === 'F22A';
   let cinematic = true;
   // Debug-only overrides (e.g. ?debug&force=cone,vapor,mist) so stills can show transient effects.
   const force = {};

@@ -117,13 +117,12 @@ export function createProfile(storage = (() => { try { return window.localStorag
 // ---------------------------------------------------------------------------
 // Theater War campaign (Wave 5): persistent multi-sortie progression under its
 // own localStorage key (`az_campaign`, synced by profile_sync.js). Credits bank
-// from every debriefed sortie; thresholds unlock loadouts and the Viper paint;
+// from every debriefed sortie; thresholds unlock loadouts;
 // a surviving Ace escalates between missions until finally downed.
 export const CAMPAIGN_KEY = 'az_campaign';
 export const CAMPAIGN_UNLOCKS = [
   { credits: 1000, kind: 'loadout', id: 'SEAD', label: 'LOADOUT UNLOCKED: SEAD / ANTI-SHIP' },
-  { credits: 3000, kind: 'loadout', id: 'PRECISION', label: 'LOADOUT UNLOCKED: PRECISION STRIKE' },
-  { credits: 8000, kind: 'livery', id: 'VIPER', label: 'LIVERY UNLOCKED: VIPER (EF-2)' }
+  { credits: 3000, kind: 'loadout', id: 'PRECISION', label: 'LOADOUT UNLOCKED: PRECISION STRIKE' }
 ];
 const campaignDefaults = () => ({
   v: 1, credits: 0, sorties: 0, campaignsCleared: 0,
@@ -143,7 +142,7 @@ export function createCampaign(storage = (() => { try { return window.localStora
       v: 1, credits: num(raw.credits), sorties: num(raw.sorties), campaignsCleared: num(raw.campaignsCleared),
       unlocks: {
         loadouts: [...new Set(lo)],
-        liveries: Array.isArray(raw.unlocks && raw.unlocks.liveries) ? [...new Set(raw.unlocks.liveries.filter(x => typeof x === 'string'))] : []
+        liveries: Array.isArray(raw.unlocks && raw.unlocks.liveries) ? [...new Set(raw.unlocks.liveries.filter(x => typeof x === 'string' && x !== 'VIPER'))] : []
       },
       ace: { alive: ace.alive !== false, escalation: num(ace.escalation, 0), downs: num(ace.downs), survived: num(ace.survived) }
     };

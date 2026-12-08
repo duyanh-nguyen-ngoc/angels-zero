@@ -26,7 +26,6 @@ export const loadLoadout = () => read(LOADOUT_KEY, 'INTERCEPT', v => Object.prot
 export const saveLoadout = id => write(LOADOUT_KEY, Object.prototype.hasOwnProperty.call(LOADOUTS, id) ? id : 'INTERCEPT');
 
 export const SQUADRON = {
-  VIPER: { body: '#3a4149', trim: '#b3192d', accent: '#d7dde6', rough: 0.5 },
   GHOST: { body: '#7e8792', trim: '#5b636d', rough: 0.6 },
   ARCTIC: { body: '#e3e8ec', trim: '#8c96a0', splinter: ['#e3e8ec', '#b9c2ca', '#8c96a0'], rough: 0.55 },
   GRIMDARK: { body: '#15181d', trim: '#2b3038', rough: 0.85, emblem: 'DICE32' },
