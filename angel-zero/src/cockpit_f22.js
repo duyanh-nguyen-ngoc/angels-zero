@@ -40,6 +40,27 @@ export function createCockpitF22(THREE, env) {
   scene.add(rig);
   const add = (mesh, parent = rig) => { mesh.castShadow = false; mesh.receiveShadow = false; parent.add(mesh); return mesh; };
 
+  /* Sealed cockpit tub (hotfix v1.2.61): the GLB has no opaque footwell below the
+     centre pedestal / side consoles, so looking down showed the exterior jet and
+     ocean. Matte dark-charcoal floor pan + console skirts + fwd/aft bulkheads,
+     tucked below every interactive (screens noses well clear of the stick,
+     throttles and gear handle). */
+  const matFloor = new THREE.MeshStandardMaterial({ color: 0x11151b, roughness: 0.92, metalness: 0.15, side: THREE.DoubleSide });
+  const floorPan = add(new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.04, 1.57), matFloor));
+  floorPan.name = 'Cockpit_Footwell_Floor';
+  floorPan.position.set(0, -0.62, -0.265);
+  for (const sx of [-1, 1]) {
+    const skirt = add(new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.36, 1.45), matFloor));
+    skirt.name = sx < 0 ? 'Cockpit_Console_Skirt_L' : 'Cockpit_Console_Skirt_R';
+    skirt.position.set(sx * 0.52, -0.44, -0.26);
+  }
+  const fwdBulk = add(new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.44, 0.04), matFloor));
+  fwdBulk.name = 'Cockpit_Forward_Bulkhead';
+  fwdBulk.position.set(0, -0.40, -1.05);
+  const aftBulk = add(new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.52, 0.04), matFloor));
+  aftBulk.name = 'Cockpit_Aft_Bulkhead';
+  aftBulk.position.set(0, -0.36, 0.52);
+
   /* =================================================================
      1. PROCEDURAL GLASS: FRAMELESS GOLD CANOPY + HUD COMBINER
      ================================================================= */

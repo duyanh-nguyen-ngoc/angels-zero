@@ -3,6 +3,11 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.61', title: 'FLIGHT SMOOTHING, CARRIER DECK & COCKPIT FLOOR FIXES', bullets: [
+    'Fixed the chase-camera back-and-forth jitter from the 120 Hz physics interpolation: the render pose now blends across exactly one physics step, refreshes every frame, resets cleanly on teleports, and drives the jet, cockpit rig and every camera from the same pose.',
+    'Removed the pixelated grey JBD heat-shimmer wall behind the jet on the carrier deck — catapult steam and nozzle haze already carry the effect.',
+    'Sealed the F-22A cockpit footwell with an opaque matte floor pan, console skirts and forward/aft bulkheads, so no exterior airframe or ocean shows through below the displays.'
+  ] },
   { version: 'v1.2.60', title: '120 HZ FIXED PHYSICS, 3D REPLAY THEATER & THEATER WAR', bullets: [
     'Engine precision: shared state/combat now live in src/state.js, and flight physics runs on a deterministic 120 Hz fixed-step accumulator (max 4 substeps) with interpolated rendering — identical handling at 60, 120 and 240 Hz.',
     'Debrief gains a 3D Cinematic Replay Theater: every sortie is recorded at 10 Hz into preallocated typed-array keyframes (~15 min cap, zero GC) and can be re-flown from the debrief with play/pause, 0.5x/1x/2x speeds, timeline scrub and CHASE / COCKPIT / TOWER / ORBIT cameras.',

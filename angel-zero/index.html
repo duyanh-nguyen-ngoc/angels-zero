@@ -27,7 +27,7 @@
 <link rel="modulepreload" href="./src/blastfx.js?v=82413e46" />
 <link rel="modulepreload" href="./src/canopy.js?v=8fd027fb" />
 <link rel="modulepreload" href="./src/canopyglass.js?v=9fa91873" />
-<link rel="modulepreload" href="./src/carrier_deck.js?v=99e5d652" />
+<link rel="modulepreload" href="./src/carrier_deck.js?v=20b9a0e2" />
 <link rel="modulepreload" href="./src/clipmap.js?v=0f7910d2" />
 <link rel="modulepreload" href="./src/clutter.js?v=731848c9" />
 <link rel="modulepreload" href="./src/damagefx.js?v=8ec48938" />
@@ -54,7 +54,7 @@
 <link rel="modulepreload" href="./src/noise.js?v=6d065a5a" />
 <link rel="modulepreload" href="./src/nvg.js?v=06217c70" />
 <link rel="modulepreload" href="./src/ocean.js?v=abe9f30b" />
-<link rel="modulepreload" href="./src/patchnotes.js?v=f7be0f81" />
+<link rel="modulepreload" href="./src/patchnotes.js?v=54ad9f32" />
 <link rel="modulepreload" href="./src/profile.js?v=0e858ec9" />
 <link rel="modulepreload" href="./src/profile_sync.js?v=d5d280e9" />
 <link rel="modulepreload" href="./src/radio.js?v=8d5eff09" />
@@ -460,7 +460,7 @@ import { createWetDeck } from './src/wetdeck.js?v=085746d7';
 import { createBlastFX } from './src/blastfx.js?v=82413e46';
 import { createHUD } from './src/hud.js?v=0290b279';
 import { createCockpit3D } from './src/cockpit3d.js?v=1d7af3e1';
-import { createCockpitF22 } from './src/cockpit_f22.js?v=4796516a';
+import { createCockpitF22 } from './src/cockpit_f22.js?v=9fe966ad';
 import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=df6d482e';
 import { createGameState } from './src/state.js?v=cb1ed3d5';
 import { createEjection } from './src/eject.js?v=956f2679';
@@ -486,7 +486,7 @@ import { createSocialUI } from './src/ui_social.js';
 import { createRadioUI } from './src/ui_radio.js';
 import { DIFFICULTY_PRESETS, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from './src/difficulty.js?v=99f3cb09';
 import { SPW, SQUADRON, MODES, ROLES, ROLE_LABELS, LOADOUTS, LOADOUT_ORDER, loadLoadout, saveLoadout, loadSPW, saveSPW, loadLivery, saveLivery, loadMode, saveMode, loadRoles, saveRoles } from './src/loadout.js?v=c49b456e';
-import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=f7be0f81';
+import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=54ad9f32';
 import { RADIO_LINES, RADIO_BY_EVENT, RADIO_SPEAKERS, RADIO_HERO, RADIO_EVENTS } from './src/radioScript.js?v=2f05327f';
 import { createTelemetry, EV, EV_MAX } from './src/telemetry.js?v=5a0b684b';
 import { createRadioQueue } from './src/radioQueue.js?v=26851b63';
@@ -852,6 +852,13 @@ const INTERIOR_MAT = AC.interiorMat;                     // F-15: /^(cock|seats|
 // Shared telemetry read by the HUD, cockpit screens and the combat module.
 // Single source of truth: src/state.js factory (Wave 5 extraction).
 const { state, combat, SPAWN } = createGameState(THREE);
+// 120 Hz fixed-step interpolation state (Wave 5, hotfixed v1.2.61): declared early so
+// teleport sites (resetAircraft / catSnapAll / startSortie / replay exit) can reset it.
+const FIXED_DT = 1 / 120;
+let physAcc = 0, physInterpValid = false;
+const physPrevPos = new THREE.Vector3(), physPrevQuat = new THREE.Quaternion();
+const physInterpPos = new THREE.Vector3(), physInterpQuat = new THREE.Quaternion();
+function resetPhysInterp() { physInterpValid = false; physAcc = 0; }
 
 /* ============================================================================
    7. FLIGHT STATE, INPUT, 6-DOF PHYSICS
@@ -1214,6 +1221,7 @@ function applyPose() {
 // right after combatSys.init() rather than inside resetAircraft().
 function applyCarrierDebugPose() {
   if (!DEBUG || !Q.has('at') || !combat.ally) return;
+  resetPhysInterp();
   const a = combat.ally;
   if (Q.get('at') === 'carrier') {
     state.position.copy(a.pos).addScaledVector(a.fwd, -1200); state.position.y = a.deckY + 120;
@@ -1229,6 +1237,7 @@ function applyCarrierDebugPose() {
   }
 }
 function resetAircraft() {
+  resetPhysInterp();
   state.position.copy(SPAWN);
   state.velocity.set(0, 0, -200);
   state.quaternion.identity();
@@ -2124,6 +2133,7 @@ function catOpenPose(outPos, outQuat) {
 function catSnapAll() {
   const a = combat.ally;
   if (!a || !a.root) return;
+  resetPhysInterp();
   const trk = CAT_BOW[cat.trackIdx] || CAT_BOW[0];
   if (cat.ph === 'ELEVATOR' || cat.ph === 'TAXI') catOpenPose(state.position, state.quaternion);
   else { catTrackWorld(trk, state.position); catTrackQuat(trk, state.quaternion); }
@@ -2499,6 +2509,7 @@ function catTick(dt) {
   }
 }
 async function startSortie() {
+  resetPhysInterp();
   const m = mission();
   audio.init();                                       // headless / replay paths skip launchSortie()
   if (!(DEBUG && Q.has('bgmtrack'))) audio.setAuto(true);
@@ -2952,6 +2963,7 @@ function startReplayTheater() {
 }
 function exitReplayTheater() {
   if (!replay.on) return;
+  resetPhysInterp();
   replay.on = false;
   dbPanelEl.hidden = false;
   dbReplayBar.hidden = true;
@@ -4009,6 +4021,10 @@ function updateCameraAndVisuals(dt, now) {
   const wantNear = (camMode === 'NOSE' || (freeFlight.active && !firstPerson)) ? 0.8 : 0.05;
   if (camera.near !== wantNear) { camera.near = wantNear; camera.updateProjectionMatrix(); }
   const q = state.quaternion;
+  // One render pose for jet + every camera (hotfix v1.2.61): the interpolated physics
+  // pose in PLAY, raw state otherwise — jet, cockpit rig and camera can never phase-split.
+  const rPos = (physInterpValid && appMode === 'PLAY' && flightMode === 'FLY') ? physInterpPos : state.position;
+  const rQuat = (physInterpValid && appMode === 'PLAY' && flightMode === 'FLY') ? physInterpQuat : q;
   freeLook.update(dt);
   updateLookVector();
   // The chase spring keeps its state in camera.position: undo last frame's free-look orbit first.
@@ -4016,8 +4032,8 @@ function updateCameraAndVisuals(dt, now) {
   if (flightMode === 'EJECT') {
     // eject.update() already flew the abandoned jet and placed the camera.
   } else {
-    if (physInterpValid && appMode === 'PLAY' && flightMode === 'FLY') { jet.position.copy(physInterpPos); jet.quaternion.copy(physInterpQuat); }
-    else { jet.position.copy(state.position); jet.quaternion.copy(q); }
+    jet.position.copy(rPos);
+    jet.quaternion.copy(rQuat);
     jet.updateMatrixWorld();
   }
   // WARDEN echelon: real bank-to-turn jet flight (no teleport / rubber-banding).
@@ -4066,7 +4082,7 @@ function updateCameraAndVisuals(dt, now) {
   if (appMode === 'MENU') {
     if (menuPreviewCockpit) {
       updateCockpitClip();
-      cockpit.update(dt, now, _cv.eye.copy(EYE).applyQuaternion(q).add(state.position), q);
+      cockpit.update(dt, now, _cv.eye.copy(EYE).applyQuaternion(rQuat).add(rPos), rQuat);
     } else {
       // Title screen: slow cinematic orbit around the jet circling the archipelago (zero per-frame allocs).
       menuT += sbOrbitNudge * dt; sbOrbitNudge *= Math.exp(-dt * 7);
@@ -4083,11 +4099,11 @@ function updateCameraAndVisuals(dt, now) {
   } else if (firstPerson) {
     updateCockpitClip();
     // 3D cockpit rig at the eye point; it owns the camera (head-turn lag, G slump, vibration).
-    cockpit.update(dt, now, _cv.eye.copy(EYE).applyQuaternion(q).add(state.position), q);
+    cockpit.update(dt, now, _cv.eye.copy(EYE).applyQuaternion(rQuat).add(rPos), rQuat);
   } else if (camMode === 'NOSE') {
     // HUD-only nose camera: unobstructed forward view bolted to the nose.
     const fl = freeLook.view;
-    _cv.eye.set(0, 0.15, -10.8).applyQuaternion(q).add(state.position);
+    _cv.eye.set(0, 0.15, -10.8).applyQuaternion(rQuat).add(rPos);
     camera.position.copy(_cv.eye);
     if (state.afterburner > 0.02 || state.gLoad > 4) {
       const vib = 0.015 * (state.afterburner * 0.4 + THREE.MathUtils.smoothstep(state.gLoad, 4, 10));
@@ -4096,32 +4112,32 @@ function updateCameraAndVisuals(dt, now) {
     }
     _cv.e.set(fl ? fl.pitch : 0, fl ? fl.yaw : 0, 0);
     _cv.nq.setFromEuler(_cv.e);
-    camera.quaternion.copy(q).multiply(_cv.nq);
+    camera.quaternion.copy(rQuat).multiply(_cv.nq);
     const fovN = NOSE_FOV - THREE.MathUtils.smoothstep(state.gLoad, 3, 9) * 4;
     if (Math.abs(camera.fov - fovN) > 0.05) { camera.fov += (fovN - camera.fov) * Math.min(1, 5 * dt); camera.updateProjectionMatrix(); }
   } else {
     // Spring-damped chase camera: translation tracked rigidly, offset lags in turns.
     // (scratch vectors in _cv: no per-frame allocations -> no GC micro-stutter)
     if (orbitWas) camera.position.copy(chaseBasePos);
-    camera.position.add(_cv.a.copy(state.position).sub(prevPlanePos));
-    prevPlanePos.copy(state.position);
+    camera.position.add(_cv.a.copy(rPos).sub(prevPlanePos));
+    prevPlanePos.copy(rPos);
     // Steep dives (pitch < -65 deg) blend toward an overhead top-down pursuit view.
     const dive = THREE.MathUtils.smoothstep(-state.pitch * 180 / Math.PI, 55, 70);
     const velDir = _cv.vel.copy(state.velocity).normalize();
     const horiz = _cv.horiz.copy(velDir).setY(0);
-    if (horiz.lengthSq() < 1e-4) horiz.set(0, 0, -1).applyQuaternion(q).setY(0);
+    if (horiz.lengthSq() < 1e-4) horiz.set(0, 0, -1).applyQuaternion(rQuat).setY(0);
     horiz.normalize();
     // Camera frame: halfway between the nose and the real velocity vector, so high-AoA
     // pulls show the jet pitched above its flight path, carving with visible inertia.
-    _camAlign.setFromUnitVectors(_camNose.set(0, 0, -1).applyQuaternion(q), velDir);
-    _camQ.identity().slerp(_camAlign, 0.55).multiply(q);
+    _camAlign.setFromUnitVectors(_camNose.set(0, 0, -1).applyQuaternion(rQuat), velDir);
+    _camQ.identity().slerp(_camAlign, 0.55).multiply(rQuat);
     const ffCam = freeFlight.active;
     const camOff = ffCam ? FF_CAM_OFFSET : CAM_OFFSET;
     const lookOff = ffCam ? FF_LOOK_OFFSET : LOOK_OFFSET;
     camFrame.slerp(_camQ, 1 - Math.exp(-dt * (ffCam ? 7.5 : 9.5)));
     const cq = camFrame;
-    const desired = _cv.des.copy(camOff).applyQuaternion(cq).add(state.position)
-      .lerp(_cv.b.copy(state.position).setY(state.position.y + 42).addScaledVector(horiz, -9), dive);
+    const desired = _cv.des.copy(camOff).applyQuaternion(cq).add(rPos)
+      .lerp(_cv.b.copy(rPos).setY(rPos.y + 42).addScaledVector(horiz, -9), dive);
     if (!ffCam) {
       _cv.drift.set(
         THREE.MathUtils.clamp(-state.rollRate * 0.95, -2.6, 2.6),
@@ -4144,9 +4160,9 @@ function updateCameraAndVisuals(dt, now) {
     const fovKick = ffCam ? 0 : 6.5 * kickK * Math.max(THREE.MathUtils.smoothstep(state.mach, 0.95, 1.4) * 0.8, (state.afterburner || 0) * 0.5);
     const fovT = (ffCam ? CHASE_FOV + 5 : CHASE_FOV) + fovKick - (!ffCam && state.gLoad > 5 ? 4 : state.highG && !ffCam ? 6 : 0);
     if (Math.abs(camera.fov - fovT) > 0.05) { camera.fov += (fovT - camera.fov) * Math.min(1, 4 * dt); camera.updateProjectionMatrix(); }
-    const fromPlane = _cv.a.copy(camera.position).sub(state.position);
+    const fromPlane = _cv.a.copy(camera.position).sub(rPos);
     const fd = fromPlane.length();
-    if (fd < 14) camera.position.copy(state.position).add(fromPlane.multiplyScalar(14 / Math.max(fd, 0.001)));
+    if (fd < 14) camera.position.copy(rPos).add(fromPlane.multiplyScalar(14 / Math.max(fd, 0.001)));
     const camGround = groundLevel(camera.position.x, camera.position.z) + 2;
     if (camera.position.y < camGround) camera.position.y = camGround;
     if (state.afterburner > 0.02 && !ffCam) {
@@ -4154,10 +4170,10 @@ function updateCameraAndVisuals(dt, now) {
       camera.position.x += (Math.random() - 0.5) * s; camera.position.y += (Math.random() - 0.5) * s; camera.position.z += (Math.random() - 0.5) * s;
     }
     camera.up.copy(AX_Y).applyQuaternion(cq).lerp(horiz, dive).normalize();
-    camera.lookAt(_cv.des.copy(lookOff).applyQuaternion(cq).add(state.position).lerp(_cv.b.copy(state.position).addScaledVector(velDir, 45), dive));
+    camera.lookAt(_cv.des.copy(lookOff).applyQuaternion(cq).add(rPos).lerp(_cv.b.copy(rPos).addScaledVector(velDir, 45), dive));
     // Free look: orbit the chase camera about the jet at the current radius (360 deg / -70..+75 deg).
     chaseBasePos.copy(camera.position);
-    if (freeLook.applyChase(camera, state.position)) {
+    if (freeLook.applyChase(camera, rPos)) {
       chaseOrbited = true;
       const g2 = groundLevel(camera.position.x, camera.position.z) + 2;
       if (camera.position.y < g2) camera.position.y = g2;
@@ -4198,9 +4214,9 @@ function updateCameraAndVisuals(dt, now) {
       }
     }
     if (DEBUG_CAM) {                                   // test hook: fixed inspection camera in the jet's frame
-      camera.position.copy(DEBUG_CAM).applyQuaternion(state.quaternion).add(state.position);
-      camera.up.copy(AX_Y).applyQuaternion(state.quaternion);
-      camera.lookAt(_cv.a.copy(state.position).add(_cv.b.set(0, DEBUG_CAM.y < 0 ? -1.5 : 0, 0).applyQuaternion(state.quaternion)));
+      camera.position.copy(DEBUG_CAM).applyQuaternion(rQuat).add(rPos);
+      camera.up.copy(AX_Y).applyQuaternion(rQuat);
+      camera.lookAt(_cv.a.copy(rPos).add(_cv.b.set(0, DEBUG_CAM.y < 0 ? -1.5 : 0, 0).applyQuaternion(rQuat)));
     }
     if (DEBUG_BANDCAM) {                               // test hook: ?bandcam=i,dist -> chase camera on bandit i
       const e = combatSys.enemies[DEBUG_BANDCAM[0]];
@@ -6348,24 +6364,27 @@ function menuOrbit(dt) {
 // 120 Hz fixed-step flight physics (Wave 5): updatePhysics runs ONLY at FIXED_DT inside
 // an accumulator capped at 4 substeps/frame; the renderer draws the jet at an
 // interpolated pose between the last two physics steps (zero per-frame allocations).
-const FIXED_DT = 1 / 120;
-let physAcc = 0, physInterpValid = false;
-const physPrevPos = new THREE.Vector3(), physPrevQuat = new THREE.Quaternion();
-const physInterpPos = new THREE.Vector3(), physInterpQuat = new THREE.Quaternion();
+// Hotfix v1.2.61: snapshot the previous pose right before the FINAL substep so the
+// interpolation blends across exactly one FIXED_DT (not the whole frame's steps),
+// and refresh the interpolated pose every frame while valid (steps === 0 included).
 function stepPhysicsFixed(dt) {
   physAcc += dt;
   let steps = Math.floor(physAcc / FIXED_DT);
   if (steps > 4) steps = 4;                              // spiral-of-death guard: drop excess time
   if (steps > 0) {
-    physPrevPos.copy(state.position); physPrevQuat.copy(state.quaternion);
-    for (let i = 0; i < steps; i++) updatePhysics(FIXED_DT);
+    for (let i = 0; i < steps; i++) {
+      if (i === steps - 1) { physPrevPos.copy(state.position); physPrevQuat.copy(state.quaternion); }
+      updatePhysics(FIXED_DT);
+    }
     physAcc -= steps * FIXED_DT;
     if (physAcc >= FIXED_DT) physAcc = physAcc % FIXED_DT;
-    const alpha = physAcc / FIXED_DT;
+    physInterpValid = true;
+  }
+  if (physInterpValid) {
+    const alpha = Math.min(1, Math.max(0, physAcc / FIXED_DT));
     physInterpPos.lerpVectors(physPrevPos, state.position, alpha);
     physInterpQuat.slerpQuaternions(physPrevQuat, state.quaternion, alpha);
-    physInterpValid = true;
-  } else if (!physInterpValid) {
+  } else {
     physInterpPos.copy(state.position); physInterpQuat.copy(state.quaternion);
   }
 }
@@ -6457,6 +6476,8 @@ function stepSim(dt) {
     if (rebase) {
       state.position.x += rebase.dx; state.position.z += rebase.dz;
       prevPlanePos.x += rebase.dx; prevPlanePos.z += rebase.dz;
+      physPrevPos.x += rebase.dx; physPrevPos.z += rebase.dz;
+      physInterpPos.x += rebase.dx; physInterpPos.z += rebase.dz;
       camera.position.x += rebase.dx; camera.position.z += rebase.dz;
       vfx.clearTrails();
     }
