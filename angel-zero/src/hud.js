@@ -40,6 +40,7 @@ export function createHUD(THREE, A) {
   const STAMP_N = 8, STAMP_LIFE = 0.8;
   const P_RDR = '[ Z ] CHAFF / NOTCH 90°', P_IR = '[ X ] FLARES', P_RTB = '[ CARRIER RTB ]',
     P_MCAM = '[ HOLD FIRE ] MISSILE CAM', P_WING = '[ G ] WINGMEN ENGAGE';
+  const WING_WHEEL_LABELS = ['COVER ME', 'ATTACK TARGET', 'CLEAR SKIES', 'REJOIN'];
   const CHEAT_ROWS = [
     ['MOUSE', 'Pitch/roll'], ['WASD', 'Pitch / roll'], ['LMB/F', 'Gun'],
     ['RMB/M', 'Missile / SPW'], ['1-3/R', 'Weapon'], ['C', 'Lock'],
@@ -2762,6 +2763,38 @@ export function createHUD(THREE, A) {
       hctx.textAlign = 'center';
       hctx.font = f(14, true);
       labelText(hctx, '[ KILL CAM ]', HW / 2, 64, '#ffd45a', 6);
+      hctx.restore();
+    }
+    const ww = !C.dead && A.getWingWheel ? A.getWingWheel() : null;
+    if (ww) {
+      const cx = HW / 2, cy = HH * 0.62, R = Math.min(HW, HH) * 0.17, r0 = 30;
+      const dirs = [[0, -1], [1, 0], [-1, 0], [0, 1]];
+      hctx.save();
+      for (let i = 0; i < 4; i++) {
+        const dx = dirs[i][0], dy = dirs[i][1];
+        const a0 = Math.atan2(dy, dx) - Math.PI / 4, a1 = a0 + Math.PI / 2;
+        const sel = ww.sel === i;
+        hctx.beginPath();
+        hctx.arc(cx, cy, R, a0, a1);
+        hctx.arc(cx, cy, r0, a1, a0, true);
+        hctx.closePath();
+        hctx.fillStyle = sel ? 'rgba(0,255,170,0.34)' : 'rgba(0,190,255,0.13)';
+        hctx.fill();
+        hctx.strokeStyle = sel ? 'rgba(0,255,170,0.9)' : 'rgba(0,220,255,0.45)';
+        hctx.lineWidth = sel ? 2 : 1;
+        hctx.stroke();
+        hctx.textAlign = 'center';
+        hctx.font = f(sel ? 15 : 13, true);
+        labelText(hctx, WING_WHEEL_LABELS[i], cx + dx * (R + 58), cy + dy * (R + 58) + 5, sel ? '#00ffaa' : '#5fe8ff', sel ? 6 : 4);
+      }
+      hctx.beginPath(); hctx.arc(cx, cy, r0, 0, 6.2832);
+      hctx.fillStyle = 'rgba(2,18,28,0.72)'; hctx.fill();
+      hctx.strokeStyle = 'rgba(0,220,255,0.55)'; hctx.lineWidth = 1; hctx.stroke();
+      hctx.textAlign = 'center';
+      hctx.font = f(11, true);
+      labelText(hctx, ww.sel >= 0 ? WING_WHEEL_LABELS[ww.sel] : 'WINGMEN', cx, cy - 4, '#c8f6ff', 4);
+      hctx.font = f(9, true);
+      labelText(hctx, 'RELEASE TO ORDER', cx, cy + 10, '#5fe8ff', 3);
       hctx.restore();
     }
     hctx.restore();

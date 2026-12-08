@@ -84,6 +84,13 @@ export function createAmbient(THREE, env) {
     const sx = x - fx * 30, sz = z - fz * 30;
     wakeDrop(sx, sz, fx * c - fz * s, fx * s + fz * c);
     wakeDrop(sx, sz, fx * c + fz * s, -fx * s + fz * c);
+    // Bow spray: heavy seas throw a wider foam fan at the stem (storm swell / rain fog).
+    if (swell > 1.3 || fogMix > 0.3) {
+      const bx = x + fx * 55, bz = z + fz * 55;
+      wakeDrop(bx, bz, fx * c - fz * s, fx * s + fz * c);
+      wakeDrop(bx, bz, fx, fz);
+      wakeDrop(bx, bz, fx * c + fz * s, -fx * s + fz * c);
+    }
   }
   function updateWakes(dt) {
     if (!cs) return;
@@ -111,6 +118,85 @@ export function createAmbient(THREE, env) {
     }
     wakeLive = live; wakeMesh.count = SHIP_WAKE_N; wakeMesh.visible = live > 0;
     if (live) { wakeMesh.instanceMatrix.needsUpdate = true; wakeMesh.instanceColor.needsUpdate = true; }
+  }
+
+  // ------------------------------------------------- burning oil slicks (pooled)
+  const SLICK_N = 20;
+  const slickGeo = new THREE.CircleGeometry(1, 24); slickGeo.rotateX(-Math.PI / 2);
+  const slickMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  const slickMesh = new THREE.InstancedMesh(slickGeo, slickMat, SLICK_N);
+  slickMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  slickMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(SLICK_N * 3), 3);
+  slickMesh.frustumCulled = false; slickMesh.visible = false; slickMesh.renderOrder = 1; scene.add(slickMesh);
+  const flameMesh = new THREE.InstancedMesh(slickGeo, new THREE.MeshBasicMaterial({ color: 0xff7a26, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }), SLICK_N);
+  flameMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  flameMesh.frustumCulled = false; flameMesh.visible = false; flameMesh.renderOrder = 2; scene.add(flameMesh);
+  const slickX = new Float32Array(SLICK_N), slickZ = new Float32Array(SLICK_N), slickAge = new Float32Array(SLICK_N).fill(1e9), slickK = new Float32Array(SLICK_N);
+  let slickHead = 0;
+  function oilSlick(pos, k) {
+    const i = slickHead; slickHead = (slickHead + 1) % SLICK_N;
+    slickX[i] = pos.x; slickZ[i] = pos.z; slickAge[i] = 0; slickK[i] = Math.max(0.6, Math.min(2.2, k || 1));
+  }
+  function updateOil(dt, now) {
+    let live = 0;
+    const col = slickMesh.instanceColor.array;
+    for (let i = 0; i < SLICK_N; i++) {
+      if (slickAge[i] >= 150) { col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = 0; continue; }
+      slickAge[i] += dt;
+      const grow = 10 * slickK[i] + slickAge[i] * 0.9;                 // slick spreads ~0.9 m/s
+      const fade = Math.max(0, 1 - slickAge[i] / 150);
+      _a0.set(slickX[i], 0.32, slickZ[i]);
+      _aq.identity();
+      _a3.set(grow, 1, grow * 0.78);
+      _am.compose(_a0, _aq, _a3); slickMesh.setMatrixAt(i, _am);
+      const flick = 0.72 + 0.28 * Math.sin(now * 9 + i * 2.7) * Math.sin(now * 5.3 + i);
+      col[i * 3] = (0.16 + 0.3 * flick) * fade; col[i * 3 + 1] = 0.05 * fade; col[i * 3 + 2] = 0.02 * fade;
+      _a3.set(grow * 0.42, 1, grow * 0.33);
+      _am.compose(_a0, _aq, _a3); flameMesh.setMatrixAt(i, _am);
+      live++;
+    }
+    slickMesh.visible = flameMesh.visible = live > 0;
+    if (live) { slickMesh.instanceMatrix.needsUpdate = true; slickMesh.instanceColor.needsUpdate = true; flameMesh.instanceMatrix.needsUpdate = true; }
+  }
+
+  // ------------------------------------------------------- naval SAM arcs (pooled)
+  const SAMARC_N = 6;
+  const samArcs = [];
+  for (let i = 0; i < SAMARC_N; i++) {
+    const r = vfx.makeRibbon({ w0: 1.4, w1: 7, life: 4.5, alpha: 0.5, step: 10, far: [2500, 16000] });
+    r.mesh.visible = false;
+    samArcs.push({ r, on: false, t: 0, dur: 3, x0: 0, y0: 0, z0: 0, x1: 0, y1: 0, z1: 0, apex: 0 });
+  }
+  let samArcT = 4, samArcHead = 0;
+  function updateSamArcs(dt, now) {
+    if (!cs) return;
+    samArcT -= dt;
+    if (samArcT <= 0) {
+      samArcT = 5 + Math.random() * 5;
+      const ships = cs.taskForce;
+      for (let i = 0; i < ships.length; i++) {
+        const t = ships[i];
+        if (!t.alive || !t.ship || !t.g || !t.g.visible) continue;
+        const a = samArcs[samArcHead]; samArcHead = (samArcHead + 1) % SAMARC_N;
+        a.on = true; a.t = 0; a.dur = 2.6 + Math.random() * 1.2;
+        a.x0 = t.pos.x; a.y0 = 30; a.z0 = t.pos.z;
+        const ang = Math.random() * 6.2832, dist = 2500 + Math.random() * 4500;
+        a.x1 = t.pos.x + Math.cos(ang) * dist; a.z1 = t.pos.z + Math.sin(ang) * dist;
+        a.y1 = 700 + Math.random() * 1400; a.apex = 900 + Math.random() * 900;
+        a.r.clear(); a.r.mesh.visible = true;
+        break;
+      }
+    }
+    for (let i = 0; i < SAMARC_N; i++) {
+      const a = samArcs[i];
+      if (!a.on) continue;
+      a.t += dt;
+      if (a.t >= a.dur) { a.on = false; a.r.mesh.visible = false; continue; }
+      const f = a.t / a.dur;
+      _a0.set(a.x0 + (a.x1 - a.x0) * f, a.y0 + (a.y1 - a.y0) * f + Math.sin(f * Math.PI) * a.apex, a.z0 + (a.z1 - a.z0) * f);
+      a.r.emit(_a0, 1, now);
+      a.r.update(camera.position, now);
+    }
   }
 
   // ------------------------------------------------------------------- flak
@@ -491,6 +577,8 @@ export function createAmbient(THREE, env) {
     colClaim.fill(0); smokeAge.fill(99); smokeCols = 0; smokeGeo.setDrawRange(0, 0); smokePoints.visible = false;
     wakeAge.fill(SHIP_WAKE_LIFE); wakeOwner.fill(null); wakeValid.fill(0); wakeHead = 0; wakeLive = 0;
     wakeMesh.count = 0; wakeMesh.visible = false;
+    slickAge.fill(1e9); slickMesh.visible = false; flameMesh.visible = false;
+    samArcT = 4; for (let i = 0; i < SAMARC_N; i++) { samArcs[i].on = false; samArcs[i].r.clear(); samArcs[i].r.mesh.visible = false; }
     searchMesh.count = 0; searchMesh.visible = false; mistGroup.visible = false;
     beacons.visible = false;
     for (let i = 0; i < AMB_JET_N; i++) { jets[i].visible = false; jetRibbons[i].clear(); jetRibbons[i].mesh.visible = false; }
@@ -521,6 +609,8 @@ export function createAmbient(THREE, env) {
       updateWakes(dt);
     }
     if (flakOn && C.missionPhase >= 1) updateFlak(dt, C.missionPhase);
+    if (flakOn && C.missionPhase >= 1) updateSamArcs(dt, now);
+    updateOil(dt, now);
     if (smokeOn) updateSmoke(dt);
     if (canyonOn) { updateSearch(dt, now); updateMistSprites(now); }
     if (afbOn) {
@@ -549,5 +639,5 @@ export function createAmbient(THREE, env) {
       render: { flak: flakPoints.visible, smoke: smokePoints.visible, wakes: wakeMesh.visible,
         search: searchMesh.visible, gorgeMist: mistGroup.visible, beacons: beacons.visible, traffic: jetsOn } };
   }
-  return { configure, update, reset, stats, claimColumn, get rain() { return fogMix; }, get mistGain() { return fogMix; }, get enabled() { return anyOn && !KILL; } };
+  return { configure, update, reset, stats, claimColumn, oilSlick, get rain() { return fogMix; }, get mistGain() { return fogMix; }, get enabled() { return anyOn && !KILL; } };
 }

@@ -20,7 +20,7 @@ export function createInputExt(THREE, env) {
   let touchPitch = 0, touchRoll = 0, yawHeld = 0, abHeld = false, brkHeld = false, psmHeld = false;
   let gyroOn = false, gyroBaseBeta = null, gyroBaseGamma = null, gyroPitch = 0, gyroRoll = 0;
   let sysOpen = false, invert = true;
-  let gpFire = false, gpBrake = false, gpPsm = false, gpViewT = 0, gpViewHeld = false, gpCheatFired = false;
+  let gpFire = false, gpBrake = false, gpPsm = false, gpViewT = 0, gpViewHeld = false, gpCheatFired = false, gpWingHeld = false, wingTouchHeld = false;
   let gpNavT = 0, gpWasActive = false;
   function detectPadKind(id) {
     if (/sony|dualshock|dualsense|playstation|054c/i.test(id)) return 'ps';
@@ -138,7 +138,11 @@ export function createInputExt(THREE, env) {
     if (edge(11, bOn(11))) press('Chaff');
     if (edge(12, bOn(12))) press('NVG');
     if (edge(13, bOn(13))) press('Gear');
-    if (edge(14, bOn(14))) press('Wing');
+    // D-Left hold opens the radial wingman wheel (tap = cycle, hold = wheel).
+    const wingNow = bOn(14);
+    if (wingNow && !gpWingHeld) { gpWingHeld = true; press('WingDown'); }
+    else if (!wingNow && gpWingHeld) { gpWingHeld = false; press('WingUp'); }
+    if (gpWingHeld && env.onWingWheelDir) env.onWingWheelDir(ax[2] || 0, ax[3] || 0);
     if (edge(15, bOn(15))) press('ECM');
     if (edge(9, bOn(9))) press('Pause');
 
@@ -208,6 +212,7 @@ export function createInputExt(THREE, env) {
     else if (act === 'Brake') { brkHeld = false; press('BrakeUp'); }
     else if (act === 'PSM') { psmHeld = false; press('PSMUp'); }
     else if (act === 'YawL' || act === 'YawR') yawHeld = 0;
+    else if (act === 'Wing') { wingTouchHeld = false; press('WingUp'); }
   }
   function releaseAllTouch() {
     for (let i = 0; i < touchBtns.length; i++) releaseButton(touchBtns[i]);
@@ -248,7 +253,7 @@ export function createInputExt(THREE, env) {
       else if (act === 'NVG') press('NVG');
       else if (act === 'Gear') press('Gear');
       else if (act === 'ECM') press('ECM');
-      else if (act === 'Wing') press('Wing');
+      else if (act === 'Wing') { wingTouchHeld = true; press('WingDown'); }
       else if (act === 'Roll') press('Roll');
       else if (act === 'AB') abHeld = true;
       else if (act === 'Brake') { brkHeld = true; press('BrakeDown'); }
@@ -465,6 +470,7 @@ export function createInputExt(THREE, env) {
         if (Math.abs(touchPitch) < 0.004) touchPitch = 0;
         if (Math.abs(touchRoll) < 0.004) touchRoll = 0;
       }
+      if (wingTouchHeld && env.onWingWheelDir) env.onWingWheelDir(touchRoll, -touchPitch);
       if (!hasGamepad) {
         _st.pitch = (stickPointer < 0 && gyroOn) ? gyroPitch : touchPitch;
         _st.roll = (stickPointer < 0 && gyroOn) ? gyroRoll : touchRoll;

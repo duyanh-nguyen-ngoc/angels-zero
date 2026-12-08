@@ -417,6 +417,11 @@ function updatePhysics(dt) {
   _force.y -= W;
   // Storm gust: +/-0.4 G along the lift axis.
   if (weather && weather.current.turb > 0.01) _force.addScaledVector(_up, weather.gust.g * W);
+  // Storm crosswind drift at low altitude (index raises crosswindK on carrier approaches).
+  if (weather && weather.crosswind) {
+    const xw = weather.crosswind, lowK = Math.max(0, 1 - state.position.y / 600);
+    _force.x += xw.x * mass * 0.012 * lowK; _force.z += xw.z * mass * 0.012 * lowK;
+  }
   state.velocity.addScaledVector(_force, dt / mass);
 
   // Exact non-gravitational world acceleration (specific force) before AoA coupling / spin bleed.

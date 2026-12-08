@@ -21,7 +21,7 @@
 <!-- MODULEPRELOAD:START -->
 <link rel="modulepreload" href="./vendor/three/build/three.module.min.js" />
 <link rel="modulepreload" href="./src/ace_bfm.js?v=62f3462e" />
-<link rel="modulepreload" href="./src/ambient.js?v=75fc01a5" />
+<link rel="modulepreload" href="./src/ambient.js?v=32db901e" />
 <link rel="modulepreload" href="./src/atmosphere.js?v=06320c89" />
 <link rel="modulepreload" href="./src/audio.js?v=d0855fb2" />
 <link rel="modulepreload" href="./src/blastfx.js?v=82413e46" />
@@ -35,7 +35,7 @@
 <link rel="modulepreload" href="./src/drones.js?v=5887898c" />
 <link rel="modulepreload" href="./src/eject.js?v=956f2679" />
 <link rel="modulepreload" href="./src/erosion.js?v=710646bd" />
-<link rel="modulepreload" href="./src/flight.js?v=d9cd7a02" />
+<link rel="modulepreload" href="./src/flight.js?v=af8b0b48" />
 <link rel="modulepreload" href="./src/freeflight.js?v=93488a16" />
 <link rel="modulepreload" href="./src/freelook.js?v=cc9a66c2" />
 <link rel="modulepreload" href="./src/gear.js?v=6decdf2b" />
@@ -44,8 +44,8 @@
 <link rel="modulepreload" href="./src/gforceShader.js?v=e062e666" />
 <link rel="modulepreload" href="./src/gorgesites.js?v=4caeb8d7" />
 <link rel="modulepreload" href="./src/headlook.js?v=e613ab26" />
-<link rel="modulepreload" href="./src/hud.js?v=414991e4" />
-<link rel="modulepreload" href="./src/input_ext.js?v=1f1d00fe" />
+<link rel="modulepreload" href="./src/hud.js?v=35ad73f5" />
+<link rel="modulepreload" href="./src/input_ext.js?v=26ef7592" />
 <link rel="modulepreload" href="./src/leaderboard.js?v=e16399c7" />
 <link rel="modulepreload" href="./src/livery.js?v=aa0191b6" />
 <link rel="modulepreload" href="./src/loadout.js?v=50e8bb23" />
@@ -54,7 +54,7 @@
 <link rel="modulepreload" href="./src/noise.js?v=6d065a5a" />
 <link rel="modulepreload" href="./src/nvg.js?v=06217c70" />
 <link rel="modulepreload" href="./src/ocean.js?v=abe9f30b" />
-<link rel="modulepreload" href="./src/patchnotes.js?v=8d2e6c18" />
+<link rel="modulepreload" href="./src/patchnotes.js?v=f8dd7e28" />
 <link rel="modulepreload" href="./src/profile.js?v=c94b37d6" />
 <link rel="modulepreload" href="./src/profile_sync.js?v=feca3eb4" />
 <link rel="modulepreload" href="./src/radio.js?v=8d5eff09" />
@@ -69,7 +69,7 @@
 <link rel="modulepreload" href="./src/ui_radio.js?v=cb2912af" />
 <link rel="modulepreload" href="./src/ui_social.js?v=e5bb9afe" />
 <link rel="modulepreload" href="./src/vfx.js?v=2243fe15" />
-<link rel="modulepreload" href="./src/weather.js?v=0d9e06d5" />
+<link rel="modulepreload" href="./src/weather.js?v=1c9fbbb2" />
 <link rel="modulepreload" href="./src/wetdeck.js?v=287119cf" />
 <link rel="modulepreload" href="./src/wingmen.js?v=5fdcf826" />
 <link rel="modulepreload" href="./src/ytmusic.js?v=4f50a174" />
@@ -444,14 +444,14 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // Bump the ?v= build tag on every release so CDN edges never mix module versions.
 import { createVFX } from './src/vfx.js?v=2243fe15';
-import { createAmbient } from './src/ambient.js?v=75fc01a5';
+import { createAmbient } from './src/ambient.js?v=32db901e';
 import { createStormFX } from './src/stormfx.js?v=9eef61d7';
 import { createWetDeck } from './src/wetdeck.js?v=287119cf';
 import { createBlastFX } from './src/blastfx.js?v=82413e46';
-import { createHUD } from './src/hud.js?v=414991e4';
+import { createHUD } from './src/hud.js?v=35ad73f5';
 import { createCockpit3D } from './src/cockpit3d.js?v=1c14249e';
 import { createCockpitF22 } from './src/cockpit_f22.js?v=4796516a';
-import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=6a297638';
+import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=feff9903';
 import { createEjection } from './src/eject.js?v=956f2679';
 import { createAudio } from './src/audio.js?v=d0855fb2';
 import { createYouTubeMusic } from './src/ytmusic.js?v=4f50a174';
@@ -466,7 +466,7 @@ import { createWorld, WORLD, CORE } from './src/world.js?v=2e834734';
 import { mulberry32, createNoise2D, fbm } from './src/noise.js?v=6d065a5a';
 import { loadTerrainPack, loadTerrainMeta } from './src/terrainpack.js?v=b20438d5';
 import { createSurfaces } from './src/surfaces.js?v=da09a941';
-import { createWeather, WEATHER, WEATHER_ORDER } from './src/weather.js?v=0d9e06d5';
+import { createWeather, WEATHER, WEATHER_ORDER } from './src/weather.js?v=1c9fbbb2';
 import { createFreeLook } from './src/freelook.js?v=cc9a66c2';
 import { createCanopyGlass } from './src/canopyglass.js?v=4f4bcd36';
 import { createDamageFX } from './src/damagefx.js';
@@ -475,7 +475,7 @@ import { createSocialUI } from './src/ui_social.js';
 import { createRadioUI } from './src/ui_radio.js';
 import { DIFFICULTY_PRESETS, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from './src/difficulty.js?v=99f3cb09';
 import { SPW, SQUADRON, MODES, ROLES, ROLE_LABELS, loadSPW, saveSPW, loadLivery, saveLivery, loadMode, saveMode, loadRoles, saveRoles } from './src/loadout.js?v=50e8bb23';
-import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=8d2e6c18';
+import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=f8dd7e28';
 import { RADIO_LINES, RADIO_BY_EVENT, RADIO_SPEAKERS, RADIO_HERO, RADIO_EVENTS } from './src/radioScript.js?v=2f05327f';
 import { createTelemetry, EV, EV_MAX } from './src/telemetry.js?v=5a0b684b';
 import { createRadioQueue } from './src/radioQueue.js?v=26851b63';
@@ -487,10 +487,10 @@ import { encodeReplay, decodeReplay, buildReplayUrl } from './src/replay_share.j
 import { fetchLeaderboard, submitScore } from './src/leaderboard.js?v=e16399c7';
 import { collectPilotSnapshot, applyPilotSnapshot, exportPilotCode, importPilotCode, generateSyncId, getSyncId, setSyncId, isSyncEnabled, setSyncEnabled, pushCloudProfile, pullCloudProfile, syncNow, setRefreshCallback } from './src/profile_sync.js?v=feca3eb4';
 import { createTraining } from './src/training.js?v=09136de6';
-import { createInputExt } from './src/input_ext.js?v=1f1d00fe';
+import { createInputExt } from './src/input_ext.js?v=26ef7592';
 import { createOcean } from './src/ocean.js?v=abe9f30b';
 import { createWingmenFlight } from './src/wingmen.js?v=5fdcf826';
-import { createFlightPhysics } from './src/flight.js?v=d9cd7a02';
+import { createFlightPhysics } from './src/flight.js?v=af8b0b48';
 import { createGForce } from './src/gforce.js?v=c7f53b6d';
 
 const Q = new URLSearchParams(location.search);
@@ -930,7 +930,7 @@ function triggerHitStop(sec = 0.042) {
   hitStop.cd = 0.35;
   hitStop.count++;
 }
-let missionT = 0, duelCheckT = 0, crimsonLaunches = 0, ceilClockBias = 0;
+let missionT = 0, duelCheckT = 0, crimsonLaunches = 0, ceilClockBias = 0, wxFrontDone = false;
 function inCutscene() {
   return cat.ph === 'WAIT' || cat.ph === 'ELEVATOR' || cat.ph === 'TAXI' || cat.ph === 'HOLD' || cat.ph === 'LAUNCH' || state.onGround ||
     autoland.on || combat.climb.on || timeScale < 1 || appMode !== 'PLAY' || !debriefEl.hidden;
@@ -961,6 +961,40 @@ function startKillCam(pos, vel) {
   triggerSlowMo();
 }
 function cancelKillCam() { kcam.active = false; kcam.blend = 0; }
+// Radial wingman command wheel: short G tap cycles orders; holding G / D-Left / WING > 0.14 s
+// opens the 4-quadrant wheel (keyboard mouse-stick, gamepad right stick, or touch drag direction).
+const wingWheel = { held: false, t: 0, open: false, dx: 0, dy: 0, gx: 0, gy: 0, src: '', sel: -1 };
+const WING_WHEEL_ORDER = [1, 2, 3, 0];   // up COVER ME, right ATTACK TARGET, left CLEAR SKIES, down REJOIN
+function wingWheelBegin(src) {
+  if (freeFlight.active || appMode !== 'PLAY') return;
+  wingWheel.held = true; wingWheel.t = 0; wingWheel.open = false; wingWheel.sel = -1; wingWheel.src = src || 'key';
+  wingWheel.dx = 0; wingWheel.dy = 0; wingWheel.gx = 0; wingWheel.gy = 0;
+}
+function wingWheelDispatch(sel) {
+  if (sel === 1 && combatSys.designateInSight) combatSys.designateInSight();
+  combatSys.setWingOrder(WING_WHEEL_ORDER[sel]);
+}
+function wingWheelEnd() {
+  if (!wingWheel.held) return;
+  wingWheel.held = false;
+  if (wingWheel.open) { if (wingWheel.sel >= 0) wingWheelDispatch(wingWheel.sel); }
+  else if (!freeFlight.active) combatSys.setWingOrder();
+  wingWheel.open = false; wingWheel.sel = -1;
+}
+function wingWheelTick(dt) {
+  if (!wingWheel.held) return;
+  wingWheel.t += dt;
+  if (!wingWheel.open && wingWheel.t >= 0.14) { wingWheel.open = true; audio.mfdClick(); }
+  if (!wingWheel.open) return;
+  let dx = wingWheel.dx, dy = wingWheel.dy;
+  if (wingWheel.src === 'pad') { dx = wingWheel.gx; dy = wingWheel.gy; }
+  else {
+    dx = mouse.nx + ((keys.arrowright ? 1 : 0) - (keys.arrowleft ? 1 : 0));
+    dy = mouse.ny + ((keys.arrowup ? 1 : 0) - (keys.arrowdown ? 1 : 0));
+  }
+  const ax = Math.abs(dx), ay = Math.abs(dy);
+  wingWheel.sel = Math.max(ax, ay) < 0.18 ? -1 : ay >= ax ? (dy > 0 ? 0 : 3) : (dx > 0 ? 1 : 2);
+}
 // Hold-to-padlock target tracking (T). Spring blend, no per-frame allocation.
 const PAD_SLEW = 6.0, PAD_RETURN = 4.0, PAD_YAW_MAX = 2.79, PAD_PITCH_MIN = -0.61, PAD_PITCH_MAX = 1.66, PAD_CHASE_LOOK = 0.55;
 const pad = { held: false, k: 0, yaw: 0, pitch: 0 };
@@ -1424,7 +1458,7 @@ async function launchSortie() {
     launchingSortie = false;
   }
   if (appMode !== 'MENU' || !modelReady) return;
-  missionT = 0;
+  missionT = 0; wxFrontDone = false;
   audio.init();
   if (!(DEBUG && Q.has('nointro'))) enterShortcutLock();
   if (!(DEBUG && Q.has('bgmtrack'))) audio.setAuto(true);                                        // AudioContext is created/resumed inside this user gesture
@@ -3166,6 +3200,8 @@ addEventListener('keydown', e => {
   if (e.code === 'ControlLeft' || e.code === 'ControlRight') keys.ctrl = true;
   if (e.code === 'ArrowUp') keys.arrowup = true;
   if (e.code === 'ArrowDown') keys.arrowdown = true;
+  if (e.code === 'ArrowLeft') keys.arrowleft = true;
+  if (e.code === 'ArrowRight') keys.arrowright = true;
   if (e.code === 'KeyQ') keys.q = true;
   if (e.code === 'KeyE') keys.e = true;
   // F: Vulcan cannon -- except during an engine emergency, when it is the Halon fire
@@ -3206,7 +3242,7 @@ addEventListener('keydown', e => {
     if ((autolandKeyOn || e.shiftKey) && autolandPrompt() && !autoland.on) engageAutoland();
     else { gearAutoLock = true; toggleGear(); }
   }
-  if (k === 'g' && !e.repeat && !freeFlight.active) combatSys.setWingOrder();
+  if (k === 'g' && !e.repeat && !freeFlight.active) wingWheelBegin('key');
   if ((k === '[' || k === ']') && !e.repeat && firstPerson && flightMode === 'FLY' && !slowActive()) {
     mfdPage = (mfdPage + (k === ']' ? 1 : 2)) % 3;
     cockpit.setMfdPage(mfdPage);
@@ -3242,10 +3278,13 @@ addEventListener('keyup', e => {
   if (e.code === 'ControlLeft' || e.code === 'ControlRight') keys.ctrl = false;
   if (e.code === 'ArrowUp') keys.arrowup = false;
   if (e.code === 'ArrowDown') keys.arrowdown = false;
+  if (e.code === 'ArrowLeft') keys.arrowleft = false;
+  if (e.code === 'ArrowRight') keys.arrowright = false;
   if (e.code === 'KeyQ') keys.q = false;
   if (e.code === 'KeyE') keys.e = false;
   if (k === 'f') { keys.fire = false; if (fKeyEngine) { fKeyEngine = false; combatSys.fireKey(false); } }
   if (k === 'm') { combatSys.pickleUp(); mcam.held = false; }
+  if (k === 'g') wingWheelEnd();
   if (e.code === 'KeyT') { pad.held = false; pad.k = 0; }
   if (k === 'b') {
     keys.b = false; state.brakeHeld = false;
@@ -4171,8 +4210,20 @@ function updateCameraAndVisuals(dt, now) {
       state.pitchRate += Math.cos(now * 3.7 + Math.sin(now * 1.6)) * 0.14 * ck * dt;
     }
   }
+  wingWheelTick(dt);
   // Weather: rain volume, lightning, gusts; overcast / haze / flash feed the atmosphere, clouds and sea.
   weather.update(dt, state.velocity, Math.min(1, navLevel), firstPerson && flightMode === 'FLY');
+  // Mid-sortie weather front on longer missions: after 4 min airborne a front rolls in over ~45 s.
+  if (appMode === 'PLAY' && flightMode === 'FLY' && !wxFrontDone && missionT > 240 && !weather.frontActive) {
+    const wn = weather.active.name;
+    if (wn === 'CLEAR' || wn === 'SCATTERED' || wn === 'CLOUD_SEA') {
+      wxFrontDone = true;
+      weather.front(Math.random() < 0.5 ? 'OVERCAST_RAIN' : 'THUNDERSTORM', 45);
+      onWing('WEATHER FRONT MOVING IN', 'OVERLORD', '#7fd4ff');
+    }
+  }
+  // Carrier storm approaches bite harder: raise crosswind while on final / autoland.
+  weather.setCrosswindK(autoland.on || ilsVisible() ? 1.5 : 1);
   // NAVAL_BATTLE phase 3 brings the STORM OPS weather with ambient's STORM_OPS sky;
   // the previous weather returns on RTB / restart (phase drops back below 3).
   {
@@ -4721,6 +4772,7 @@ const combatSys = createCombat(THREE, { scene, camera, renderer, state, combat, 
   ejectCasing: (pos, right, up, vel) => vfx.ejectCasing(pos, right, up, vel),
   ricochet: (pos, normal, isWater) => vfx.ricochet(pos, normal, isWater),
   onKillCam: (pos, vel) => startKillCam(pos, vel),
+  onWaterImpact: (pos, k) => { if (ambient) ambient.oilSlick(pos, k); },
     onPlayerHit: (dmg, zone, crackedNow) => {
       if (hud && hud.glitch) hud.glitch(0.55);
       if (damageFX) damageFX.onHit(dmg, zone, firstPerson);
@@ -4807,6 +4859,9 @@ const inputExt = createInputExt(THREE, {
   onECM: () => combatSys.activateECM(),
   onGear: () => { if (autolandKeyOn && autolandPrompt() && !autoland.on) engageAutoland(); else { gearAutoLock = true; toggleGear(); } },
   onWing: () => { if (!freeFlight.active) combatSys.setWingOrder(); },
+  onWingDown: src => wingWheelBegin(src || 'pad'),
+  onWingUp: () => wingWheelEnd(),
+  onWingWheelDir: (dx, dy) => { wingWheel.gx = dx; wingWheel.gy = -dy; },
   onRoll: () => startRoll(-1),
   onBrakeDown: () => { keys.b = true; state.brakeHeld = true; },
   onBrakeUp: () => { keys.b = false; state.brakeHeld = false; },
@@ -5073,6 +5128,7 @@ const hud = createHUD(THREE, {
   isReady: () => modelReady, getMist: () => vfx.mist, getFreeLook: () => freeLook,
   getMissileCam: () => (mcam.active && mcam.m) ? { dist: mcam.m.target ? mcam.m.mesh.position.distanceTo(mcam.m.target.pos) : 0, k: mcam.k } : null,
   getKillCam: () => kcam.active,
+  getWingWheel: () => wingWheel.open ? wingWheel : null,
   getStrikeTargets: () => combatSys.strikeTargets,
   getWeakTargets: () => combatSys.weakTargets,
   getShortcut: () => combatSys.sc, getESM: () => combatSys.esm,
@@ -6297,7 +6353,7 @@ if (DEBUG) {
     get inESM() { return combatSys.inESM; }, get esm() { return combatSys.esm; }, get cloudIce() { return state.cloudIce; },
     setESMDisabled: on => combatSys.setESMDisabled(on),
     get pad() { return pad; }, get punch() { return punchValue(); }, missionUpdate, get mupdateT() { return combat.mupdateT || 0; },
-    get gsys() { return gsys; }, get kcam() { return kcam; }, get gState() { return { G: state.gLoad, S: state.gStrain, pilotK: state.pilotK, gloc: state.glocT, neg: state.gNeg, gPeak: state.gPeak, head: { x: state.gHead.x, y: state.gHead.y, z: state.gHead.z, pitch: state.gf.head.pitch } }; },
+    get gsys() { return gsys; }, get kcam() { return kcam; }, get wingWheel() { return wingWheel; }, get wxFrontDone() { return wxFrontDone; }, get gState() { return { G: state.gLoad, S: state.gStrain, pilotK: state.pilotK, gloc: state.glocT, neg: state.gNeg, gPeak: state.gPeak, head: { x: state.gHead.x, y: state.gHead.y, z: state.gHead.z, pitch: state.gf.head.pitch } }; },
     get vwsLast() { return audio.vwsLast; }, get hydWhine() { return audio.hydWhine; }, get crack() { return combatSys.crack; },
     get gPass() { return nvg && nvg.gActive ? nvg.gActive : false; }, get lookVec() { return { x: _jlWorld.x, y: _jlWorld.y, z: _jlWorld.z, offBore: Math.acos(THREE.MathUtils.clamp(-_jlDir.z, -1, 1)), active: freeLook.active }; },
     awardBrokenWing: k => combatSys.awardBrokenWing(k), forceIntrusion: () => combatSys.forceIntrusion(),

@@ -3,6 +3,12 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.57', title: 'LIVING BATTLEFIELD & WINGMAN COMMAND', bullets: [
+    'Hold G, D-Left, or the WING touch button to open a 4-quadrant radial wingman wheel — COVER ME, ATTACK TARGET, CLEAR SKIES, REJOIN — and release to dispatch; a quick tap still cycles orders.',
+    'The theater lives: distant CAP tracers and naval SAM smoke arcs work the sky over the fleet, and wrecks that splash down leave spreading burning oil slicks.',
+    'Ships throw wider bow-spray foam in heavy seas and rain on top of their Kelvin V-wakes.',
+    'On long sorties a weather front can roll in mid-mission over about 45 seconds, and storm carrier approaches now push a real crosswind drift at low altitude.'
+  ] },
   { version: 'v1.2.56', title: 'VISCERAL COMBAT & DOPPLER SOUNDSTAGE', bullets: [
     'M61 fire now ejects tumbling brass casings from the starboard gun bay, and gun hits throw bright ricochet sparks (white water-geyser spray when strafing the sea).',
     'Flybys carry a radial-velocity Doppler sweep, Mach crossings crack with a twin-peak N-wave, a priority SHOOT cue fires when a lock settles in range, and radar missiles warn with a fast pitbull warble inside 1.8 km.',

@@ -48,6 +48,18 @@ export function createWeather(THREE, env) {
     if (env.onChange) env.onChange(active);
     return active;
   }
+  // Mid-sortie weather front: smooth ~45 s transition into the target state.
+  const frontFrom = {}; for (const k of NUM) frontFrom[k] = cur[k];
+  let frontT = -1, frontDur = 45;
+  const crosswind = { x: 0, z: 0 };
+  let crosswindK = 1;
+  function front(name, dur = 45) {
+    if (!WEATHER[name]) return active;
+    for (const k of NUM) { frontFrom[k] = cur[k]; tgt[k] = WEATHER[name][k]; }
+    active = { name, ...WEATHER[name] };
+    frontT = 0; frontDur = Math.max(5, dur);
+    return active;
+  }
   // Random roll: clear / scattered most often, rain and storms common enough to matter.
   function roll(opts = {}) {
     const r = Math.random();
@@ -138,11 +150,19 @@ export function createWeather(THREE, env) {
   let culled = 0;
   function update(dt, playerVel, nightK = 0, fp = false) {
     time += dt;
-    if (blend < 1) {
+    if (frontT >= 0 && frontT < frontDur) {
+      frontT += dt;
+      const f = Math.min(1, frontT / frontDur), e = f * f * (3 - 2 * f);
+      for (const key of NUM) cur[key] = frontFrom[key] + (tgt[key] - frontFrom[key]) * e;
+      if (f >= 1 && env.onChange) env.onChange(active);
+    } else if (blend < 1) {
       blend = Math.min(1, blend + dt / 2);
       const k = blend >= 1 ? 1 : 1 - Math.exp(-dt * 2.5);
       for (const key of NUM) cur[key] += (tgt[key] - cur[key]) * k;
     }
+    // Storm crosswind (m/s): lateral drift the flight model applies at low altitude.
+    crosswind.x = (3 + 8 * cur.storm) * cur.rain * crosswindK;
+    crosswind.z = (1.5 + 3 * cur.storm) * cur.rain * crosswindK;
     const cam = camera.position;
     // Rain only under the deck: full below ~5,600 ft, gone above 6,200 ft.
     rainHere = cur.rain * (1 - smooth(cam.y, RAIN_TOP - RAIN_FADE, RAIN_TOP));
@@ -240,7 +260,11 @@ export function createWeather(THREE, env) {
   }
 
   return {
-    set, roll, update,
+    set, roll, front, update,
+    setCrosswindK(k) { crosswindK = Math.max(0, Math.min(1.5, k)); },
+    get crosswind() { return crosswind; },
+    get frontActive() { return frontT >= 0 && frontT < frontDur; },
+    get frontProgress() { return frontT < 0 ? 1 : Math.min(1, frontT / frontDur); },
     get active() { return active; },
     get current() { return cur; },
     get rainHere() { return rainHere; },

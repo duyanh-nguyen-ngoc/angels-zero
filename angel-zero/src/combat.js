@@ -132,10 +132,10 @@ export function createCombat(THREE, env) {
   const LOCK_RANGE = 3.5 * NM, PURSUE_RANGE = 4.0 * NM;
   const LOCK_DECAY = 0.8;   // seeker half-angle / lock time: DIFF.seekerHalf / DIFF.lockTime
   // WARDEN orders + wounded-wingman save. All scalars / preallocated state.
-  const WING_ORDERS = ['FORM', 'COVER', 'FOCUS'];
+  const WING_ORDERS = ['FORM', 'COVER', 'FOCUS', 'CLEAR'];
   const WING_ROLES = ['CAP', 'STRIKE'];
   const SHORTCUT_PTS = 1200, SEAD_CD = 12;
-  const ORDER_TEXT = ['WARDEN, FORM ON ME', 'WARDEN, COVER MY SIX', 'WARDEN, FOCUS MY TARGET'];
+  const ORDER_TEXT = ['WARDEN, FORM ON ME', 'WARDEN, COVER MY SIX', 'WARDEN, FOCUS MY TARGET', 'WARDEN, CLEAR THE SKIES'];
   const COVER_R = 2500, COVER_REAR_COS = Math.cos(110 * Math.PI / 180), ORDER_BADGE_S = 2.0;
   const LIMP_HP_FRAC = 0.35, LIMP_SPD = 113, LIMP_PURSUERS = 2, LIMP_SAVE_PTS = 1500, LIMP_MIN_T = 60;
   // Solar IR seeker blind + gun shootdown. All scratch is module-level.
@@ -3484,7 +3484,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
       if (d > 3 * NM) continue;
       _wmRel.copy(e.pos).sub(S.position).normalize();
       const threat = e.bLock > 0 || (d < COVER_R && _wmFwd.dot(_wmRel) < COVER_REAR_COS);
-      const score = d * (threat ? 0.35 : 1);
+      const score = C.wingOrder === 3 ? d : d * (threat ? 0.35 : 1);   // CLEAR SKIES: nearest hostile, no rear weighting
       if (score < bestScore) { bestScore = score; best = e; }
     }
     // Self-defence takes over for 6 s: a bandit in the rear hemisphere, inside
@@ -3518,7 +3518,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
   function wingSlot(w, wi, best) {
     _wmTarget.copy(best.pos);
     if (C.wingOrder === 2 && wi === 1) _wmTarget.x += 400;   // WARDEN-3 bracket
-    else if (C.wingOrder === 1) _wmTarget.addScaledVector(best.fwd || _wmFwd.set(0, 0, -1), -600);
+    else if (C.wingOrder === 1 || C.wingOrder === 3) _wmTarget.addScaledVector(best.fwd || _wmFwd.set(0, 0, -1), -600);
     _wmRel.copy(_wmTarget).sub(S.position);
     if (_wmRel.length() > 1500) _wmTarget.copy(S.position).add(_wmRel.setLength(1500));
     w.off.copy(_wmTarget).sub(S.position).applyQuaternion(_wmInv.copy(S.quaternion).invert());
@@ -4273,6 +4273,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
   }
   // Water geyser or ground fireball (bombs and crashing wrecks).
   function impactFx(pos, water, k) {
+    if (water && env.onWaterImpact) env.onWaterImpact(pos, k);
     shockRing(pos, water ? 0xdff4ff : 0xffd8a0, false);
     if (env.blast) {                                                 // pooled geyser / ground burst (Visual Pass 5)
       if (water) { env.blast.detonate(pos, 2.4 * k, { kind: 'water' }); if (env.onSfx) env.onSfx('bomb', pos, 0.8 * k); }
