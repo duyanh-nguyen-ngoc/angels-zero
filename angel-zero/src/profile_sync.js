@@ -12,7 +12,7 @@ const NUM_STATS = ['bestScore', 'totalKills', 'wingsSevered', 'sortiesCleared', 
 const KEYS = [
   PROFILE_KEY, 'angelsZero_aircraft', 'angelsZero_livery', 'angelsZero_spw', 'angelsZero_mission',
   'angelsZero_difficulty', 'angelsZero_trained', 'az_callsign', 'az_ff_city', 'az_ff_custom',
-  'angelsZero_ytPlaylist', 'az_gp_invert'
+  'angelsZero_ytPlaylist', 'az_gp_invert', 'az_campaign', 'angelsZero_loadout'
 ];
 
 let refresh = () => {};

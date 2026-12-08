@@ -178,3 +178,50 @@ export async function decodeReplay(token) {
 export function buildReplayUrl(encoded) {
   return `${location.origin}${location.pathname}?replay=${encoded}`;
 }
+
+// ---------------------------------------------------------------------------
+// 3D Cinematic Replay Theater recorder (Wave 5).
+// Preallocated Float32Array ring: 10 Hz frames, ~15 min sortie cap, zero GC.
+// Stride 48: [px py pz qx qy qz qw ab gear thr speed spd?] player pose first,
+// then up to 6 enemy positions and 4 missile positions (xyz each, NaN = dead).
+export const REC_STRIDE = 48, REC_MAX = 9000, REC_RATE = 10;
+export function createSortieRecorder() {
+  const data = new Float32Array(REC_MAX * REC_STRIDE);
+  let frames = 0, acc = 0, recording = false;
+  function reset() { frames = 0; acc = 0; recording = true; data.fill(NaN); }
+  // p: player-like {position, quaternion, afterburner, gear, throttle, speed}
+  // enemies/missiles: arrays of live objects with .pos (enemies) / .mesh.position (missiles)
+  function tick(dt, p, enemies, missiles) {
+    if (!recording) return;
+    acc += dt;
+    const period = 1 / REC_RATE;
+    if (acc < period) return;
+    acc = acc % period;
+    if (frames >= REC_MAX) return;
+    const o = frames * REC_STRIDE;
+    data[o] = p.position.x; data[o + 1] = p.position.y; data[o + 2] = p.position.z;
+    const q = p.quaternion;
+    data[o + 3] = q.x; data[o + 4] = q.y; data[o + 5] = q.z; data[o + 6] = q.w;
+    data[o + 7] = p.afterburner || 0; data[o + 8] = p.gear || 0;
+    data[o + 9] = p.throttle || 0; data[o + 10] = p.speed || 0;
+    let w = o + 16, nE = 0;
+    if (enemies) for (let i = 0; i < enemies.length && nE < 6; i++) {
+      const e = enemies[i];
+      if (e && e.alive && e.pos) { data[w] = e.pos.x; data[w + 1] = e.pos.y; data[w + 2] = e.pos.z; w += 3; nE++; }
+    }
+    w = o + 16 + 18;
+    let nM = 0;
+    if (missiles) for (let i = 0; i < missiles.length && nM < 4; i++) {
+      const m = missiles[i];
+      if (m && m.active && m.mesh) { data[w] = m.mesh.position.x; data[w + 1] = m.mesh.position.y; data[w + 2] = m.mesh.position.z; w += 3; nM++; }
+    }
+    frames++;
+  }
+  function stop() { recording = false; }
+  return {
+    reset, tick, stop, data,
+    get frames() { return frames; },
+    get duration() { return frames / REC_RATE; },
+    get recording() { return recording; }
+  };
+}

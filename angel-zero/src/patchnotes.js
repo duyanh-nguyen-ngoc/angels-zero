@@ -3,6 +3,12 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.60', title: '120 HZ FIXED PHYSICS, 3D REPLAY THEATER & THEATER WAR', bullets: [
+    'Engine precision: shared state/combat now live in src/state.js, and flight physics runs on a deterministic 120 Hz fixed-step accumulator (max 4 substeps) with interpolated rendering — identical handling at 60, 120 and 240 Hz.',
+    'Debrief gains a 3D Cinematic Replay Theater: every sortie is recorded at 10 Hz into preallocated typed-array keyframes (~15 min cap, zero GC) and can be re-flown from the debrief with play/pause, 0.5x/1x/2x speeds, timeline scrub and CHASE / COCKPIT / TOWER / ORBIT cameras.',
+    'Theater War progression: sorties bank campaign credits (az_campaign, carried by pilot-code sync) that unlock SEAD and PRECISION loadouts and the EF-2 Viper paint, while a surviving Ace returns between missions with rising escalation.',
+    'Loadout credits gate the Standby selector, and the campaign balance, unlocks and Ace state are reported on every debrief.'
+  ] },
   { version: 'v1.2.59', title: 'AAA SHADER SPECTACLE, MACH DIAMONDS & SKIDMARKS', bullets: [
     'Cloud decks and cumulus rims catch stronger sun-angle silver lining, and warm crepuscular sun shafts now break through at dawn, golden hour and sunbreak while storm shafts stay cool silver.',
     'Afterburner plumes carry crisper, denser Mach shock-diamonds scaled by burner and Mach, and a heat-shimmer haze dances behind the raised jet blast deflector during catapult HOLD and LAUNCH.',

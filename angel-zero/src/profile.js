@@ -113,3 +113,83 @@ export function createProfile(storage = (() => { try { return window.localStorag
     isUnlocked: id => data.unlockedLiveries.includes(id)
   };
 }
+
+// ---------------------------------------------------------------------------
+// Theater War campaign (Wave 5): persistent multi-sortie progression under its
+// own localStorage key (`az_campaign`, synced by profile_sync.js). Credits bank
+// from every debriefed sortie; thresholds unlock loadouts and the Viper paint;
+// a surviving Ace escalates between missions until finally downed.
+export const CAMPAIGN_KEY = 'az_campaign';
+export const CAMPAIGN_UNLOCKS = [
+  { credits: 1000, kind: 'loadout', id: 'SEAD', label: 'LOADOUT UNLOCKED: SEAD / ANTI-SHIP' },
+  { credits: 3000, kind: 'loadout', id: 'PRECISION', label: 'LOADOUT UNLOCKED: PRECISION STRIKE' },
+  { credits: 8000, kind: 'livery', id: 'VIPER', label: 'LIVERY UNLOCKED: VIPER (EF-2)' }
+];
+const campaignDefaults = () => ({
+  v: 1, credits: 0, sorties: 0, campaignsCleared: 0,
+  unlocks: { loadouts: ['INTERCEPT'], liveries: [] },
+  ace: { alive: true, escalation: 0, downs: 0, survived: 0 }
+});
+export function createCampaign(storage = (() => { try { return window.localStorage; } catch (e) { return null; } })()) {
+  let persistent = !!storage;
+  const num = (v, d = 0) => (Number.isFinite(v) && v >= 0 ? Math.floor(v) : d);
+  function sanitize(raw) {
+    const d = campaignDefaults();
+    if (!raw || typeof raw !== 'object') return d;
+    const lo = Array.isArray(raw.unlocks && raw.unlocks.loadouts) ? raw.unlocks.loadouts.filter(x => ['INTERCEPT', 'SEAD', 'PRECISION'].includes(x)) : [];
+    if (!lo.includes('INTERCEPT')) lo.unshift('INTERCEPT');
+    const ace = raw.ace && typeof raw.ace === 'object' ? raw.ace : {};
+    return {
+      v: 1, credits: num(raw.credits), sorties: num(raw.sorties), campaignsCleared: num(raw.campaignsCleared),
+      unlocks: {
+        loadouts: [...new Set(lo)],
+        liveries: Array.isArray(raw.unlocks && raw.unlocks.liveries) ? [...new Set(raw.unlocks.liveries.filter(x => typeof x === 'string'))] : []
+      },
+      ace: { alive: ace.alive !== false, escalation: num(ace.escalation, 0), downs: num(ace.downs), survived: num(ace.survived) }
+    };
+  }
+  function load() {
+    if (!storage) return campaignDefaults();
+    try { const s = storage.getItem(CAMPAIGN_KEY); return sanitize(s ? JSON.parse(s) : null); }
+    catch (e) { persistent = false; return campaignDefaults(); }
+  }
+  let data = load();
+  function save() {
+    if (!storage) return false;
+    try { storage.setItem(CAMPAIGN_KEY, JSON.stringify(data)); persistent = true; return true; }
+    catch (e) { persistent = false; return false; }
+  }
+  // s = { outcome, score, kills, aceDown }
+  function recordSortie(s) {
+    const cleared = s.outcome === 'CLEARED', debriefed = s.outcome !== 'ABANDONED';
+    const res = { creditsEarned: 0, unlocked: [], aceDown: !!s.aceDown };
+    if (!debriefed) return res;
+    data.sorties++;
+    if (cleared) data.campaignsCleared++;
+    const earned = Math.floor(num(s.score) / 10) + num(s.kills) * 150 + (s.aceDown ? 2000 : 0) + (cleared ? 500 : 0);
+    res.creditsEarned = earned;
+    data.credits += earned;
+    for (const u of CAMPAIGN_UNLOCKS) {
+      if (data.credits < u.credits) continue;
+      const bag = u.kind === 'loadout' ? data.unlocks.loadouts : data.unlocks.liveries;
+      if (!bag.includes(u.id)) { bag.push(u.id); res.unlocked.push(u); }
+    }
+    if (s.aceDown) {
+      data.ace.downs++; data.ace.alive = false; data.ace.escalation = 0;
+    } else if (data.ace.alive) {
+      data.ace.survived++; data.ace.escalation = Math.min(5, data.ace.escalation + 1);
+      if (data.ace.survived % 3 === 0) data.ace.alive = true;   // the rival always returns, harder
+    }
+    save();
+    return res;
+  }
+  save();
+  return {
+    get data() { return data; }, get persistent() { return persistent; },
+    get credits() { return data.credits; },
+    isLoadoutUnlocked: id => data.unlocks.loadouts.includes(id),
+    isLiveryUnlocked: id => data.unlocks.liveries.includes(id),
+    recordSortie,
+    reset() { data = campaignDefaults(); save(); }
+  };
+}
