@@ -838,13 +838,15 @@ export function createAudio(opts = {}) {
     N.blastCount = (N.blastCount || 0) + 1;
     N.lastBlast = { k: +k.toFixed(2), crackHz: [3000, 850], crackAt: +t.toFixed(3), subHz: [110, 36], boomAt: +tb.toFixed(3), delay: +(tb - t).toFixed(3), count: N.blastCount };
   }
-  // Mach-1 sonic boom: two short band-pass cracks 110 ms apart + a long 62->28 Hz sub.
+  // Mach-1 sonic boom: crisp twin-peak N-wave double crack (55 ms apart) + sub thump.
   function sonicBoom(cockpit) {
     if (!ready || !N.boomNG) return;
     const t = ctx.currentTime, k = cockpit ? 0.6 : 1;
     const ng = N.boomNG.gain, sg = N.boomSubG.gain;
     ng.cancelScheduledValues(t); ng.setValueAtTime(0.0001, t);
-    ng.linearRampToValueAtTime(0.9 * k, t + 0.005);
+    ng.linearRampToValueAtTime(0.95 * k, t + 0.004);          // front-shock crack
+    ng.exponentialRampToValueAtTime(0.55 * k, t + 0.02);
+    ng.linearRampToValueAtTime(0.85 * k, t + 0.059);          // aft-shock crack (55 ms N-wave)
     ng.exponentialRampToValueAtTime(0.0001, t + 0.5);
     sg.cancelScheduledValues(t); sg.setValueAtTime(0.0001, t);
     sg.linearRampToValueAtTime(0.8 * k, t + 0.012);
@@ -855,26 +857,29 @@ export function createAudio(opts = {}) {
     N.boomCount = (N.boomCount || 0) + 1;
     N.lastBoom = { t: +t.toFixed(3), count: N.boomCount };
   }
-  // Missile near-miss: band-passed whoosh + falling saw sub, low-passed for cockpit.
-  function flybyWhoosh(k, cockpit) {
+  // Missile/rival flyby: band-passed whoosh + falling saw sub, low-passed for cockpit.
+  // Radial closing speed drives a Doppler pitch sweep (1.28x approach -> 0.72x recede).
+  function flybyWhoosh(k, cockpit, vRel = 0) {
     if (!ready) return;
     const t = ctx.currentTime, kk = Math.min(1, Math.max(0.1, k));
+    const dop = Math.min(0.28, Math.max(0, (vRel || 0) / 1400));   // 392 m/s pass -> full swing
+    const rIn = 1 + dop, rOut = 1 - dop;
     const lp = filt('lowpass', cockpit ? 2200 : 9000, 0.7); lp.connect(N.body);
     const n = ctx.createBufferSource(); n.buffer = N.white;
-    const bp = filt('bandpass', 2600, 2.4);
-    bp.frequency.setValueAtTime(2600, t); bp.frequency.exponentialRampToValueAtTime(340, t + 0.38);
+    const bp = filt('bandpass', 2600 * rIn, 2.4);
+    bp.frequency.setValueAtTime(2600 * rIn, t); bp.frequency.exponentialRampToValueAtTime(340 * rOut, t + 0.38);
     const ng = gain(0); ng.gain.setValueAtTime(0, t);
     ng.gain.linearRampToValueAtTime(0.9 * kk, t + 0.09);
     ng.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
     n.connect(bp).connect(ng).connect(lp); n.start(t, Math.random()); n.stop(t + 0.4);
     const sub = ctx.createOscillator(); sub.type = 'sawtooth';
-    sub.frequency.setValueAtTime(240, t); sub.frequency.exponentialRampToValueAtTime(68, t + 0.38);
+    sub.frequency.setValueAtTime(240 * rIn, t); sub.frequency.exponentialRampToValueAtTime(68 * rOut, t + 0.38);
     const sg = gain(0); sg.gain.setValueAtTime(0, t);
     sg.gain.linearRampToValueAtTime(0.2 * kk, t + 0.09);
     sg.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
     sub.connect(sg).connect(lp); sub.start(t); sub.stop(t + 0.4);
     N.flybyCount = (N.flybyCount || 0) + 1;
-    N.lastFlyby = { k: +kk.toFixed(2), count: N.flybyCount };
+    N.lastFlyby = { k: +kk.toFixed(2), count: N.flybyCount, dop: +dop.toFixed(2) };
   }
   // Enemy cannon burst: retrigger the persistent AM chain, no nodes per round.
   function enemyGun(dist, burstT = 1) {
@@ -1083,6 +1088,18 @@ export function createAudio(opts = {}) {
     }
     if (hi) playSample('f15Tone115', master, 0.14);
   }
+  // Lock settled in range: priority SHOOT tone + VWS cue (cooldown-gated in VWS queue).
+  function shootCue() {
+    if (!ready) return;
+    vwsSay('SHOOT');
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = 1560;
+    const g = gain(0);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.05, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+    o.connect(g).connect(master); o.start(t); o.stop(t + 0.18);
+    N.shootCount = (N.shootCount || 0) + 1;
+  }
   // SAM salvo alert: a short rising RWR launch warble. Pitch climbs with the
   // number of live SAMs on the nose; the voice count is capped at four.
   function samLaunch(count = 1) {
@@ -1170,11 +1187,11 @@ export function createAudio(opts = {}) {
     addF15Loop('f15GpuComp', 'f15GpuComp', 'f15GpuCompG', cockpitLP);
   }
   // ---- cockpit voice warning system -------------------------------------------
-  const VWS_IDS = ['PULL_UP', 'ENGINE_FIRE', 'CHAFF_FLARE', 'OVER_G', 'ALTITUDE', 'BINGO_FUEL'];
-  const VWS_PRI = { PULL_UP: 5, ENGINE_FIRE: 4, CHAFF_FLARE: 3, OVER_G: 2, ALTITUDE: 2, BINGO_FUEL: 1 };
-  const VWS_CD = { PULL_UP: 1.6, ENGINE_FIRE: 6, CHAFF_FLARE: 4, OVER_G: 3, ALTITUDE: 5, BINGO_FUEL: 30 };
+  const VWS_IDS = ['PULL_UP', 'ENGINE_FIRE', 'CHAFF_FLARE', 'OVER_G', 'ALTITUDE', 'BINGO_FUEL', 'SHOOT'];
+  const VWS_PRI = { PULL_UP: 5, ENGINE_FIRE: 4, CHAFF_FLARE: 3, OVER_G: 2, ALTITUDE: 2, BINGO_FUEL: 1, SHOOT: 4 };
+  const VWS_CD = { PULL_UP: 1.6, ENGINE_FIRE: 6, CHAFF_FLARE: 4, OVER_G: 3, ALTITUDE: 5, BINGO_FUEL: 30, SHOOT: 1.5 };
   const VWS_PHRASE = { PULL_UP: 'PULL UP', ENGINE_FIRE: 'ENGINE FIRE', CHAFF_FLARE: 'CHAFF, FLARE',
-    OVER_G: 'OVER G', ALTITUDE: 'ALTITUDE', BINGO_FUEL: 'BINGO FUEL' };
+    OVER_G: 'OVER G', ALTITUDE: 'ALTITUDE', BINGO_FUEL: 'BINGO FUEL', SHOOT: 'SHOOT' };
   const VWS_BUF = Object.create(null);
   const vwsQ = new Int8Array(VWS_IDS.length), vwsCd = new Float32Array(VWS_IDS.length);
   let vwsPlaying = -1, vwsUntil = 0, vwsSpeech = false, vwsMuted = true, vwsDebug = false;
@@ -2542,7 +2559,13 @@ export function createAudio(opts = {}) {
     if (lvl >= 1 && lvl < 3 && !p.alert) {
       if (!N.nextChirp || now >= N.nextChirp) { rwrChirp(lvl); N.nextChirp = now + (lvl >= 2 ? 0.42 : 1.35); }
     } else N.nextChirp = 0;
-    if (p.alert) {
+    // Radar-missile pitbull inside 1.8 km: fast two-tone warble overrides the launch alert.
+    const pitbull = !!p.pitbull && (p.pitDist === undefined || p.pitDist < 1800);
+    if (pitbull) {
+      const phase = Math.floor(now / 0.045) % 2;
+      N.alert.frequency.setValueAtTime(phase ? 2400 : 1750, now);
+      set(N.alertGain.gain, 0.06, 0.008);
+    } else if (p.alert) {
       const phase = Math.floor(now / 0.065) % 2;
       N.alert.frequency.setValueAtTime(phase ? 1900 : 2700, now);
       set(N.alertGain.gain, 0.055, 0.008);
@@ -2563,7 +2586,7 @@ export function createAudio(opts = {}) {
   }
 
   return {
-    init, resume, suspend, update, updateMusic, bgmCut, bgmDip, bgmStaticEnd, attachYouTubeMusic, setSpray, setFlagCharge, setDroneHum, enemyGun, gunSnap, gunhit, explosion, sonicBoom, flybyWhoosh, fireBell, extinguisher, relightCrank, relightBoom, compressorStall, missileLaunch, samLaunch, hit, hullImpact, airframeStress, depressurize, bombRelease, bombDetonation, flare, chaff, designate, lockDrop, nvg, rwrChirp, ecm, thunder, glocChime, overheat, flameout, masterCaution, mfdClick, aceWarning, cableScreech, catapult, slowMo, styleChime, missileWhoosh, steamHiss, flareClack, gearMotor, gearLock, tireScreech, switchClick, spoolStart, concuss, setMusic, setRadio, setBgmPause, bumpBgmDwell, setBgmForce, switchTo, selectTrack, skip, setAuto, onBgmChange, get bgmTracks() { return getBgmTracks(); }, radioSquelch, preloadRadio, playRadio, stopRadio, txOpen, txTail, txClose, preload, generateReactiveLine, textLineSecs, callsigns: CALLSIGNS, get reactive() { return rxStats; },
+    init, resume, suspend, update, updateMusic, bgmCut, bgmDip, bgmStaticEnd, attachYouTubeMusic, setSpray, setFlagCharge, setDroneHum, enemyGun, gunSnap, gunhit, shootCue, explosion, sonicBoom, flybyWhoosh, fireBell, extinguisher, relightCrank, relightBoom, compressorStall, missileLaunch, samLaunch, hit, hullImpact, airframeStress, depressurize, bombRelease, bombDetonation, flare, chaff, designate, lockDrop, nvg, rwrChirp, ecm, thunder, glocChime, overheat, flameout, masterCaution, mfdClick, aceWarning, cableScreech, catapult, slowMo, styleChime, missileWhoosh, steamHiss, flareClack, gearMotor, gearLock, tireScreech, switchClick, spoolStart, concuss, setMusic, setRadio, setBgmPause, bumpBgmDwell, setBgmForce, switchTo, selectTrack, skip, setAuto, onBgmChange, get bgmTracks() { return getBgmTracks(); }, radioSquelch, preloadRadio, playRadio, stopRadio, txOpen, txTail, txClose, preload, generateReactiveLine, textLineSecs, callsigns: CALLSIGNS, get reactive() { return rxStats; },
     get radioAnalyser() { return N.rAnalyser || null; }, get radioFreq() { return N.rFreq || null; }, get radioTime() { return N.rTime || null; },
     get radioCh() { return RADIO_CH; },
     get radioDsp() { return { pttOpen: !!N.pttOpen, pttTail: !!N.pttTail, static: !!N.rStatic, hp: N.rHP ? N.rHP.frequency.value : 0,

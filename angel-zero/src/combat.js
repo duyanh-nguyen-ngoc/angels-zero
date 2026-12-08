@@ -384,7 +384,12 @@ export function createCombat(THREE, env) {
       for (let r = 0; r < this.list.length; r++) {
         const b = this.list[r];
         b.prev.copy(b.p); b.p.addScaledVector(b.v, dt); b.v.y -= G0 * dt; b.life -= dt; b.age += dt;
-        if (b.life <= 0 || b.p.y < groundLevel(b.p.x, b.p.z) || (hitTest && hitTest(b))) { this.free.push(b); continue; }
+        if (b.life <= 0) { this.free.push(b); continue; }
+        if (b.p.y < groundLevel(b.p.x, b.p.z)) {
+          if (this.onGround) this.onGround(b);
+          this.free.push(b); continue;
+        }
+        if (hitTest && hitTest(b)) { this.free.push(b); continue; }
         this.list[w++] = b;
       }
       this.list.length = w;
@@ -408,6 +413,7 @@ export function createCombat(THREE, env) {
   }
   // HDR bolt colours: player white-gold (2.6, 2.0, 1.15) -> amber; enemy / AAA red-orange.
   const playerTracers = new Tracers(320, new THREE.Color(2.6, 2.0, 1.15), new THREE.Color(1.0, 0.42, 0.1));
+  playerTracers.onGround = b => { if (env.ricochet) env.ricochet(b.p, _ricUp, terrainHeight(b.p.x, b.p.z) < 0); };
   const enemyTracers = new Tracers(220, new THREE.Color(2.4, 0.95, 0.45), new THREE.Color(0.85, 0.16, 0.04));
 
   const droneSwarm = createDroneSwarm(THREE, {
@@ -584,6 +590,7 @@ const droneStats = droneSwarm.stats;
   Object.assign(C, { gunHeat: 0, gunOverheat: false });
   const _ms0 = new THREE.Vector3(), _ms1 = new THREE.Vector3();
   const _gPort = new THREE.Vector3(), _gUp = new THREE.Vector3(), _gFwd = new THREE.Vector3(), _gRight = new THREE.Vector3();
+const _ricN = new THREE.Vector3(), _ricUp = new THREE.Vector3(0, 1, 0);
   const _gBore = new THREE.Vector3(), _gDir = new THREE.Vector3(), _gVel = new THREE.Vector3(), _gSpawn = new THREE.Vector3();
   function gunIdle() { muzzle.visible = muzzleStreak.visible = false; muzzleT = 0; muzzleLight.intensity = 0; C.gunFiring = false; }
   function updateGunHeat(dt, triggerHeld) {
@@ -624,6 +631,7 @@ const droneStats = droneSwarm.stats;
       _gVel.copy(_gDir).multiplyScalar(BULLET_SPEED).add(S.velocity);           // muzzle velocity + aircraft velocity
       _gSpawn.copy(_gPort).addScaledVector(_gVel, rand() * dt);
       playerTracers.add(_gSpawn, _gVel, 3.0);                                   // spread rounds through the frame
+      if (env.ejectCasing) env.ejectCasing(_gPort, _gRight, _gUp, S.velocity);
     }
     if (C.ammo <= 0) { C.reload = 5; say('WINCHESTER GUN — RELOADING', 2); }
     C.gunFiring = n > 0;
@@ -651,6 +659,10 @@ const droneStats = droneSwarm.stats;
 
   // 20 mm strike: metallic sparks, debris smoke, HUD hit tick, impact rattle.
   function hitSparks(p, v) {
+    if (env.ricochet && v && v.lengthSq() > 1) {
+      _ricN.copy(v).normalize().multiplyScalar(-1);
+      env.ricochet(p, _ricN, false);
+    }
     const back = v.clone().normalize().multiplyScalar(-1);
     for (let i = 0; i < 10; i++) {
       const s = new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize().addScaledVector(back, 0.6).normalize().multiplyScalar(40 + rand() * 90);
@@ -1311,7 +1323,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
   }
 
   const _eLnPos = new THREE.Vector3();                      // bandit launch point scratch (launch() copies it)
-  const _flybyEvent = { dist: 0, k: 0, side: 0 };           // reused flyby notification (no per-frame allocation)
+  const _flybyEvent = { dist: 0, k: 0, side: 0, vRel: 0 };   // reused flyby notification (no per-frame allocation)
   function updateEnemy(e, dt, playerActive) {
     if (e.ambush) { e.ambushT -= dt; if (e.ambushT <= 0 || e.pos.distanceTo(S.position) < 2000) e.ambush = false; }
     if (e.buzzCD > 0) e.buzzCD -= dt;
@@ -1326,10 +1338,11 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     // Rival jet merge: a close high-closure pass raises a Doppler whoosh + flyby pulse.
     if (playerActive && !e.noBreak && dist < 220 && e.buzzCD <= 0) {
       const cvx = e.vel.x - S.velocity.x, cvy = e.vel.y - S.velocity.y, cvz = e.vel.z - S.velocity.z;
-      if (Math.hypot(cvx, cvy, cvz) > 110) {
+      const relSpd = Math.hypot(cvx, cvy, cvz);
+      if (relSpd > 110) {
         e.buzzCD = 1.6;
         if (env.onFlyby) {
-          _flybyEvent.dist = dist; _flybyEvent.k = clamp(1 - dist / 220, 0.25, 1); _flybyEvent.side = 0;
+          _flybyEvent.dist = dist; _flybyEvent.k = clamp(1 - dist / 220, 0.25, 1); _flybyEvent.side = 0; _flybyEvent.vRel = relSpd;
           env.onFlyby(_flybyEvent);
         }
       }
@@ -1864,6 +1877,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     const aceK = e.aceFlight || /^CRIMSON-/.test(e.label || '') || e.ace;
     if ((close || aceK) && how !== 'BASE' && env.onSlowMo) env.onSlowMo();
     if ((close || aceK) && how !== 'BASE' && env.onHitStop) env.onHitStop(0.048);
+    if (how !== 'CRASH' && env.onKillCam) env.onKillCam(e.pos, e.vel);
     explosion(e.pos, 1.7, { vel: e.vel, kind: 'air' });
     e.wreck = { vel: e.vel.clone().multiplyScalar(0.6).add(new THREE.Vector3(0, -15, 0)), spin: new THREE.Vector3((rand() - 0.5) * 3, (rand() - 0.5) * 2, (rand() - 0.5) * 5), t: 0 };
     if (how === 'BASE' || how === 'WINGMAN') {                     // no player credit
@@ -2549,7 +2563,10 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
       if (good && env.debug && !C.shootLogged) { C.shootLogged = true; console.log('[ANGELS_ZERO] shoot cue aspect=' + C.shootAspect.toFixed(0) + ' d=' + Math.round(d)); }
       if (!good) C.shootLogged = false;
     }
-    if (C.lockState === 'LOCK' && prev !== 'LOCK') say('LOCK — ' + t.label + ' — SHOOT', 1.2);
+    if (C.lockState === 'LOCK' && prev !== 'LOCK') {
+      say('LOCK — ' + t.label + ' — SHOOT', 1.2);
+      if ((C.shootCue || d < LOCK_RANGE) && env.onSfx) env.onSfx('shoot', null, 1);
+    }
     C.lockTarget = C.lockState === 'LOCK' ? t : null;
     if (C.lockProgress > 0.05) seekerHadLock = true;
     seekerT += dt;
@@ -3916,7 +3933,11 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
                 m.flybyTriggered = true;
                 const k = Math.max(0.15, 1 - m.flyMinD / 140);
                 const side = Math.sign(_flyRel.copy(pos).sub(S.position).dot(_flyRight.set(1, 0, 0).applyQuaternion(S.quaternion))) || 1;
-                if (env.onFlyby) env.onFlyby({ dist: m.flyMinD, k, side });
+                const mvx = m.vel.x - S.velocity.x, mvy = m.vel.y - S.velocity.y, mvz = m.vel.z - S.velocity.z;
+                if (env.onFlyby) {
+                  _flybyEvent.dist = m.flyMinD; _flybyEvent.k = k; _flybyEvent.side = side; _flybyEvent.vRel = Math.hypot(mvx, mvy, mvz);
+                  env.onFlyby(_flybyEvent);
+                }
                 if (m.flyMinD < 75 && env.onTele) env.onTele('NEAR_MISS', S.position);
               }
             }

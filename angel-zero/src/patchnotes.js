@@ -3,6 +3,12 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.56', title: 'VISCERAL COMBAT & DOPPLER SOUNDSTAGE', bullets: [
+    'M61 fire now ejects tumbling brass casings from the starboard gun bay, and gun hits throw bright ricochet sparks (white water-geyser spray when strafing the sea).',
+    'Flybys carry a radial-velocity Doppler sweep, Mach crossings crack with a twin-peak N-wave, a priority SHOOT cue fires when a lock settles in range, and radar missiles warn with a fast pitbull warble inside 1.8 km.',
+    'The transonic Prandtl-Glauert vapor cone is smoother and wider, and LERX strake condensation intensifies above 5.5 G in thick air below 12,000 ft.',
+    'Player kills can trigger a brief slow-motion kill-cam orbit around the wreck (chase view), and the chase camera gains a subtle speed/afterburner FOV kick.'
+  ] },
   { version: 'v1.2.55', title: 'CODE HEALTH & FRAME-STABILITY TUNING', bullets: [
     'Eliminated per-frame allocations in bomb CCIP/CCRP solutions, bomb weathervaning, debris rotation, and missile seeker wander by reusing preallocated scratch objects.',
     'Added the missing logarithmic-depth chunks to the env-bake, heat-shimmer, mirage, Mach-cone, canopy-distortion and blast-shockwave shaders so depth stays correct on the HDR composer path.',

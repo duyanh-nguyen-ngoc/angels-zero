@@ -795,7 +795,7 @@ export function createVFX(THREE, env) {
           #include <logdepthbuf_fragment>
           if (uOp < 0.002) discard;
           float facing = abs(dot(normalize(vN), normalize(vV)));
-          float edgeFeather = smoothstep(0.06, 0.48, facing);
+          float edgeFeather = smoothstep(0.03, 0.62, facing);
           vec2 flowUv = vec2(vDir.x * 2.6 + vDir.y * 2.6, vUv.y * 5.2 - uTime * 3.2);
           float warp = fbm3(flowUv * 0.85 + vec2(vDir.y * 1.4, -uTime * 1.1));
           float cloud = fbm3(flowUv + vec2(warp * 0.9, -uTime * 0.7));
@@ -803,8 +803,8 @@ export function createVFX(THREE, env) {
           float profile = 0.0;
           if (uMode < 1.5) {
             float frontPerturb = 0.08 + (cloud - 0.5) * 0.11;
-            float shockFront = smoothstep(frontPerturb, frontPerturb + 0.14, vUv.y);
-            float dc = (vUv.y - 0.30) / (uMode < 0.5 ? 0.19 : 0.25);
+            float shockFront = smoothstep(frontPerturb, frontPerturb + 0.22, vUv.y);
+            float dc = (vUv.y - 0.30) / (uMode < 0.5 ? 0.25 : 0.32);
             float collar = exp(-dc * dc);
             float tailFade = 1.0 - smoothstep(0.45, 1.0, vUv.y);
             float billow = smoothstep(0.24, 0.78, cloud * 0.72 + wisps * 0.28);
@@ -899,7 +899,7 @@ export function createVFX(THREE, env) {
     machPulseK = Math.max(0, machPulseK - dt / 0.55);
     burnerFlashK = Math.max(0, burnerFlashK - dt / 0.2);
     launchPuff.update(dt);
-    const transWin = smooth(mach, 0.96, 0.995) * (1 - smooth(mach, 1.015, 1.055));
+    const transWin = smooth(mach, 0.94, 1.0) * (1 - smooth(mach, 1.01, 1.06));   // wide feathered Prandtl-Glauert window
     const altM = s ? Math.max(0, s.position.y) : 0;
     const humidity = 0.25 + 0.75 * Math.exp(-altM / 1400);
     const win = force.cone ? 1 : transWin * humidity;
@@ -1301,6 +1301,133 @@ export function createVFX(THREE, env) {
     reset() { for (let i = 0; i < STEAM_N; i++) steamP[i].on = false; steamLowAcc = 0; catSteamPoints.visible = false; },
     get count() { let n = 0; for (let i = 0; i < STEAM_N; i++) if (steamP[i].on) n++; return n; }
   };
+
+  /* ------------------------------ M61 brass casings (pooled InstancedMesh) */
+  const CASING_N = 72;
+  const casingMesh = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(0.03, 0.03, 0.11),
+    new THREE.MeshBasicMaterial({ color: 0xc9a24d, toneMapped: false }), CASING_N);
+  casingMesh.frustumCulled = false; casingMesh.count = 0; casingMesh.visible = false;
+  casingMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  scene.add(casingMesh);
+  const casingP = Array.from({ length: CASING_N }, () => ({ on: false, age: 0, life: 0.9,
+    x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, ex: 0, ey: 0, ez: 0, sx: 0, sy: 0, sz: 0 }));
+  let casingNext = 0;
+  const _caseP = new THREE.Vector3(), _caseQ = new THREE.Quaternion(), _caseE = new THREE.Euler(),
+    _caseM = new THREE.Matrix4(), _caseS = new THREE.Vector3(1, 1, 1);
+  function ejectCasing(pos, right, up, jetVel) {
+    const q = casingP[casingNext]; casingNext = (casingNext + 1) % CASING_N;
+    q.on = true; q.age = 0; q.life = 0.9;
+    q.x = pos.x; q.y = pos.y; q.z = pos.z;
+    q.vx = jetVel.x * 0.92 - up.x * (2 + rand() * 2) + right.x * (1.5 + rand() * 1.5) + (rand() - 0.5);
+    q.vy = jetVel.y * 0.92 - up.y * (2 + rand() * 2) + right.y * (1.5 + rand() * 1.5) + (rand() - 0.5);
+    q.vz = jetVel.z * 0.92 - up.z * (2 + rand() * 2) + right.z * (1.5 + rand() * 1.5) + (rand() - 0.5);
+    q.ex = rand() * 6.28; q.ey = rand() * 6.28; q.ez = rand() * 6.28;
+    q.sx = (rand() - 0.5) * 40; q.sy = (rand() - 0.5) * 40; q.sz = (rand() - 0.5) * 40;
+  }
+  function updateCasings(dt) {
+    let w = 0;
+    for (let i = 0; i < CASING_N; i++) {
+      const q = casingP[i];
+      if (!q.on) continue;
+      q.age += dt;
+      if (q.age >= q.life) { q.on = false; continue; }
+      q.vy -= 9.81 * dt;
+      q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt;
+      q.ex += q.sx * dt; q.ey += q.sy * dt; q.ez += q.sz * dt;
+      _caseP.set(q.x, q.y, q.z);
+      _caseQ.setFromEuler(_caseE.set(q.ex, q.ey, q.ez));
+      _caseM.compose(_caseP, _caseQ, _caseS);
+      casingMesh.setMatrixAt(w++, _caseM);
+    }
+    casingMesh.count = w;
+    casingMesh.visible = w > 0;
+    if (w) casingMesh.instanceMatrix.needsUpdate = true;
+  }
+  function resetCasings() { for (let i = 0; i < CASING_N; i++) casingP[i].on = false; casingMesh.count = 0; casingMesh.visible = false; }
+
+  /* -------------------- ricochet sparks & water-strafe spray (pooled) */
+  const RC_N = 160;
+  const rcGeo = new THREE.BufferGeometry();
+  const rcPos = new Float32Array(RC_N * 3), rcAlpha = new Float32Array(RC_N),
+    rcSize = new Float32Array(RC_N), rcCol = new Float32Array(RC_N * 3);
+  rcGeo.setAttribute('position', new THREE.BufferAttribute(rcPos, 3).setUsage(THREE.DynamicDrawUsage));
+  rcGeo.setAttribute('aAlpha', new THREE.BufferAttribute(rcAlpha, 1).setUsage(THREE.DynamicDrawUsage));
+  rcGeo.setAttribute('aSize', new THREE.BufferAttribute(rcSize, 1).setUsage(THREE.DynamicDrawUsage));
+  rcGeo.setAttribute('aCol', new THREE.BufferAttribute(rcCol, 3).setUsage(THREE.DynamicDrawUsage));
+  const rcMat = new THREE.ShaderMaterial({
+    uniforms: { uScale: { value: 400 } },
+    vertexShader: LOG_V + `attribute float aAlpha; attribute float aSize; attribute vec3 aCol; uniform float uScale; varying float vA; varying vec3 vC;
+      void main() { vA = aAlpha; vC = aCol; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * uScale / max(1.0, -mvPosition.z);
+        gl_Position = projectionMatrix * mvPosition;
+        #include <logdepthbuf_vertex>
+      }`,
+    fragmentShader: LOG_F + `varying float vA; varying vec3 vC;
+      void main() {
+        #include <logdepthbuf_fragment>
+        float d = length(gl_PointCoord - 0.5) * 2.0;
+        float a = vA * pow(clamp(1.0 - d, 0.0, 1.0), 1.4);
+        if (a < 0.004) discard;
+        gl_FragColor = vec4(vC, a);
+      }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+  });
+  const rcMesh = new THREE.Points(rcGeo, rcMat);
+  rcMesh.frustumCulled = false; rcMesh.visible = false; rcMesh.renderOrder = 8;
+  scene.add(rcMesh);
+  const rcP = Array.from({ length: RC_N }, () => ({ on: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0,
+    age: 0, life: 1, s0: 1, s1: 2, r: 1, g: 1, b: 1, grav: 9.81, water: false }));
+  let rcNext = 0;
+  const _rcDir = new THREE.Vector3();
+  function ricochet(pos, normal, isWater) {
+    const n = isWater ? 10 : 8 + ((rand() * 5) | 0);
+    for (let i = 0; i < n; i++) {
+      const q = rcP[rcNext]; rcNext = (rcNext + 1) % RC_N;
+      q.on = true; q.age = 0; q.water = !!isWater;
+      _rcDir.set(rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize()
+        .multiplyScalar(isWater ? 0.55 : 0.85).add(normal).normalize();
+      q.x = pos.x; q.y = pos.y; q.z = pos.z;
+      if (isWater) {
+        const sp = 6 + rand() * 11;
+        q.vx = _rcDir.x * sp; q.vy = Math.abs(_rcDir.y) * sp + 2; q.vz = _rcDir.z * sp;
+        q.life = 0.5 + rand() * 0.5; q.s0 = 0.7 + rand() * 0.8; q.s1 = 3.2 + rand() * 2.4;
+        q.r = 0.92; q.g = 0.97; q.b = 1.0;
+      } else {
+        const sp = 25 + rand() * 55;
+        q.vx = _rcDir.x * sp; q.vy = _rcDir.y * sp; q.vz = _rcDir.z * sp;
+        q.life = 0.18 + rand() * 0.3; q.s0 = 0.5 + rand() * 0.5; q.s1 = q.s0 * 0.4;
+        q.r = 2.4; q.g = 1.45; q.b = 0.55;
+      }
+      q.grav = 9.81;
+    }
+  }
+  function updateRicochet(dt) {
+    let live = 0;
+    for (let i = 0; i < RC_N; i++) {
+      const q = rcP[i];
+      if (!q.on) { rcAlpha[i] = 0; continue; }
+      q.age += dt;
+      if (q.age >= q.life) { q.on = false; rcAlpha[i] = 0; continue; }
+      q.vy -= q.grav * dt;
+      const drag = 1 - (q.water ? 0.6 : 0.25) * dt;
+      q.vx *= drag; q.vz *= drag;
+      q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt;
+      const f = q.age / q.life;
+      rcPos[i * 3] = q.x; rcPos[i * 3 + 1] = q.y; rcPos[i * 3 + 2] = q.z;
+      rcCol[i * 3] = q.r; rcCol[i * 3 + 1] = q.g; rcCol[i * 3 + 2] = q.b;
+      rcSize[i] = q.s0 + (q.s1 - q.s0) * f;
+      rcAlpha[i] = q.water ? Math.sin(Math.PI * f) * 0.55 : (1 - f) * Math.min(1, q.age * 24);
+      live++;
+    }
+    rcMesh.visible = live > 0;
+    if (!live) return;
+    rcGeo.attributes.position.needsUpdate = true;
+    rcGeo.attributes.aAlpha.needsUpdate = true;
+    rcGeo.attributes.aSize.needsUpdate = true;
+    rcGeo.attributes.aCol.needsUpdate = true;
+    rcMat.uniforms.uScale.value = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+  }
+  function resetRicochet() { for (let i = 0; i < RC_N; i++) rcP[i].on = false; rcMesh.visible = false; }
 
   /* -------------------------------- SAM smoke trails + motor glow (pooled) */
   const SAM_TRAIL_N = 24, SAM_GLOW_N = 24;
@@ -2572,6 +2699,8 @@ export function createVFX(THREE, env) {
     // LEX / root sheet: > 4.8 G or AoA > 14 deg, thick air only (or transonic surge).
     let lT = opts.visible ? Math.max(smooth(s.gLoad, 4.8, 7.5), smooth(aoaDeg, 14, 24)) * smooth(kts, 140, 190) * (1 + 0.4 * humid) * (1 - smooth(altFt, 14000, 20000)) : 0;
     if (opts.visible) lT = Math.max(lT, machVaporSurge * 0.75);
+    // Dual LERX strake ribbons intensify above 5.5 G in thick air below 12,000 ft.
+    if (opts.visible) lT = Math.max(lT, smooth(s.gLoad, 5.5, 8.0) * (1 - smooth(altFt, 9000, 12000)) * smooth(kts, 140, 190));
     if (force.vapor && opts.visible) lT = 1;
     if (aoaDeg > 35 && opts.visible) lT = 1;                 // post-stall: dense LEX sheet
     lT = Math.min(1, lT);
@@ -2618,6 +2747,8 @@ export function createVFX(THREE, env) {
     updateJetBlast(s, dt, opts.visible, engSpool);
     updateWindSpindrift(dt, opts.visible);
     catSteam.update(dt);
+    updateCasings(dt);
+    updateRicochet(dt);
     aaTracer.update(dt);
     rooster.update(dt);
     wake.update(dt);
@@ -2629,8 +2760,8 @@ export function createVFX(THREE, env) {
   return {
     attachPlume,
     setWingtips(l, r) { tipL.copy(l); tipR.copy(r); buildVapor(); },
-    clearTrails() { for (const r of ribbons) r.clear(); for (const r of contrails) r.clear(); contrailStats.active = contrailStats.live = 0; vaporTarget = lexTarget = 0; machPulseK = 0; machVaporSurge = 0; machConeInner.visible = machConeOuter.visible = machShockDisc.visible = false; if (machDistortMesh) machDistortMesh.visible = false; for (const q of sprayP) q.on = false; for (const q of jbP) q.on = false; jbMesh.visible = false; for (const q of wsP) q.on = false; wsMesh.visible = false; vaporLevel = 0; vaporPoints.visible = false; vaporShellL.visible = vaporShellR.visible = false; lexVortexL.visible = lexVortexR.visible = false; brakeWakeMesh.visible = false; catSteam.reset(); rooster.reset(); wake.reset(); samFx.clear(); dmgTrails.resetAll(); aaTracer.reset(); flagBeam.hide(); },
-    catSteam, aaTracer, spray: rooster, wake, samFx, dmgTrails, flagBeam, launchPuff,
+    clearTrails() { for (const r of ribbons) r.clear(); for (const r of contrails) r.clear(); contrailStats.active = contrailStats.live = 0; vaporTarget = lexTarget = 0; machPulseK = 0; machVaporSurge = 0; machConeInner.visible = machConeOuter.visible = machShockDisc.visible = false; if (machDistortMesh) machDistortMesh.visible = false; for (const q of sprayP) q.on = false; for (const q of jbP) q.on = false; jbMesh.visible = false; for (const q of wsP) q.on = false; wsMesh.visible = false; vaporLevel = 0; vaporPoints.visible = false; vaporShellL.visible = vaporShellR.visible = false; lexVortexL.visible = lexVortexR.visible = false; brakeWakeMesh.visible = false; catSteam.reset(); resetCasings(); resetRicochet(); rooster.reset(); wake.reset(); samFx.clear(); dmgTrails.resetAll(); aaTracer.reset(); flagBeam.hide(); },
+    catSteam, ejectCasing, ricochet, aaTracer, spray: rooster, wake, samFx, dmgTrails, flagBeam, launchPuff,
     burnerFlash(k) { burnerFlashK = Math.max(burnerFlashK, k || 1); },
     updateContrails,
     get contrailStats() { return contrailStats; },

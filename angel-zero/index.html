@@ -23,7 +23,7 @@
 <link rel="modulepreload" href="./src/ace_bfm.js?v=62f3462e" />
 <link rel="modulepreload" href="./src/ambient.js?v=75fc01a5" />
 <link rel="modulepreload" href="./src/atmosphere.js?v=06320c89" />
-<link rel="modulepreload" href="./src/audio.js?v=524e9b36" />
+<link rel="modulepreload" href="./src/audio.js?v=d0855fb2" />
 <link rel="modulepreload" href="./src/blastfx.js?v=82413e46" />
 <link rel="modulepreload" href="./src/canopy.js?v=8fd027fb" />
 <link rel="modulepreload" href="./src/canopyglass.js?v=4f4bcd36" />
@@ -44,7 +44,7 @@
 <link rel="modulepreload" href="./src/gforceShader.js?v=e062e666" />
 <link rel="modulepreload" href="./src/gorgesites.js?v=4caeb8d7" />
 <link rel="modulepreload" href="./src/headlook.js?v=e613ab26" />
-<link rel="modulepreload" href="./src/hud.js?v=f5aa567f" />
+<link rel="modulepreload" href="./src/hud.js?v=414991e4" />
 <link rel="modulepreload" href="./src/input_ext.js?v=1f1d00fe" />
 <link rel="modulepreload" href="./src/leaderboard.js?v=e16399c7" />
 <link rel="modulepreload" href="./src/livery.js?v=aa0191b6" />
@@ -54,7 +54,7 @@
 <link rel="modulepreload" href="./src/noise.js?v=6d065a5a" />
 <link rel="modulepreload" href="./src/nvg.js?v=06217c70" />
 <link rel="modulepreload" href="./src/ocean.js?v=abe9f30b" />
-<link rel="modulepreload" href="./src/patchnotes.js?v=b695fc98" />
+<link rel="modulepreload" href="./src/patchnotes.js?v=8d2e6c18" />
 <link rel="modulepreload" href="./src/profile.js?v=c94b37d6" />
 <link rel="modulepreload" href="./src/profile_sync.js?v=feca3eb4" />
 <link rel="modulepreload" href="./src/radio.js?v=8d5eff09" />
@@ -68,7 +68,7 @@
 <link rel="modulepreload" href="./src/training.js?v=09136de6" />
 <link rel="modulepreload" href="./src/ui_radio.js?v=cb2912af" />
 <link rel="modulepreload" href="./src/ui_social.js?v=e5bb9afe" />
-<link rel="modulepreload" href="./src/vfx.js?v=4f97f9db" />
+<link rel="modulepreload" href="./src/vfx.js?v=2243fe15" />
 <link rel="modulepreload" href="./src/weather.js?v=0d9e06d5" />
 <link rel="modulepreload" href="./src/wetdeck.js?v=287119cf" />
 <link rel="modulepreload" href="./src/wingmen.js?v=5fdcf826" />
@@ -443,17 +443,17 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // Bump the ?v= build tag on every release so CDN edges never mix module versions.
-import { createVFX } from './src/vfx.js?v=4f97f9db';
+import { createVFX } from './src/vfx.js?v=2243fe15';
 import { createAmbient } from './src/ambient.js?v=75fc01a5';
 import { createStormFX } from './src/stormfx.js?v=9eef61d7';
 import { createWetDeck } from './src/wetdeck.js?v=287119cf';
 import { createBlastFX } from './src/blastfx.js?v=82413e46';
-import { createHUD } from './src/hud.js?v=f5aa567f';
+import { createHUD } from './src/hud.js?v=414991e4';
 import { createCockpit3D } from './src/cockpit3d.js?v=1c14249e';
 import { createCockpitF22 } from './src/cockpit_f22.js?v=4796516a';
-import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=8e7802f6';
+import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=6a297638';
 import { createEjection } from './src/eject.js?v=956f2679';
-import { createAudio } from './src/audio.js?v=524e9b36';
+import { createAudio } from './src/audio.js?v=d0855fb2';
 import { createYouTubeMusic } from './src/ytmusic.js?v=4f50a174';
 import { createRadio } from './src/radio.js?v=8d5eff09';
 import { createProfile, LIVERIES, liveryById, BW_KEY } from './src/profile.js?v=c94b37d6';
@@ -475,7 +475,7 @@ import { createSocialUI } from './src/ui_social.js';
 import { createRadioUI } from './src/ui_radio.js';
 import { DIFFICULTY_PRESETS, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from './src/difficulty.js?v=99f3cb09';
 import { SPW, SQUADRON, MODES, ROLES, ROLE_LABELS, loadSPW, saveSPW, loadLivery, saveLivery, loadMode, saveMode, loadRoles, saveRoles } from './src/loadout.js?v=50e8bb23';
-import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=b695fc98';
+import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=8d2e6c18';
 import { RADIO_LINES, RADIO_BY_EVENT, RADIO_SPEAKERS, RADIO_HERO, RADIO_EVENTS } from './src/radioScript.js?v=2f05327f';
 import { createTelemetry, EV, EV_MAX } from './src/telemetry.js?v=5a0b684b';
 import { createRadioQueue } from './src/radioQueue.js?v=26851b63';
@@ -950,6 +950,17 @@ function ilsVisible() {
 }
 // Hold-to-track missile camera (M / RMB). Scratch vectors: zero per-frame allocations.
 const mcam = { held: false, heldT: 0, active: false, m: null, abortT: 0, k: 0 };
+// Dynamic 1.55 s slow-mo kill-cam orbit around a fresh wreck (chase views only).
+const kcam = { active: false, t: 0, dur: 1.55, targetPos: new THREE.Vector3(), targetVel: new THREE.Vector3(), blend: 0, enabled: true };
+function startKillCam(pos, vel) {
+  if (!kcam.enabled || navigator.webdriver || firstPerson || mcam.active) return;
+  if (cat.ph === 'WAIT' || cat.ph === 'ELEVATOR' || cat.ph === 'TAXI' || cat.ph === 'HOLD' || cat.ph === 'LAUNCH') return;
+  if (appMode !== 'PLAY' || flightMode !== 'FLY') return;
+  kcam.targetPos.copy(pos); kcam.targetVel.copy(vel);
+  kcam.t = 0; kcam.blend = 0; kcam.active = true;
+  triggerSlowMo();
+}
+function cancelKillCam() { kcam.active = false; kcam.blend = 0; }
 // Hold-to-padlock target tracking (T). Spring blend, no per-frame allocation.
 const PAD_SLEW = 6.0, PAD_RETURN = 4.0, PAD_YAW_MAX = 2.79, PAD_PITCH_MIN = -0.61, PAD_PITCH_MAX = 1.66, PAD_CHASE_LOOK = 0.55;
 const pad = { held: false, k: 0, yaw: 0, pitch: 0 };
@@ -1094,13 +1105,13 @@ function updateFeelState(dt) {
   pitchPrev = pitchNow;
 }
 const flybyPulse = document.getElementById('flybyPulse');
-function onFlyby({ dist, k, side }) {
+function onFlyby({ dist, k, side, vRel = 0 }) {
   flyShake.k = k; flyShake.t = 0;                       // rattle starts now
   wakeRoll = side * (12 + 16 * k) * D2R; wakeT = 0.25; // wake turbulence rolls the jet away
   flybyPulse.style.boxShadow = `inset 0 0 65px rgba(255,220,170,${0.22 * k})`;
   flybyPulse.animate([{ opacity: 1 }, { opacity: 0 }], 220);
   if (dist < 75) { combat.nearMissT = performance.now(); radioEvent('ON_NEAR_MISS'); }
-  onSfx('flyby', null, k);
+  audio.flybyWhoosh(k, firstPerson, vRel || 0);
 }
 const camFrame = new THREE.Quaternion(), _camQ = new THREE.Quaternion(), _camAlign = new THREE.Quaternion(), _camNose = new THREE.Vector3();
 const prevPlanePos = new THREE.Vector3();
@@ -3141,8 +3152,8 @@ addEventListener('keydown', e => {
     return;
   }
   if (!e.repeat && e.shiftKey && e.code === 'KeyC' && appMode === 'PLAY' && !uiModal) { e.preventDefault(); enterPhotoMode(); return; }
-  if ((k === 'h' || k === 'escape') && !e.repeat) { pauseSim(); return; }
-  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) setView(camMode === 'CHASE' ? 'COCKPIT' : camMode === 'COCKPIT' ? 'NOSE' : 'CHASE'); return; }
+  if ((k === 'h' || k === 'escape') && !e.repeat) { if (k === 'escape') cancelKillCam(); pauseSim(); return; }
+  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) { cancelKillCam(); setView(camMode === 'CHASE' ? 'COCKPIT' : camMode === 'COCKPIT' ? 'NOSE' : 'CHASE'); } return; }
   // WASD fly the jet; Q/E are rudder, Shift/Ctrl and arrows set throttle.
   if (['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
   if (e.code === 'ControlLeft' || e.code === 'ControlRight') e.preventDefault();
@@ -3938,8 +3949,11 @@ function updateCameraAndVisuals(dt, now) {
     camVelocity.addScaledVector(toDesired, (ffCam ? 78 : 112) * dt);
     camVelocity.addScaledVector(camVelocity, -Math.min(1, (ffCam ? 15 : 17.5) * dt));
     camera.position.addScaledVector(camVelocity, dt);
-    // High-G turns tighten the chase FOV slightly; Free Flight opens to a scenic wide-angle lens.
-    const fovT = (ffCam ? CHASE_FOV + 5 : CHASE_FOV) - (state.highG && !ffCam ? 6 : 0);
+    // Chase FOV: speed/AB kick widens the lens at Mach+; >5 G still tightens it.
+    // Free Flight opens to a scenic wide-angle lens.
+    const kickK = THREE.MathUtils.smoothstep(state.speed * 1.94384, 300, 520);
+    const fovKick = ffCam ? 0 : 6.5 * kickK * Math.max(THREE.MathUtils.smoothstep(state.mach, 0.95, 1.4) * 0.8, (state.afterburner || 0) * 0.5);
+    const fovT = (ffCam ? CHASE_FOV + 5 : CHASE_FOV) + fovKick - (!ffCam && state.gLoad > 5 ? 4 : state.highG && !ffCam ? 6 : 0);
     if (Math.abs(camera.fov - fovT) > 0.05) { camera.fov += (fovT - camera.fov) * Math.min(1, 4 * dt); camera.updateProjectionMatrix(); }
     const fromPlane = _cv.a.copy(camera.position).sub(state.position);
     const fd = fromPlane.length();
@@ -3968,6 +3982,32 @@ function updateCameraAndVisuals(dt, now) {
       camera.lookAt(_mt.copy(mcam.m.vel).normalize().multiplyScalar(60).add(mcam.m.mesh.position));
       chaseOrbited = true;
     } else mcam.k = 0;
+    if (kcam.active) {
+      if (mcam.active || firstPerson || !kcam.enabled || navigator.webdriver) cancelKillCam();
+      else {
+        kcam.t += dt / Math.max(timeScale, 0.05);
+        if (kcam.t >= kcam.dur) cancelKillCam();
+        else {
+          // Wreck keeps travelling while it burns: drag + gentle gravity sink.
+          kcam.targetPos.addScaledVector(kcam.targetVel, dt);
+          const dragK = Math.max(0, 1 - 0.35 * dt);
+          kcam.targetVel.x *= dragK; kcam.targetVel.z *= dragK; kcam.targetVel.y = kcam.targetVel.y * dragK - 2.5 * dt;
+          const fadeIn = THREE.MathUtils.smoothstep(Math.min(1, kcam.t / 0.25), 0, 1);
+          const fadeOut = THREE.MathUtils.smoothstep(Math.min(1, (kcam.dur - kcam.t) / 0.35), 0, 1);
+          kcam.blend = Math.min(fadeIn, fadeOut);
+          const ang = 0.9 + kcam.t * 2.6, rad = 30 - 12 * (kcam.t / kcam.dur);
+          _mc.set(
+            kcam.targetPos.x + Math.sin(ang) * rad,
+            kcam.targetPos.y + 5 + Math.sin(kcam.t * 3.1) * 1.5,
+            kcam.targetPos.z + Math.cos(ang) * rad);
+          chaseBasePos.copy(camera.position);
+          camera.position.lerpVectors(chaseBasePos, _mc, THREE.MathUtils.smoothstep(kcam.blend, 0, 1));
+          camera.up.set(0, 1, 0);
+          camera.lookAt(kcam.targetPos);
+          chaseOrbited = true;
+        }
+      }
+    }
     if (DEBUG_CAM) {                                   // test hook: fixed inspection camera in the jet's frame
       camera.position.copy(DEBUG_CAM).applyQuaternion(state.quaternion).add(state.position);
       camera.up.copy(AX_Y).applyQuaternion(state.quaternion);
@@ -4407,6 +4447,15 @@ function updateAudio() {
   ap.engineOn = flightMode === 'FLY'; ap.cockpit = firstPerson;
   ap.firing = !freeFlight.active && flightMode === 'FLY' && (keys.fire || DEBUG_FIRE) && combat.ammo > 0 && combat.reload <= 0;
   ap.seeker = seeker; ap.alert = flightMode === 'FLY' && (combat.incoming || 0) > 0;
+  // Nearest live radar missile targeting the player drives the pitbull warble.
+  let pitDist = Infinity;
+  if (flightMode === 'FLY') for (const m of combatSys.missiles) {
+    if (!m.active || !m.enemy || m.lostTrack || !m.target || !m.target.isPlayer) continue;
+    if (m.guidance !== 'RADAR' && !m.aam) continue;
+    const dd = m.mesh.position.distanceTo(state.position);
+    if (dd < pitDist) pitDist = dd;
+  }
+  ap.pitbull = pitDist < 1800; ap.pitDist = pitDist;
   ap.rwr = flightMode === 'FLY' ? combat.rwrLevel || 0 : 0; ap.whistle = bombWhistle();
   ap.cloud = flightMode === 'FLY' ? Math.max(combat.playerCloud || 0, vfx.mist, ambient.mistGain) : 0;
   ap.rain = weather.rainHere;
@@ -4497,6 +4546,7 @@ function onSfx(type, pos, scale = 1) {
   else if (type === 'flagCharge') audio.setFlagCharge(scale || 0);
   else if (type === 'egun') audio.enemyGun(pos ? pos.distanceTo(state.position) : 0, 1);
   else if (type === 'gunNear') audio.gunSnap(scale || 0.6, firstPerson);
+  else if (type === 'shoot') audio.shootCue();
   else if (type === 'gunhit') {
     audio.gunhit();
     blastShake = Math.max(blastShake, 0.18);
@@ -4668,6 +4718,9 @@ const combatSys = createCombat(THREE, { scene, camera, renderer, state, combat, 
   sectorAt: world.sectorAt, isTerrainOccluded: world.isTerrainOccluded, fleetLane: world.fleetLane, canyonCenter: world.canyonCenter,
   isReady: () => modelReady && flightMode === 'FLY', onPlayerDown: reason => triggerEject(reason), onSfx, onFlyby, onWing,
   onSlowMo: triggerSlowMo, onHitStop: triggerHitStop, getWingmen: () => wingmen, addBox: world.addBox, limpTrail,
+  ejectCasing: (pos, right, up, vel) => vfx.ejectCasing(pos, right, up, vel),
+  ricochet: (pos, normal, isWater) => vfx.ricochet(pos, normal, isWater),
+  onKillCam: (pos, vel) => startKillCam(pos, vel),
     onPlayerHit: (dmg, zone, crackedNow) => {
       if (hud && hud.glitch) hud.glitch(0.55);
       if (damageFX) damageFX.onHit(dmg, zone, firstPerson);
@@ -5019,6 +5072,7 @@ const hud = createHUD(THREE, {
   gPassLive: () => !!(nvg && nvg.gPassLive),
   isReady: () => modelReady, getMist: () => vfx.mist, getFreeLook: () => freeLook,
   getMissileCam: () => (mcam.active && mcam.m) ? { dist: mcam.m.target ? mcam.m.mesh.position.distanceTo(mcam.m.target.pos) : 0, k: mcam.k } : null,
+  getKillCam: () => kcam.active,
   getStrikeTargets: () => combatSys.strikeTargets,
   getWeakTargets: () => combatSys.weakTargets,
   getShortcut: () => combatSys.sc, getESM: () => combatSys.esm,
@@ -6243,7 +6297,7 @@ if (DEBUG) {
     get inESM() { return combatSys.inESM; }, get esm() { return combatSys.esm; }, get cloudIce() { return state.cloudIce; },
     setESMDisabled: on => combatSys.setESMDisabled(on),
     get pad() { return pad; }, get punch() { return punchValue(); }, missionUpdate, get mupdateT() { return combat.mupdateT || 0; },
-    get gsys() { return gsys; }, get gState() { return { G: state.gLoad, S: state.gStrain, pilotK: state.pilotK, gloc: state.glocT, neg: state.gNeg, gPeak: state.gPeak, head: { x: state.gHead.x, y: state.gHead.y, z: state.gHead.z, pitch: state.gf.head.pitch } }; },
+    get gsys() { return gsys; }, get kcam() { return kcam; }, get gState() { return { G: state.gLoad, S: state.gStrain, pilotK: state.pilotK, gloc: state.glocT, neg: state.gNeg, gPeak: state.gPeak, head: { x: state.gHead.x, y: state.gHead.y, z: state.gHead.z, pitch: state.gf.head.pitch } }; },
     get vwsLast() { return audio.vwsLast; }, get hydWhine() { return audio.hydWhine; }, get crack() { return combatSys.crack; },
     get gPass() { return nvg && nvg.gActive ? nvg.gActive : false; }, get lookVec() { return { x: _jlWorld.x, y: _jlWorld.y, z: _jlWorld.z, offBore: Math.acos(THREE.MathUtils.clamp(-_jlDir.z, -1, 1)), active: freeLook.active }; },
     awardBrokenWing: k => combatSys.awardBrokenWing(k), forceIntrusion: () => combatSys.forceIntrusion(),
