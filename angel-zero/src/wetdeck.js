@@ -14,7 +14,7 @@
 // mission switches never allocate. update() uses module scratch only.
 
 const MAX = 48;
-const WET_ROUGH = 0.3, WET_DARKEN = 0.18, WET_BUMP = 0.4;
+const WET_ROUGH = 0.22, WET_DARKEN = 0.18, WET_BUMP = 0.4;
 const EDGE_COLOR = 0xffb25e, BEACON_COLOR = 0xff7a1e, AB_COLOR = 0xff8a3a;
 const FADE_FAR = 950, FADE_NEAR = 350;
 const noRaycast = () => {};
@@ -124,6 +124,7 @@ export function createWetDeck(THREE, env) {
     surfaceY = (ally.deckYLocal && Number.isFinite(ally.deckYLocal.bow0)) ? ally.deckYLocal.bow0 : deckY;   // catapult track (nozzle streaks)
     root.updateMatrixWorld(true);
     if (!streaks.parent || streaks.parent !== root) { if (streaks.parent) streaks.parent.remove(streaks); root.add(streaks); }
+    if (!skidMesh.parent || skidMesh.parent !== root) { if (skidMesh.parent) skidMesh.parent.remove(skidMesh); root.add(skidMesh); }
     for (const b of beacons) { if (b.parent) b.parent.remove(b); root.add(b); }
     nStatic = 0; deckMats.length = 0; lastApplied = -1;
 
@@ -167,6 +168,7 @@ export function createWetDeck(THREE, env) {
       for (const b of beacons) b.visible = true;
     } else for (const b of beacons) b.visible = false;
     bound = true;
+    stampSoot();
     if (debug) console.log('[ANGELS_ZERO] wetdeck bind', JSON.stringify({ deckMats: deckMats.length, sources: nStatic, deckY: +deckY.toFixed(2),
       island: !!isl, beacon0: beacons[0].position.toArray().map(v => +v.toFixed(1)) }));
   }
@@ -243,10 +245,54 @@ export function createWetDeck(THREE, env) {
     mat.uniforms.uTime.value = time;
   }
 
+  // ---------------------------------------------------------- skidmarks & soot
+  // Fixed 48-instance ring buffer of dark rubber quads in carrier-root local space:
+  // touchdown stamps from index.html, plus static burnt soot along both bow cats.
+  const SKID_N = 48;
+  const skidGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  const skidMesh = new THREE.InstancedMesh(skidGeo,
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), SKID_N);
+  skidMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  skidMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(SKID_N * 3), 3);
+  skidMesh.frustumCulled = false; skidMesh.visible = false; skidMesh.renderOrder = 2; skidMesh.name = 'DeckSkids';
+  skidMesh.raycast = noRaycast;
+  const _skP = new THREE.Vector3(), _skQ = new THREE.Quaternion(), _skM = new THREE.Matrix4(), _skS = new THREE.Vector3(), _skUp = new THREE.Vector3(0, 1, 0);
+  let skidHead = 0, skidLive = 0;
+  function skidWrite(x, y, z, ang, wid, len, shade) {
+    const i = skidHead; skidHead = (skidHead + 1) % SKID_N;
+    _skP.set(x, y, z);
+    _skQ.setFromAxisAngle(_skUp, ang);
+    _skS.set(wid, 1, len);
+    _skM.compose(_skP, _skQ, _skS);
+    skidMesh.setMatrixAt(i, _skM);
+    const c = skidMesh.instanceColor.array;
+    c[i * 3] = shade; c[i * 3 + 1] = shade; c[i * 3 + 2] = shade;
+    skidLive++;
+  }
+  function stampSkid(worldPos, ang, k) {
+    if (!bound || !root) return;
+    _skP.copy(worldPos); root.worldToLocal(_skP);
+    const px = Math.cos(ang), pz = -Math.sin(ang);
+    const len = 7 + 10 * Math.min(1, k || 0.3);
+    skidWrite(_skP.x - px * 1.35, deckY + 0.06, _skP.z - pz * 1.35, ang, 0.42, len, 0.04);
+    skidWrite(_skP.x + px * 1.35, deckY + 0.06, _skP.z + pz * 1.35, ang, 0.42, len, 0.04);
+    skidMesh.visible = true;
+    skidMesh.instanceMatrix.needsUpdate = true;
+    skidMesh.instanceColor.needsUpdate = true;
+  }
+  function stampSoot() {
+    skidLive = 0;
+    for (const bx of [-6, 6]) for (let i = 0; i < 5; i++)
+      skidWrite(bx, deckY + 0.05, -84 - i * 24, 0, 0.55, 22, 0.02);
+    skidMesh.visible = true;
+    skidMesh.instanceMatrix.needsUpdate = true;
+    skidMesh.instanceColor.needsUpdate = true;
+  }
+
   return {
-    bind, update, streaks, beacons,
+    bind, update, streaks, beacons, stampSkid,
     get wet() { return wet; },
-    get stats() { return { bound, deckMats: deckMats.length, sources: nStatic, streaks: n, wet: +wet.toFixed(2),
+    get stats() { return { bound, deckMats: deckMats.length, sources: nStatic, streaks: n, skids: skidLive, wet: +wet.toFixed(2),
       rough: deckMats.length ? +deckMats[0].m.roughness.toFixed(2) : null }; }
   };
 }

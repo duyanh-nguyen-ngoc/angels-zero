@@ -187,12 +187,14 @@ export function createCanopyGlass(THREE, env) {
         // zenith mirrored by the dome -> soft sweeping arcs that slide over the arch
         // as the jet banks and pitches (visible even with the sun behind).
         vec3 R = reflect(-V, N);
+        // Dynamic sun rim glint: Fresnel edge catching the sun direction as the jet banks.
+        float rimGlint = pow(1.0 - ndv, 2.0) * pow(max(dot(R, L), 0.0), 24.0) * sunUp;
         float hy = R.y / 0.09;
         float horizonBand = exp(-hy * hy) * (0.25 + 0.75 * fres) * 0.16;
         float skyBand = pow(max(R.y, 0.0), 3.0) * fres * 0.3;
         // Micro-scratches: only visible where the broad glare catches them.
         float scr = scratches(vMet) * glareBroad * 2.4;
-        vec3 add = uSunCol * (glareCrisp + glareBroad + scatter + scr) * sunUp + (uHor * horizonBand + uSky * skyBand) * uGain;
+        vec3 add = uSunCol * (glareCrisp + glareBroad + scatter + scr) * sunUp + uSunCol * rimGlint * 0.85 + (uHor * horizonBand + uSky * skyBand) * uGain;
         // HUD bounce: faint emerald glow low on the windscreen beneath the combiner.
         float hx = vMet.x / 0.2, hmy = (vMet.y - 0.16) / 0.11;
         float hudZone = exp(-hx * hx - hmy * hmy);
@@ -423,7 +425,7 @@ export function createCanopyGlass(THREE, env) {
     // Slipstream slide speed over the glass (m/s): slow beads trickle back below
     // ~120 kt, a fast wash above ~200 kt (whips back at dogfight speeds).
     const k = o.kts;
-    const slide = 0.03 + 0.25 * ss(k, 20, 120) + 9.0 * ss(k, 140, 600);
+    const slide = 0.03 + 0.25 * ss(k, 20, 120) + 9.0 * ss(k, 140, 600) + 5.0 * ss(k, 600, 1300);
     flow.y += slide * o.dt;
     flow.x += -o.rollRate * 0.55 * o.dt;               // hard rolls throw the water sideways
     if (flow.y > 1000) flow.y -= 1000;

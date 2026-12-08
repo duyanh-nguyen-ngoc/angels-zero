@@ -40,7 +40,7 @@ export const PRESETS = {
     light: 0xffbe8a, lightI: 2.85, hemiSky: 0x9ba4c8, hemiGround: 0x181c28, hemiI: 0.52, amb: 0x6c7598, ambI: 0.10,
     exposure: 0.98, fogK: 1.12, stars: 0.12, corona: 0.95,
     oceanSun: 0xffb484, oceanSunK: 1.15, oceanSky: 0x5d6a98, oceanLevel: 0.8, glitter: 1.5,
-    cloudTop: 0xffd2be, cloudBelly: 0x5f6288, env: 0.90, nvgGain: 3.2, nav: 0.45
+    cloudTop: 0xffd2be, cloudBelly: 0x5f6288, env: 0.90, nvgGain: 3.2, nav: 0.45, shafts: 0.4
   },
   DAYLIGHT: {
     label: 'CLEAR DAYLIGHT', sunEl: 28, lightEl: 28, moon: false, window: [11 * 60 + 20, 14 * 60 + 10],   // raking, not flat noon (v1.2.1)
@@ -56,7 +56,7 @@ export const PRESETS = {
     light: 0xffc06a, lightI: 3.55, hemiSky: 0xbec4d4, hemiGround: 0x1a1d26, hemiI: 0.56, amb: 0x7f889e, ambI: 0.11,
     exposure: 1.02, fogK: 1.02, stars: 0, corona: 1.12,
     oceanSun: 0xffc06a, oceanSunK: 1.35, oceanSky: 0x6d7c9c, oceanLevel: 0.9, glitter: 2.6,
-    cloudTop: 0xfff2d2, cloudBelly: 0x5b647d, env: 1.10, nvgGain: 2.4, nav: 0.2
+    cloudTop: 0xfff2d2, cloudBelly: 0x5b647d, env: 1.10, nvgGain: 2.4, nav: 0.2, shafts: 0.55
   },
   DUSK: {
     label: 'CIVIL TWILIGHT', sunEl: -4, lightEl: 4, moon: false, window: [18 * 60 + 50, 19 * 60 + 30],
@@ -106,7 +106,7 @@ export const PRESETS = {
     light: 0xffe0ac, lightI: 4.76, hemiSky: 0xcfe1f2, hemiGround: 0x4a4636, hemiI: 1.25, amb: 0xc8d8e8, ambI: 0.3,
     exposure: 1.05, fogK: 0.87, stars: 0, corona: 1.15,
     oceanSun: 0xffd79a, oceanSunK: 1.5, oceanSky: 0x6288b4, oceanLevel: 1.15, glitter: 2.1,
-    cloudTop: 0xfff3dc, cloudBelly: 0x8090a4, env: 1.2, nvgGain: 2.2, nav: 0.1
+    cloudTop: 0xfff3dc, cloudBelly: 0x8090a4, env: 1.2, nvgGain: 2.2, nav: 0.1, shafts: 0.6
   }
 };
 // Random sortie rolls (CLOUD_SEA is picked explicitly as a theatre, with its weather).

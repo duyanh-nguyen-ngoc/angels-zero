@@ -3,6 +3,12 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.59', title: 'AAA SHADER SPECTACLE, MACH DIAMONDS & SKIDMARKS', bullets: [
+    'Cloud decks and cumulus rims catch stronger sun-angle silver lining, and warm crepuscular sun shafts now break through at dawn, golden hour and sunbreak while storm shafts stay cool silver.',
+    'Afterburner plumes carry crisper, denser Mach shock-diamonds scaled by burner and Mach, and a heat-shimmer haze dances behind the raised jet blast deflector during catapult HOLD and LAUNCH.',
+    'Touchdowns stamp persistent tire skidmarks — a 48-instance ring buffer on the runway and the carrier deck, with rolling marks while tracking and burnt soot pre-laid along both bow catapults.',
+    'Wet decks shine harder in rain, dusk and night, the canopy picks up a dynamic sun rim glint as you bank, and slipstream rain beads race faster clean off the glass at supersonic speed.'
+  ] },
   { version: 'v1.2.58', title: 'JHMCS VISOR, CLICKABLE COCKPIT & CUSTOM LOADOUTS', bullets: [
     'True off-boresight JHMCS: in first person the helmet visor now cues with speed/altitude/heading and a 60° QAAM/AIM-9X lock ring during ALT free-look or automatic head-look past 6°, so bandits can be locked well off the nose.',
     'The cockpit is clickable: left-click an MFD screen to cycle pages, the gear handle to toggle gear, the canopy lever, battery and master-arm zones — one preallocated raycaster, with tactile switch clicks.',

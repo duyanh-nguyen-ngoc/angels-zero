@@ -4,6 +4,9 @@
 // glideslope tracking & wave-off lights, wing-folded parked naval fighters,
 // tow tractors, crash crane, and ICC status beacons. Zero per-frame allocations.
 
+const LOG_V = '#include <common>\n#include <logdepthbuf_pars_vertex>\n';
+const LOG_F = '#include <logdepthbuf_pars_fragment>\n';
+
 export function createCarrierDeck(THREE, env) {
   const { state, combat, getCat, getWaveoff } = env;
 
@@ -15,6 +18,35 @@ export function createCarrierDeck(THREE, env) {
   const hangarGroup = new THREE.Group();
   const taxiGroup = new THREE.Group();
   deckGroup.add(crewGroup, propsGroup, fresnelGroup, hangarGroup, taxiGroup);
+
+  // JBD heat shimmer: a scrolling-noise haze quad standing on the raised jet-blast
+  // deflector behind bow cat 1 (local x -6, deflector z ~-58); driven in update()
+  // during HOLD / LAUNCH only.
+  const shimmerMat = new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 }, uK: { value: 0 } },
+    vertexShader: LOG_V + `varying vec2 vUv;
+      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        #include <logdepthbuf_vertex>
+      }`,
+    fragmentShader: LOG_F + `uniform float uTime; uniform float uK; varying vec2 vUv;
+      float hsh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      void main() {
+        #include <logdepthbuf_fragment>
+        vec2 q = vec2(vUv.x * 14.0, vUv.y * 3.0 - uTime * 1.7);
+        float n = hsh(floor(q)) * 0.6 + hsh(floor(q * 2.3 + 7.0)) * 0.4;
+        float edge = smoothstep(0.0, 0.25, vUv.x) * smoothstep(1.0, 0.75, vUv.x) * smoothstep(0.0, 0.3, vUv.y) * smoothstep(1.0, 0.55, vUv.y);
+        float a = (0.35 + 0.65 * n) * edge * uK;
+        if (a < 0.004) discard;
+        gl_FragColor = vec4(vec3(0.92, 0.88, 0.82), a);
+      }`,
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false
+  });
+  const jbdShimmer = new THREE.Mesh(new THREE.PlaneGeometry(12, 3.4), shimmerMat);
+  jbdShimmer.name = 'JBD_HeatShimmer';
+  jbdShimmer.position.set(-6, 1.7, -56.2);
+  jbdShimmer.visible = false; jbdShimmer.renderOrder = 5;
+  deckGroup.add(jbdShimmer);
+  let shimmerK = 0;
 
   // Shared materials
   const matPants = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.85, metalness: 0.05 });
@@ -448,6 +480,19 @@ export function createCarrierDeck(THREE, env) {
         const poolY = ph0 === 'ELEVATOR' ? -ELEV_DEPTH * (1 - elevK) + 0.08 : 0.08;
         lightPool.position.set(_locP.x + _locF.x * 8, poolY, _locP.z + _locF.z * 8);
         lightPool.rotation.y = Math.atan2(-_locF.x, -_locF.z);
+      }
+    }
+
+    // JBD heat shimmer rides the catapult phases (throttle up in HOLD, full chat in LAUNCH).
+    {
+      const c0 = getCat ? getCat() : null;
+      const phH = c0 ? c0.ph : 'NONE';
+      const want = (phH === 'HOLD' || phH === 'LAUNCH') && dist < 900 ? 1 : 0;
+      shimmerK += (want - shimmerK) * Math.min(1, dt * (want > shimmerK ? 3 : 1.2));
+      jbdShimmer.visible = shimmerK > 0.02;
+      if (jbdShimmer.visible) {
+        shimmerMat.uniforms.uTime.value = now;
+        shimmerMat.uniforms.uK.value = shimmerK * 0.32;
       }
     }
 

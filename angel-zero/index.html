@@ -22,12 +22,12 @@
 <link rel="modulepreload" href="./vendor/three/build/three.module.min.js" />
 <link rel="modulepreload" href="./src/ace_bfm.js?v=62f3462e" />
 <link rel="modulepreload" href="./src/ambient.js?v=32db901e" />
-<link rel="modulepreload" href="./src/atmosphere.js?v=06320c89" />
+<link rel="modulepreload" href="./src/atmosphere.js?v=ce1c5894" />
 <link rel="modulepreload" href="./src/audio.js?v=d0855fb2" />
 <link rel="modulepreload" href="./src/blastfx.js?v=82413e46" />
 <link rel="modulepreload" href="./src/canopy.js?v=8fd027fb" />
-<link rel="modulepreload" href="./src/canopyglass.js?v=4f4bcd36" />
-<link rel="modulepreload" href="./src/carrier_deck.js?v=20b9a0e2" />
+<link rel="modulepreload" href="./src/canopyglass.js?v=9fa91873" />
+<link rel="modulepreload" href="./src/carrier_deck.js?v=99e5d652" />
 <link rel="modulepreload" href="./src/clipmap.js?v=0f7910d2" />
 <link rel="modulepreload" href="./src/clutter.js?v=731848c9" />
 <link rel="modulepreload" href="./src/damagefx.js?v=8ec48938" />
@@ -54,23 +54,23 @@
 <link rel="modulepreload" href="./src/noise.js?v=6d065a5a" />
 <link rel="modulepreload" href="./src/nvg.js?v=06217c70" />
 <link rel="modulepreload" href="./src/ocean.js?v=abe9f30b" />
-<link rel="modulepreload" href="./src/patchnotes.js?v=38b1d689" />
+<link rel="modulepreload" href="./src/patchnotes.js?v=fc4b9176" />
 <link rel="modulepreload" href="./src/profile.js?v=c94b37d6" />
 <link rel="modulepreload" href="./src/profile_sync.js?v=feca3eb4" />
 <link rel="modulepreload" href="./src/radio.js?v=8d5eff09" />
 <link rel="modulepreload" href="./src/radioQueue.js?v=26851b63" />
 <link rel="modulepreload" href="./src/radioScript.js?v=2f05327f" />
 <link rel="modulepreload" href="./src/replay_share.js?v=8233e6c7" />
-<link rel="modulepreload" href="./src/stormfx.js?v=9eef61d7" />
+<link rel="modulepreload" href="./src/stormfx.js?v=48357d51" />
 <link rel="modulepreload" href="./src/surfaces.js?v=da09a941" />
 <link rel="modulepreload" href="./src/telemetry.js?v=5a0b684b" />
 <link rel="modulepreload" href="./src/terrainpack.js?v=b20438d5" />
 <link rel="modulepreload" href="./src/training.js?v=09136de6" />
 <link rel="modulepreload" href="./src/ui_radio.js?v=cb2912af" />
 <link rel="modulepreload" href="./src/ui_social.js?v=e5bb9afe" />
-<link rel="modulepreload" href="./src/vfx.js?v=817a433d" />
+<link rel="modulepreload" href="./src/vfx.js?v=c67ddd70" />
 <link rel="modulepreload" href="./src/weather.js?v=1c9fbbb2" />
-<link rel="modulepreload" href="./src/wetdeck.js?v=287119cf" />
+<link rel="modulepreload" href="./src/wetdeck.js?v=085746d7" />
 <link rel="modulepreload" href="./src/wingmen.js?v=5fdcf826" />
 <link rel="modulepreload" href="./src/ytmusic.js?v=4f50a174" />
 <!-- MODULEPRELOAD:END -->
@@ -444,10 +444,10 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // Bump the ?v= build tag on every release so CDN edges never mix module versions.
-import { createVFX } from './src/vfx.js?v=817a433d';
+import { createVFX } from './src/vfx.js?v=c67ddd70';
 import { createAmbient } from './src/ambient.js?v=32db901e';
-import { createStormFX } from './src/stormfx.js?v=9eef61d7';
-import { createWetDeck } from './src/wetdeck.js?v=287119cf';
+import { createStormFX } from './src/stormfx.js?v=48357d51';
+import { createWetDeck } from './src/wetdeck.js?v=085746d7';
 import { createBlastFX } from './src/blastfx.js?v=82413e46';
 import { createHUD } from './src/hud.js?v=0290b279';
 import { createCockpit3D } from './src/cockpit3d.js?v=1d7af3e1';
@@ -460,7 +460,7 @@ import { createRadio } from './src/radio.js?v=8d5eff09';
 import { createProfile, LIVERIES, liveryById, BW_KEY } from './src/profile.js?v=c94b37d6';
 import { createLivery } from './src/livery.js?v=7a7ee07e';
 import { createGear, GEAR_H, GEAR_PTS, GEAR_UNITS, setGearPoints } from './src/gear.js?v=ec79cd3f';
-import { createAtmosphere, PRESETS } from './src/atmosphere.js?v=06320c89';
+import { createAtmosphere, PRESETS } from './src/atmosphere.js?v=ce1c5894';
 import { createCanopyFX } from './src/canopy.js?v=8fd027fb';
 import { createNVG } from './src/nvg.js?v=06217c70';
 import { createWorld, WORLD, CORE } from './src/world.js?v=2e834734';
@@ -469,14 +469,14 @@ import { loadTerrainPack, loadTerrainMeta } from './src/terrainpack.js?v=b20438d
 import { createSurfaces } from './src/surfaces.js?v=da09a941';
 import { createWeather, WEATHER, WEATHER_ORDER } from './src/weather.js?v=1c9fbbb2';
 import { createFreeLook } from './src/freelook.js?v=cc9a66c2';
-import { createCanopyGlass } from './src/canopyglass.js?v=4f4bcd36';
+import { createCanopyGlass } from './src/canopyglass.js?v=9fa91873';
 import { createDamageFX } from './src/damagefx.js';
 import { createCarrierDeck } from './src/carrier_deck.js';
 import { createSocialUI } from './src/ui_social.js';
 import { createRadioUI } from './src/ui_radio.js';
 import { DIFFICULTY_PRESETS, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from './src/difficulty.js?v=99f3cb09';
 import { SPW, SQUADRON, MODES, ROLES, ROLE_LABELS, LOADOUTS, LOADOUT_ORDER, loadLoadout, saveLoadout, loadSPW, saveSPW, loadLivery, saveLivery, loadMode, saveMode, loadRoles, saveRoles } from './src/loadout.js?v=c49b456e';
-import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=38b1d689';
+import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=fc4b9176';
 import { RADIO_LINES, RADIO_BY_EVENT, RADIO_SPEAKERS, RADIO_HERO, RADIO_EVENTS } from './src/radioScript.js?v=2f05327f';
 import { createTelemetry, EV, EV_MAX } from './src/telemetry.js?v=5a0b684b';
 import { createRadioQueue } from './src/radioQueue.js?v=26851b63';
@@ -1113,9 +1113,41 @@ let vibK = 0;
 function sinkFactor(vy) {
   return THREE.MathUtils.clamp((-vy - TD_VY_MIN) / (TD_VY_MAX - TD_VY_MIN), 0, 1);
 }
+// Tire skidmarks: fixed 48-instance ring buffer. Runway marks live in world space;
+// carrier marks stamp into the wet-deck pool (carrier-root local, moves with the ship).
+const SKID_N = 48;
+const skidGeoW = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+const skidMeshW = new THREE.InstancedMesh(skidGeoW,
+  new THREE.MeshBasicMaterial({ color: 0x0a0a0c, transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), SKID_N);
+skidMeshW.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+skidMeshW.frustumCulled = false; skidMeshW.visible = false; skidMeshW.renderOrder = 1; skidMeshW.name = 'RunwaySkids';
+scene.add(skidMeshW);
+const _skWP = new THREE.Vector3(), _skWQ = new THREE.Quaternion(), _skWM = new THREE.Matrix4(), _skWS = new THREE.Vector3(), _skWUp = new THREE.Vector3(0, 1, 0), _skWF = new THREE.Vector3();
+let skidHeadW = 0, skidRollT = 0;
+function stampSkids(pos, ang, k, surface) {
+  if (surface === 'CARRIER') { wetDeck.stampSkid(pos, ang, k); return; }
+  const px = Math.cos(ang), pz = -Math.sin(ang);
+  const len = 7 + 10 * Math.min(1, k || 0.3);
+  for (const s of [-1.35, 1.35]) {
+    const i = skidHeadW; skidHeadW = (skidHeadW + 1) % SKID_N;
+    const x = pos.x + px * s, z = pos.z + pz * s;
+    _skWP.set(x, groundLevel(x, z) + 0.06, z);
+    _skWQ.setFromAxisAngle(_skWUp, ang);
+    _skWS.set(0.42, 1, len);
+    _skWM.compose(_skWP, _skWQ, _skWS);
+    skidMeshW.setMatrixAt(i, _skWM);
+  }
+  skidMeshW.visible = true;
+  skidMeshW.instanceMatrix.needsUpdate = true;
+}
+function skidAngFromState() {
+  _skWF.set(0, 0, -1).applyQuaternion(state.quaternion);
+  return Math.atan2(_skWF.x, _skWF.z);
+}
 function onTouchdown(sink, surface) {
   if (simTime - lastTouchT < 0.4) return;                 // bounces inside 0.4 s are one contact
   lastTouchT = simTime;
+  stampSkids(state.position, skidAngFromState(), sink, surface);
   strut.v -= 0.8 + 3.2 * sink;
   blastShake = Math.max(blastShake, 0.03 + 0.12 * sink);
   audio.tyreChirp(sink, surface === 'CARRIER');
@@ -4260,6 +4292,7 @@ function updateCameraAndVisuals(dt, now) {
   {
     const wc = weather.current, sky = atmosphere.active.name;
     let wt = Math.max(wc.rain * 1.4, wc.overcast > 0.3 ? wc.overcast * 0.8 : 0);
+    wt = Math.max(wt, navLevel * 0.4);   // dusk/night damp sheen even without rain
     if (missionId === 'NAVAL_BATTLE') wt = Math.max(wt, 0.55);
     if (sky === 'STORM_OPS' || sky === 'STORM') wt = 1;
     const nz = nozzleLocal.length >= 2 && modelReady;
@@ -4300,6 +4333,16 @@ function updateCameraAndVisuals(dt, now) {
     combat.bayOpen = surfaces.bayOpen || 0;
     // EF-2 canards deflect with pitch demand; TV wedges trim with AoA.
     for (let ci = 0; ci < ef2Canards.length; ci++) ef2Canards[ci].rotation.x = -state.ctl.pitch * 0.38 - _surfOpts.alpha * 0.35;
+    // Rolling tire marks while tracking down the runway / deck.
+    if (flightMode === 'FLY' && state.onGround && state.speed > 18) {
+      skidRollT -= dt;
+      if (skidRollT <= 0) {
+        skidRollT = 0.45;
+        const allyR = combat.ally && combat.ally.root ? combat.ally.root.position : null;
+        const onCarrier = allyR && Math.hypot(state.position.x - allyR.x, state.position.z - allyR.z) < 600 && state.position.y > allyR.y + 10;
+        stampSkids(state.position, skidAngFromState(), 0.22, onCarrier ? 'CARRIER' : 'RUNWAY');
+      }
+    }
   }
   if (landingGear) landingGear.pose(state.gear, state.onGround ? state.groundSpeed : 0, dt);
   if (DEBUG_OVERVIEW) {                                // test hook: ?overview[=height] top-down map camera
@@ -4984,7 +5027,7 @@ atmosphere.bind({
   setEnv: k => { for (const m of airframeMats) m.envMapIntensity = k; },
   setNavLights: k => { navLevel = k; },
   setNvgGain: k => nvg.setGain(k),
-  setShafts: (k, oc) => stormFx.setStrength(k, oc),
+  setShafts: (k, oc) => stormFx.setStrength(k, oc, atmosphere.active && (atmosphere.active.name === 'STORM_OPS' || atmosphere.active.name === 'NIGHT') ? 0xaabdd6 : 0xffd9a8),
   onChange: a => syncTimeUI(a)
 });
 /* ---- weather: CLEAR / SCATTERED / OVERCAST_RAIN / THUNDERSTORM, rolled every sortie ---- */

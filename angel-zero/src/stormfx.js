@@ -70,7 +70,12 @@ export function createStormFX(THREE, env) {
   let k = 0, kTarget = 0, time = 0, visible = 0;
 
   // shafts 0..1 from the preset, overcast 0..1 from the weather overlay.
-  function setStrength(shafts, overcast) { kTarget = shafts * (1 - 0.35 * Math.max(0, overcast - 0.5)); }
+  // tint: optional hex — cool silver for moon/storm shafts, warm gold for dawn/golden sun shafts.
+  const _tint = new THREE.Color();
+  function setStrength(shafts, overcast, tint) {
+    kTarget = shafts * (1 - 0.35 * Math.max(0, overcast - 0.5));
+    if (tint !== undefined) { _tint.setHex(tint); for (let i = 0; i < meshes.length; i++) meshes[i].material.uniforms.uColor.value.copy(_tint); }
+  }
 
   // lightDir: unit vector toward the sun / moon (atmosphere's shared SUN_DIR).
   function update(dt, lightDir) {

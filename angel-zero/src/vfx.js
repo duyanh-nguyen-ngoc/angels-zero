@@ -55,13 +55,13 @@ export function createVFX(THREE, env) {
   plumeGeo.rotateX(Math.PI / 2);
   plumeGeo.translate(0, 0, 0.5);                    // z: 0 at the nozzle .. 1 at the tail
   const PLUME_V = LOG_V + `
-    uniform float uLen; uniform float uRad; uniform float uDiam; uniform float uTime;
+    uniform float uLen; uniform float uRad; uniform float uDiam; uniform float uTime; uniform float uAB;
     varying float vT; varying vec3 vN; varying vec3 vV; varying float vAng; varying float vSide;
     void main() {
       float t = position.z;
       vT = t;
       #ifdef CORE
-        float r = uRad * mix(1.0, 0.16, t) * (1.0 + 0.30 * (1.0 - t) * cos(t * uDiam * 6.2831853));
+        float r = uRad * mix(1.0, 0.16, t) * (1.0 + (0.30 + 0.20 * uAB) * (1.0 - t) * cos(t * uDiam * 6.2831853));
       #else
         float r = uRad * (1.0 + 0.75 * t) * (1.0 - 0.45 * smoothstep(0.7, 1.0, t)) * (1.0 + 0.05 * sin(uTime * 37.0 + t * 19.0));
       #endif
@@ -86,7 +86,8 @@ export function createVFX(THREE, env) {
       float tPos = max(1.0 - vT, 1e-4);
       float t = vT;
       #ifdef CORE
-        float shock = pow(0.5 + 0.5 * cos(t * uDiam * 6.2831853), 4.0);
+        float shock = pow(0.5 + 0.5 * cos(t * uDiam * 6.2831853), 6.0)
+          + 0.4 * pow(0.5 + 0.5 * cos(t * uDiam * 12.5663706 + 1.3), 8.0) * (1.0 - t);
         float osc = 0.78 + 0.22 * sin(uTime * 45.0);
         vec3 col = mix(vec3(1.0, 0.96, 0.88), vec3(1.0, 0.56, 0.22), smoothstep(0.0, 0.72, t))
           + vec3(0.72, 0.88, 1.0) * shock * 0.45 * (1.0 - t);
@@ -256,7 +257,7 @@ export function createVFX(THREE, env) {
     const pulse = 1 + ab * 0.24 * Math.sin(now * 17.0) + ab * 0.08 * Math.sin(now * 41.0);
     const coreLen = (1.5 + 3.2 * t + 4.6 * ab) * engSpool;
     coreMat.uniforms.uLen.value = coreLen;
-    coreMat.uniforms.uDiam.value = coreLen / (isF22 ? 0.92 : 1.05);
+    coreMat.uniforms.uDiam.value = coreLen / ((isF22 ? 0.92 : 1.05) * (1 - 0.22 * ab) * (1 - 0.08 * Math.min(1.5, s.mach || 0)));
     coreMat.uniforms.uRad.value = 0.30 * (0.85 + 0.15 * t + 0.12 * ab);
     // Dry thrust stays below the 0.92 bloom threshold; burner level drives the HDR glare.
     coreMat.uniforms.uInt.value = ((((isF22 ? 0.12 : 0.2) + (isF22 ? 0.24 : 0.32) * t) * (1 - ab) + 1.25 * ab) * pulse) * engSpool;
