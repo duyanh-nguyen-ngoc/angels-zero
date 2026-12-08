@@ -24,9 +24,9 @@
 <link rel="modulepreload" href="./src/ambient.js?v=75fc01a5" />
 <link rel="modulepreload" href="./src/atmosphere.js?v=06320c89" />
 <link rel="modulepreload" href="./src/audio.js?v=524e9b36" />
-<link rel="modulepreload" href="./src/blastfx.js?v=229331b8" />
-<link rel="modulepreload" href="./src/canopy.js?v=d22b17ca" />
-<link rel="modulepreload" href="./src/canopyglass.js?v=8797546c" />
+<link rel="modulepreload" href="./src/blastfx.js?v=82413e46" />
+<link rel="modulepreload" href="./src/canopy.js?v=8fd027fb" />
+<link rel="modulepreload" href="./src/canopyglass.js?v=4f4bcd36" />
 <link rel="modulepreload" href="./src/carrier_deck.js?v=20b9a0e2" />
 <link rel="modulepreload" href="./src/clipmap.js?v=0f7910d2" />
 <link rel="modulepreload" href="./src/clutter.js?v=731848c9" />
@@ -36,7 +36,7 @@
 <link rel="modulepreload" href="./src/eject.js?v=956f2679" />
 <link rel="modulepreload" href="./src/erosion.js?v=710646bd" />
 <link rel="modulepreload" href="./src/flight.js?v=d9cd7a02" />
-<link rel="modulepreload" href="./src/freeflight.js?v=f99f431b" />
+<link rel="modulepreload" href="./src/freeflight.js?v=93488a16" />
 <link rel="modulepreload" href="./src/freelook.js?v=cc9a66c2" />
 <link rel="modulepreload" href="./src/gear.js?v=6decdf2b" />
 <link rel="modulepreload" href="./src/geography.js?v=6e5a7d28" />
@@ -44,7 +44,7 @@
 <link rel="modulepreload" href="./src/gforceShader.js?v=e062e666" />
 <link rel="modulepreload" href="./src/gorgesites.js?v=4caeb8d7" />
 <link rel="modulepreload" href="./src/headlook.js?v=e613ab26" />
-<link rel="modulepreload" href="./src/hud.js?v=fc31a7f3" />
+<link rel="modulepreload" href="./src/hud.js?v=f5aa567f" />
 <link rel="modulepreload" href="./src/input_ext.js?v=1f1d00fe" />
 <link rel="modulepreload" href="./src/leaderboard.js?v=e16399c7" />
 <link rel="modulepreload" href="./src/livery.js?v=aa0191b6" />
@@ -54,7 +54,7 @@
 <link rel="modulepreload" href="./src/noise.js?v=6d065a5a" />
 <link rel="modulepreload" href="./src/nvg.js?v=06217c70" />
 <link rel="modulepreload" href="./src/ocean.js?v=abe9f30b" />
-<link rel="modulepreload" href="./src/patchnotes.js?v=fe7104eb" />
+<link rel="modulepreload" href="./src/patchnotes.js?v=b695fc98" />
 <link rel="modulepreload" href="./src/profile.js?v=c94b37d6" />
 <link rel="modulepreload" href="./src/profile_sync.js?v=feca3eb4" />
 <link rel="modulepreload" href="./src/radio.js?v=8d5eff09" />
@@ -68,7 +68,7 @@
 <link rel="modulepreload" href="./src/training.js?v=09136de6" />
 <link rel="modulepreload" href="./src/ui_radio.js?v=cb2912af" />
 <link rel="modulepreload" href="./src/ui_social.js?v=e5bb9afe" />
-<link rel="modulepreload" href="./src/vfx.js?v=f6508381" />
+<link rel="modulepreload" href="./src/vfx.js?v=4f97f9db" />
 <link rel="modulepreload" href="./src/weather.js?v=0d9e06d5" />
 <link rel="modulepreload" href="./src/wetdeck.js?v=287119cf" />
 <link rel="modulepreload" href="./src/wingmen.js?v=5fdcf826" />
@@ -443,15 +443,15 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // Bump the ?v= build tag on every release so CDN edges never mix module versions.
-import { createVFX } from './src/vfx.js?v=f6508381';
+import { createVFX } from './src/vfx.js?v=4f97f9db';
 import { createAmbient } from './src/ambient.js?v=75fc01a5';
 import { createStormFX } from './src/stormfx.js?v=9eef61d7';
 import { createWetDeck } from './src/wetdeck.js?v=287119cf';
-import { createBlastFX } from './src/blastfx.js?v=229331b8';
-import { createHUD } from './src/hud.js?v=fc31a7f3';
+import { createBlastFX } from './src/blastfx.js?v=82413e46';
+import { createHUD } from './src/hud.js?v=f5aa567f';
 import { createCockpit3D } from './src/cockpit3d.js?v=1c14249e';
 import { createCockpitF22 } from './src/cockpit_f22.js?v=4796516a';
-import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=af646463';
+import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=8e7802f6';
 import { createEjection } from './src/eject.js?v=956f2679';
 import { createAudio } from './src/audio.js?v=524e9b36';
 import { createYouTubeMusic } from './src/ytmusic.js?v=4f50a174';
@@ -460,7 +460,7 @@ import { createProfile, LIVERIES, liveryById, BW_KEY } from './src/profile.js?v=
 import { createLivery } from './src/livery.js?v=aa0191b6';
 import { createGear, GEAR_H, GEAR_PTS, GEAR_UNITS, setGearPoints } from './src/gear.js?v=6decdf2b';
 import { createAtmosphere, PRESETS } from './src/atmosphere.js?v=06320c89';
-import { createCanopyFX } from './src/canopy.js?v=d22b17ca';
+import { createCanopyFX } from './src/canopy.js?v=8fd027fb';
 import { createNVG } from './src/nvg.js?v=06217c70';
 import { createWorld, WORLD, CORE } from './src/world.js?v=2e834734';
 import { mulberry32, createNoise2D, fbm } from './src/noise.js?v=6d065a5a';
@@ -468,21 +468,21 @@ import { loadTerrainPack, loadTerrainMeta } from './src/terrainpack.js?v=b20438d
 import { createSurfaces } from './src/surfaces.js?v=da09a941';
 import { createWeather, WEATHER, WEATHER_ORDER } from './src/weather.js?v=0d9e06d5';
 import { createFreeLook } from './src/freelook.js?v=cc9a66c2';
-import { createCanopyGlass } from './src/canopyglass.js?v=8797546c';
+import { createCanopyGlass } from './src/canopyglass.js?v=4f4bcd36';
 import { createDamageFX } from './src/damagefx.js';
 import { createCarrierDeck } from './src/carrier_deck.js';
 import { createSocialUI } from './src/ui_social.js';
 import { createRadioUI } from './src/ui_radio.js';
 import { DIFFICULTY_PRESETS, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from './src/difficulty.js?v=99f3cb09';
 import { SPW, SQUADRON, MODES, ROLES, ROLE_LABELS, loadSPW, saveSPW, loadLivery, saveLivery, loadMode, saveMode, loadRoles, saveRoles } from './src/loadout.js?v=50e8bb23';
-import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=fe7104eb';
+import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=b695fc98';
 import { RADIO_LINES, RADIO_BY_EVENT, RADIO_SPEAKERS, RADIO_HERO, RADIO_EVENTS } from './src/radioScript.js?v=2f05327f';
 import { createTelemetry, EV, EV_MAX } from './src/telemetry.js?v=5a0b684b';
 import { createRadioQueue } from './src/radioQueue.js?v=26851b63';
 import { MISSIONS, MISSION_ORDER, loadMission, saveMission } from './src/missions.js?v=85df9de9';
 import { MAPS, gorgeCentreX, gorgeHeading, gorgeDist, FT, CEIL_M, GORGE_FLOOR_Y, GORGE_SPAWN_Z, GORGE_GATE_Z, GORGE_ARC_M,
   GORGE_HALF_W, RUNWAY_BBOX, GORGE_SC_X, GORGE_SC_ZA } from './src/maps.js?v=50cb4b9b';
-import { createFreeFlight, FREE_FLIGHT_PRESETS, loadFreeFlightCity, saveFreeFlightCity, geocodePlace, loadCustomPlace, saveCustomPlace } from './src/freeflight.js?v=f99f431b';
+import { createFreeFlight, FREE_FLIGHT_PRESETS, loadFreeFlightCity, saveFreeFlightCity, geocodePlace, loadCustomPlace, saveCustomPlace } from './src/freeflight.js?v=93488a16';
 import { encodeReplay, decodeReplay, buildReplayUrl } from './src/replay_share.js?v=8233e6c7';
 import { fetchLeaderboard, submitScore } from './src/leaderboard.js?v=e16399c7';
 import { collectPilotSnapshot, applyPilotSnapshot, exportPilotCode, importPilotCode, generateSyncId, getSyncId, setSyncId, isSyncEnabled, setSyncEnabled, pushCloudProfile, pullCloudProfile, syncNow, setRefreshCallback } from './src/profile_sync.js?v=feca3eb4';
@@ -627,9 +627,11 @@ const envTex = (() => {
   const em = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     uniforms: { uSun: { value: SUN_DIR } },
-    vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `varying vec3 vD; uniform vec3 uSun;
+    vertexShader: '#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying vec3 vD; void main(){ vD = normalize(position); vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition; \n#include <logdepthbuf_vertex>\n}',
+    fragmentShader: `#include <logdepthbuf_pars_fragment>
+      varying vec3 vD; uniform vec3 uSun;
       void main() {
+        #include <logdepthbuf_fragment>
         float y = vD.y;
         vec3 sky = mix(vec3(0.45, 0.65, 0.88), vec3(0.06, 0.22, 0.54), smoothstep(0.0, 0.65, max(y, 0.0)));
         vec3 gnd = mix(vec3(0.18, 0.24, 0.28), vec3(0.05, 0.08, 0.11), smoothstep(0.0, 0.5, max(-y, 0.0)));
@@ -1533,6 +1535,9 @@ function loadMissionScene(m) {
   waveoff.ids.fill(-1); waveoff.pitchBias = 0; combat.ambushActive = false;
   BUZZ_CDV.fill(0);
   cat.ph = 'NONE'; cat.t = 0; cat.arm = 0; cat.grace = 0; cat.forceAB = false;
+  cat.seqT = 0; cat.elevK = 1; cat.taxiK = 1;
+  if (vfx && vfx.catSteam) vfx.catSteam.reset();
+  if (combat.ally) combatSys.updateJbd(combat.ally, false, 1);
   if (Q.get('esm') === '0') combatSys.setESMDisabled(true);
   state.cloudIce = DEBUG && Q.has('ice') ? THREE.MathUtils.clamp(Number(Q.get('ice')) || 0, 0, 1) : 0;
   iceCaution = false; iceForcedCloud = false;
@@ -3728,7 +3733,8 @@ function toggleGear() {
 }
 
 const chaseBasePos = new THREE.Vector3();
-const _cv = { eye: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), vel: new THREE.Vector3(), horiz: new THREE.Vector3(), des: new THREE.Vector3() };
+const _cv = { eye: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), vel: new THREE.Vector3(), horiz: new THREE.Vector3(), des: new THREE.Vector3(),
+  e: new THREE.Euler(0, 0, 0, 'YXZ'), nq: new THREE.Quaternion(), drift: new THREE.Vector3() };
 let chaseOrbited = false;
 // Missile-cam arming runs on REAL dt so slow-mo can never stall the input latch.
 function updateMissileCamState(realDt) {
@@ -3888,8 +3894,6 @@ function updateCameraAndVisuals(dt, now) {
       camera.position.x += (Math.random() - 0.5) * vib;
       camera.position.y += (Math.random() - 0.5) * vib;
     }
-    _cv.e = _cv.e || new THREE.Euler(0, 0, 0, 'YXZ');
-    _cv.nq = _cv.nq || new THREE.Quaternion();
     _cv.e.set(fl ? fl.pitch : 0, fl ? fl.yaw : 0, 0);
     _cv.nq.setFromEuler(_cv.e);
     camera.quaternion.copy(q).multiply(_cv.nq);
@@ -3919,7 +3923,6 @@ function updateCameraAndVisuals(dt, now) {
     const desired = _cv.des.copy(camOff).applyQuaternion(cq).add(state.position)
       .lerp(_cv.b.copy(state.position).setY(state.position.y + 42).addScaledVector(horiz, -9), dive);
     if (!ffCam) {
-      _cv.drift = _cv.drift || new THREE.Vector3();
       _cv.drift.set(
         THREE.MathUtils.clamp(-state.rollRate * 0.95, -2.6, 2.6),
         THREE.MathUtils.clamp(-(state.gLoad - 1) * 0.24, -1.8, 0.8),
@@ -3968,14 +3971,14 @@ function updateCameraAndVisuals(dt, now) {
     if (DEBUG_CAM) {                                   // test hook: fixed inspection camera in the jet's frame
       camera.position.copy(DEBUG_CAM).applyQuaternion(state.quaternion).add(state.position);
       camera.up.copy(AX_Y).applyQuaternion(state.quaternion);
-      camera.lookAt(state.position.clone().add(new THREE.Vector3(0, DEBUG_CAM.y < 0 ? -1.5 : 0, 0).applyQuaternion(state.quaternion)));
+      camera.lookAt(_cv.a.copy(state.position).add(_cv.b.set(0, DEBUG_CAM.y < 0 ? -1.5 : 0, 0).applyQuaternion(state.quaternion)));
     }
     if (DEBUG_BANDCAM) {                               // test hook: ?bandcam=i,dist -> chase camera on bandit i
       const e = combatSys.enemies[DEBUG_BANDCAM[0]];
       if (e && (e.alive || e.wreck)) {
         const d = DEBUG_BANDCAM[1] || 45;
         camera.up.set(0, 1, 0);
-        camera.position.copy(e.pos).addScaledVector(e.fwd, -d).add(new THREE.Vector3(0, d * 0.28, 0));
+        camera.position.copy(e.pos).addScaledVector(e.fwd, -d).add(_cv.a.set(0, d * 0.28, 0));
         camera.lookAt(e.pos);
       }
     }

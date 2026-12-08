@@ -283,10 +283,13 @@ export function createBlastFX(THREE, env) {
   const shockwaves = Array.from({ length: SW_N }, () => {
     const mat = new THREE.ShaderMaterial({
       uniforms: { uOp: { value: 0 } },
-      vertexShader: `varying vec3 vN; varying vec3 vV;
-        void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: `uniform float uOp; varying vec3 vN; varying vec3 vV;
+      vertexShader: LOG_V + `varying vec3 vN; varying vec3 vV;
+        void main() { vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = -mvPosition.xyz; gl_Position = projectionMatrix * mvPosition;
+        #include <logdepthbuf_vertex>
+        }`,
+      fragmentShader: LOG_F + `uniform float uOp; varying vec3 vN; varying vec3 vV;
         void main() {
+          #include <logdepthbuf_fragment>
           float f = abs(dot(normalize(vN), normalize(vV)));
           float rim = smoothstep(0.12, 0.55, 1.0 - f) * (1.0 - smoothstep(0.75, 1.0, 1.0 - f));
           vec2 dir = normalize(vN.xy + vec2(1e-4)) * 0.45;

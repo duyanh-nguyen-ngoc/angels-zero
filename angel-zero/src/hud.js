@@ -172,6 +172,8 @@ export function createHUD(THREE, A) {
     fg.addColorStop(0, 'rgba(190,225,255,0)'); fg.addColorStop(0.7, 'rgba(190,225,255,0.35)'); fg.addColorStop(1, 'rgba(210,235,255,0.95)');
     fc.fillStyle = fg; fc.fillRect(0, 0, 256, 256);
   }
+  // Cached mist vignette gradients (rebuilt only on resize / NVG toggle).
+  let _mistGrad = null, _mistKey = -1;
   function droneScreen(v) {
     _drScr.copy(v).project(cam);
     _drPr.x = (_drScr.x * 0.5 + 0.5) * HW; _drPr.y = (-_drScr.y * 0.5 + 0.5) * HH;
@@ -2622,10 +2624,16 @@ export function createHUD(THREE, A) {
       hctx.fillStyle = nvgOn ? `rgba(70,190,120,${(fp ? 0.16 : 0.2) * mist})` : `rgba(228,235,242,${(fp ? 0.40 : 0.48) * mist})`;
       hctx.fillRect(0, 0, HW, HH);
       if (fp) {
-        const r = hctx.createRadialGradient(HW / 2, HH * 0.42, HH * 0.15, HW / 2, HH * 0.42, HW * 0.65);
-        r.addColorStop(0, 'rgba(255,255,255,0)');
-        r.addColorStop(1, nvgOn ? `rgba(60,170,105,${0.2 * mist})` : `rgba(245,248,252,${0.48 * mist})`);
-        hctx.fillStyle = r; hctx.fillRect(0, 0, HW, HH);
+        const key = HW * 131072 + HH * 64 + (nvgOn ? 1 : 0);
+        if (!_mistGrad || _mistKey !== key) {
+          _mistKey = key;
+          _mistGrad = hctx.createRadialGradient(HW / 2, HH * 0.42, HH * 0.15, HW / 2, HH * 0.42, HW * 0.65);
+          _mistGrad.addColorStop(0, 'rgba(255,255,255,0)');
+          _mistGrad.addColorStop(1, nvgOn ? 'rgba(60,170,105,1)' : 'rgba(245,248,252,1)');
+        }
+        hctx.save(); hctx.globalAlpha *= mist * (nvgOn ? 0.2 : 0.48);
+        hctx.fillStyle = _mistGrad; hctx.fillRect(0, 0, HW, HH);
+        hctx.restore();
       }
     }
 

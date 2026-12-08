@@ -136,7 +136,7 @@ export function createVFX(THREE, env) {
   heatGeo.translate(0, 0, 0.5);
   const heatMat = new THREE.ShaderMaterial({
     uniforms: { uTime: { value: 0 }, uStr: { value: 0 }, uBuoy: { value: 0 } },
-    vertexShader: `
+    vertexShader: LOG_V + `
       uniform float uBuoy;
       varying vec2 vUv; varying vec3 vN; varying vec3 vV; varying float vSide;
       void main() {
@@ -144,17 +144,19 @@ export function createVFX(THREE, env) {
         vec3 p = position;
         float t = clamp(p.z, 0.0, 1.0);
         p.y += t * t * uBuoy * 2.2;
-        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
         vN = normalize(normalMatrix * normal);
-        vV = -mv.xyz;
+        vV = -mvPosition.xyz;
         vec3 axis = normalize((modelViewMatrix * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
-        vSide = length(cross(axis, normalize(-mv.xyz)));
-        gl_Position = projectionMatrix * mv;
+        vSide = length(cross(axis, normalize(-mvPosition.xyz)));
+        gl_Position = projectionMatrix * mvPosition;
+        #include <logdepthbuf_vertex>
       }`,
-    fragmentShader: `
+    fragmentShader: LOG_F + `
       uniform float uTime; uniform float uStr; uniform float uBuoy;
       varying vec2 vUv; varying vec3 vN; varying vec3 vV; varying float vSide;
       void main() {
+        #include <logdepthbuf_fragment>
         float facing = mix(0.78, pow(abs(dot(normalize(vN), normalize(vV))), 1.5), smoothstep(0.15, 0.6, vSide));
         float along = smoothstep(0.06, 0.24, vUv.y) * (1.0 - smoothstep(0.45, 1.0, vUv.y));
         float spd = mix(34.0, 11.0, uBuoy);
@@ -187,9 +189,12 @@ export function createVFX(THREE, env) {
     if (env.runway) {
       const mirMat = new THREE.ShaderMaterial({
         uniforms: { uTime: { value: 0 }, uStr: { value: 0 } },
-        vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-        fragmentShader: `uniform float uTime; uniform float uStr; varying vec2 vUv;
+        vertexShader: LOG_V + `varying vec2 vUv; void main() { vUv = uv; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition;
+          #include <logdepthbuf_vertex>
+        }`,
+        fragmentShader: LOG_F + `uniform float uTime; uniform float uStr; varying vec2 vUv;
           void main() {
+            #include <logdepthbuf_fragment>
             float edge = smoothstep(0.0, 0.18, vUv.x) * (1.0 - smoothstep(0.82, 1.0, vUv.x))
               * smoothstep(0.0, 0.12, vUv.y) * (1.0 - smoothstep(0.88, 1.0, vUv.y));
             float w = sin(vUv.y * 90.0 - uTime * 7.5 + sin(vUv.x * 24.0) * 2.0);
@@ -868,10 +873,13 @@ export function createVFX(THREE, env) {
   if (distortScene) {
     const machDistMat = new THREE.ShaderMaterial({
       uniforms: { uOp: { value: 0 } },
-      vertexShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vV;
-        void main() { vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: `uniform float uOp; varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+      vertexShader: LOG_V + `varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+        void main() { vUv = uv; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = -mvPosition.xyz; gl_Position = projectionMatrix * mvPosition;
+        #include <logdepthbuf_vertex>
+        }`,
+      fragmentShader: LOG_F + `uniform float uOp; varying vec2 vUv; varying vec3 vN; varying vec3 vV;
         void main() {
+          #include <logdepthbuf_fragment>
           float facing = abs(dot(normalize(vN), normalize(vV)));
           float edgeFeather = smoothstep(0.05, 0.45, facing);
           float band = smoothstep(0.08, 0.35, vUv.y) * (1.0 - smoothstep(0.65, 1.0, vUv.y));

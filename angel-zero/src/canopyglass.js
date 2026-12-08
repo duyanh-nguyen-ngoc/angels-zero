@@ -288,11 +288,15 @@ export function createCanopyGlass(THREE, env) {
         uTime: U.uTime, uRain: U.uRain, uMoist: U.uMoist,
         uFlow: U.uFlow, uStretch: U.uStretch, uSpeedK: U.uSpeedK
       },
-      vertexShader: `
+      vertexShader: `#include <common>
+#include <logdepthbuf_pars_vertex>
         attribute vec2 aMet;
         varying vec2 vUv; varying vec2 vMet;
-        void main() { vUv = uv; vMet = aMet; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-      fragmentShader: `
+        void main() { vUv = uv; vMet = aMet; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition;
+        #include <logdepthbuf_vertex>
+        }`,
+      fragmentShader: `#include <logdepthbuf_pars_fragment>
+
         uniform float uTime; uniform float uRain; uniform float uMoist;
         uniform vec2 uFlow; uniform float uStretch; uniform float uSpeedK;
         varying vec2 vUv; varying vec2 vMet;
@@ -312,6 +316,7 @@ export function createCanopyGlass(THREE, env) {
           return vec3(d / max(r, 1e-3), m);
         }
         void main() {
+          #include <logdepthbuf_fragment>
           if (uRain <= 0.02 && uMoist <= 0.1) discard;
           float fadeEdge = smoothstep(0.02, 0.12, vUv.x) * (1.0 - smoothstep(0.93, 1.0, vUv.x)) * (1.0 - smoothstep(0.9, 1.0, abs(vUv.y)));
           float sightClear = 0.32 + 0.68 * smoothstep(0.10, 0.42, length(vMet - vec2(0.0, 0.25)));

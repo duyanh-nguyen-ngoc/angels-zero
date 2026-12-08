@@ -470,7 +470,7 @@ const droneStats = droneSwarm.stats;
     g.visible = false; scene.add(g);
     missiles.push({ idx: i, mesh: g, parts, visual: null, plume, active: false, enemy: false, target: null, vel: new THREE.Vector3(), age: 0, life: 12, motor: false, losPrev: new THREE.Vector3(), smokeAcc: 0,
       flybyTriggered: false, flyMinD: Infinity, prevPos: new THREE.Vector3(),
-      guidance: 'IR', notchT: 0, chaffSalvo: -1 });
+      guidance: 'IR', notchT: 0, chaffSalvo: -1, jit: new THREE.Vector3() });
   }
   const MSL_NOSE = new THREE.Vector3(0, 0, -1);
   const RAILS = [new THREE.Vector3(-2.7, -0.95, 0.9), new THREE.Vector3(2.7, -0.95, 0.9)];
@@ -538,7 +538,7 @@ const droneStats = droneSwarm.stats;
     const down = new THREE.Vector3(0, -1, 0).applyQuaternion(fromQuat);
     m.vel.copy(fromVel);
     if (!isSam) m.vel.addScaledVector(down, visual ? 4 : 9);
-    m.jit = null;
+    m.jit.set(0, 0, 0);
     if (m.q.err) {                                     // soft lock: seeker not settled, launch with a heading error
       const ax = new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).cross(m.vel).normalize();
       if (ax.lengthSq() > 0.5) m.vel.applyAxisAngle(ax, m.q.err * (0.7 + 0.5 * rand()));
@@ -2137,13 +2137,14 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     debris.push({ g, vel: e.vel.clone().multiplyScalar(0.82).addScaledVector(out, 15),
       spin: new THREE.Vector3((rand() - 0.5) * 7, (rand() - 0.5) * 5, (rand() - 0.5) * 9), t: 0, acc: 0 });
   }
+  const _eulDebris = new THREE.Euler();
   function updateDebris(dt) {
     for (let i = debris.length - 1; i >= 0; i--) {
       const d = debris[i];
       d.t += dt;
       d.vel.y -= G0 * dt; d.vel.multiplyScalar(Math.exp(-0.35 * dt));      // flat plate: heavy drag
       d.g.position.addScaledVector(d.vel, dt);
-      d.g.quaternion.multiply(_q.setFromEuler(new THREE.Euler(d.spin.x * dt, d.spin.y * dt, d.spin.z * dt)));
+      d.g.quaternion.multiply(_q.setFromEuler(_eulDebris.set(d.spin.x * dt, d.spin.y * dt, d.spin.z * dt)));
       d.acc += dt * 40;
       while (d.acc >= 1) {
         d.acc -= 1;
@@ -2197,7 +2198,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
       ai.crippledImpacts = (ai.crippledImpacts || 0) + 1;
       destroyEnemy(e, false, 'CRASH');
       e.wreck = null;
-      impactFx(e.pos.clone(), water, 1.3);
+      impactFx(e.pos, water, 1.3);
       explosion(e.pos, 2.2);
     }
   }
@@ -3858,7 +3859,6 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
             const vc = -_mRelVel.copy(tgt.vel || _dlzZeroStatic).sub(m.vel).dot(_mLos);
             _mAcc.copy(_mLosRate).multiplyScalar(q.N * Math.max(vc, 200));
             if (q.noise) {                                          // low-passed seeker wander (soft locks)
-              if (!m.jit) m.jit = new THREE.Vector3();
               _mJit.set(rand() - 0.5, rand() - 0.5, rand() - 0.5).multiplyScalar(2);
               m.jit.lerp(_mJit, 1 - Math.exp(-dt * 3));
               _mAcc.addScaledVector(m.jit, q.noise * 25 * G0);
@@ -4132,6 +4132,9 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
   }
   // Closed-form fall: p(t) = p0 + v0 t - 1/2 g t^2. Returns the ground hit or null.
   const _bp = new THREE.Vector3();
+  const _impactP = new THREE.Vector3(), _impactHit = { t: 0, p: _impactP };
+  const _ccipP0 = new THREE.Vector3(), _ccipV0 = new THREE.Vector3(), _ccipDown = new THREE.Vector3();
+  const _ccrpPack = { along: 0, cross: 0, ttr: 0, tgt: null, tof: 0, range: 0 };
   function bombAt(p0, v0, t, out) { return out.copy(p0).addScaledVector(v0, t).setY(p0.y + v0.y * t - 0.5 * G0 * t * t); }
   function solveImpact(p0, v0, tMax = 60) {
     let tPrev = 0;
@@ -4143,7 +4146,9 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
           const mid = (lo + hi) / 2; bombAt(p0, v0, mid, _bp);
           if (_bp.y <= groundLevel(_bp.x, _bp.z)) hi = mid; else lo = mid;
         }
-        return { t: hi, p: bombAt(p0, v0, hi, new THREE.Vector3()) };
+        _impactHit.t = hi;
+        bombAt(p0, v0, hi, _impactHit.p);
+        return _impactHit;
       }
       tPrev = t;
     }
@@ -4153,22 +4158,25 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
   function updateCCIP() {
     if (C.weapon !== 'BOMB' || C.bombs <= 0 || C.bombReload > 0) { C.ccip = null; return; }
     const st = stores.bomb.find(b => b.node.visible);
-    const p0 = st ? st.node.getWorldPosition(new THREE.Vector3()) : S.position.clone();
-    const v0 = S.velocity.clone().addScaledVector(new THREE.Vector3(0, -1, 0).applyQuaternion(S.quaternion), BOMB_EJECT);
+    const p0 = st ? st.node.getWorldPosition(_ccipP0) : _ccipP0.copy(S.position);
+    const v0 = _ccipV0.copy(S.velocity).addScaledVector(_ccipDown.set(0, -1, 0).applyQuaternion(S.quaternion), BOMB_EJECT);
     const hit = solveImpact(p0, v0);
     C.ccip = hit ? hit.p : null; C.ccipTof = hit ? hit.t : 0;
     // CCRP: with a surface target designated, steer the impact point onto it along
     // track; release when the along-track miss crosses zero (cue bar meets the FPV).
     autoGroundTarget();
     const g = C.groundTgt;
-    const vh = new THREE.Vector2(S.velocity.x, S.velocity.z), gs = vh.length();
+    const gs = Math.hypot(S.velocity.x, S.velocity.z);
     if (!g || !hit || gs < 40) { C.ccrp = null; C.ccrpArmed = false; ccrpPrev = null; return; }
-    vh.divideScalar(gs);
+    const vhx = S.velocity.x / gs, vhz = S.velocity.z / gs;
     // Moving targets (the destroyer) are led by the bomb's time of fall.
     const lead = g.vel ? hit.t : 0;
     const dx = g.pos.x + (g.vel ? g.vel.x * lead : 0) - hit.p.x, dz = g.pos.z + (g.vel ? g.vel.z * lead : 0) - hit.p.z;
-    const along = dx * vh.x + dz * vh.y, cross = dx * -vh.y + dz * vh.x;
-    C.ccrp = { along, cross, ttr: along / gs, tgt: g, tof: hit.t, range: Math.hypot(g.pos.x - S.position.x, g.pos.z - S.position.z) };
+    const along = dx * vhx + dz * vhz, cross = dx * -vhz + dz * vhx;
+    _ccrpPack.along = along; _ccrpPack.cross = cross; _ccrpPack.ttr = along / gs;
+    _ccrpPack.tgt = g; _ccrpPack.tof = hit.t;
+    _ccrpPack.range = Math.hypot(g.pos.x - S.position.x, g.pos.z - S.position.z);
+    C.ccrp = _ccrpPack;
     if (C.ccrpArmed && ccrpPrev !== null && ccrpPrev > 0 && along <= 0) {
       if (Math.abs(cross) < 60) {
         if (dropBomb()) { C.ccrpRelease = { along: +along.toFixed(1), cross: +cross.toFixed(1), tgt: g.label }; say('CCRP RELEASE — ' + g.label, 1.4); }
@@ -4178,7 +4186,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     ccrpPrev = along;
   }
   let ccrpPrev = null;
-  const _nose = new THREE.Vector3(), _dq = new THREE.Quaternion(), _id = new THREE.Quaternion();
+  const _nose = new THREE.Vector3(), _dq = new THREE.Quaternion(), _id = new THREE.Quaternion(), _bombVel = new THREE.Vector3(), _ringX = new THREE.Vector3(1, 0, 0);
   function updateBombs(dt) {
     for (let i = liveBombs.length - 1; i >= 0; i--) {
       const b = liveBombs[i];
@@ -4195,12 +4203,12 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
       b.vel.copy(b.v0).setY(b.v0.y - G0 * b.t);
       // Weathervane: the nose follows the velocity vector down the arc.
       _nose.set(0, 0, -1).applyQuaternion(b.obj.quaternion);
-      _dq.setFromUnitVectors(_nose, b.vel.clone().normalize());
+      _dq.setFromUnitVectors(_nose, _bombVel.copy(b.vel).normalize());
       b.obj.quaternion.premultiply(_id.identity().slerp(_dq, Math.min(1, dt * 1.6)));
       const pos = b.obj.position, g = groundLevel(pos.x, pos.z);
       if (pos.y <= g) {
         pos.y = g;
-        detonateBomb(pos.clone(), terrainHeight(pos.x, pos.z) < 0);
+        detonateBomb(pos, terrainHeight(pos.x, pos.z) < 0);
         lastImpact = { name: b.name, p: pos.clone(), t: +b.t.toFixed(2) };
         scene.remove(b.obj);
         liveBombs.splice(i, 1);
@@ -4220,7 +4228,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     ring.r.position.copy(pos).setY(pos.y + (air ? 0 : 1.5)); ring.t = 0; ring.water = !air && color === 0xdff4ff; ring.r.visible = true;
     ring.r.material.color.set(color);
     ring.air = !!air;
-    if (air) ring.r.quaternion.copy(camera.quaternion).multiply(_q.setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2));
+    if (air) ring.r.quaternion.copy(camera.quaternion).multiply(_q.setFromAxisAngle(_ringX, Math.PI / 2));
     else ring.r.quaternion.identity();
     return ring;
   }
@@ -5487,7 +5495,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
       if (!t.aaOff && t.samMount !== false && t.samCD <= 0 && dist < 7500 && S.position.y > 260) {
         t.samCD = t.staged ? SHIP_SAM_CD : 16 + rand() * 8;
         mountWorld(t, t.sams[Math.floor(rand() * t.sams.length)], _fp);
-        if (!occluded(_fp, S.position) && !surfaceSAM(_fp.clone(), t.kind)) t.samCD = 2 + rand() * 2;   // director said wait
+        if (!occluded(_fp, S.position) && !surfaceSAM(_fp, t.kind)) t.samCD = 2 + rand() * 2;   // director said wait
       }
     }
     // Locking a ship with the seeker provokes the whole group.
@@ -5558,7 +5566,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
         t.samCD = (t.samCD ?? 8 + rand() * 8) - dt;
         if (fire_ok && t.samCD <= 0 && dist < 8000 && S.position.y > 260) {
           t.samCD = 18 + rand() * 8;
-          if (!occluded(_fp.copy(t.pos).setY(t.pos.y + 6), S.position) && !surfaceSAM(_fp.clone(), t.label)) t.samCD = 2 + rand() * 2;
+          if (!occluded(_fp.copy(t.pos).setY(t.pos.y + 6), S.position) && !surfaceSAM(_fp, t.label)) t.samCD = 2 + rand() * 2;
         }
       }
     }
@@ -6168,7 +6176,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
           const zone = hitZone(e, _hl.copy(cp).sub(e.pos).applyQuaternion(_qi.copy(e.quat).invert()));
           if (DBG_HITS && e.id === 0 && DBG_HITS.length < 12) DBG_HITS.push((zone || '-') + '@' + _hl.toArray().map(v => v.toFixed(1)).join('/'));
           if (!zone) continue;                                      // through the empty part of the envelope
-          hitEnemy(e, zone, cp.clone(), b.v);
+          hitEnemy(e, zone, cp, b.v);
           return true;
         }
       }

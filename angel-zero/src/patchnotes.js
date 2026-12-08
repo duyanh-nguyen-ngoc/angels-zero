@@ -3,6 +3,12 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.55', title: 'CODE HEALTH & FRAME-STABILITY TUNING', bullets: [
+    'Eliminated per-frame allocations in bomb CCIP/CCRP solutions, bomb weathervaning, debris rotation, and missile seeker wander by reusing preallocated scratch objects.',
+    'Added the missing logarithmic-depth chunks to the env-bake, heat-shimmer, mirage, Mach-cone, canopy-distortion and blast-shockwave shaders so depth stays correct on the HDR composer path.',
+    'Cached the HUD mist and canopy moisture-film gradients, pooled canopy mist streaks, and fixed a Terrarium pixel-readback performance flag in Free Flight.',
+    'Carrier openings now reset the hangar elevator, taxi progress, catapult steam and jet blast deflector cleanly on every sortie restart.'
+  ] },
   { version: 'v1.2.54', title: 'GLASS COCKPIT, CONTOUR MAP HUD & CARRIER HANGAR LAUNCH', bullets: [
     'Upgraded F-22A cockpit MFDs with cyan HSI compass rose, blue/orange ADI, top-down status planform, dual circular F119 engine gauges, glareshield annunciator pills, and lower attitude wireframe.',
     'Added first-person curved canopy HUD arcs (fuel, AoA/Mach/G, climb/throttle dial, airbrake, wing/flap schematic) and upgraded the bottom-left radar into a cyan coastline/contour tactical map tablet with forward FOV cone.',

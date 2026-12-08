@@ -912,7 +912,7 @@ export function createFreeFlight(THREE, scene, envTex = null) {
     const c = document.createElement('canvas');
     c.width = 256;
     c.height = 256;
-    const ctx = c.getContext('2d');
+    const ctx = c.getContext('2d', { willReadFrequently: true });   // read back below
     ctx.drawImage(img, 0, 0, 256, 256);
     const data = ctx.getImageData(0, 0, 256, 256).data;
     const grid = new Float32Array(GRID_N * GRID_N);

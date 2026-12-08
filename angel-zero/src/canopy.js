@@ -23,13 +23,22 @@ export function createCanopyFX() {
   addEventListener('resize', resize);
 
   const drops = [], streaks = [], rivulets = [];
+  const streakPool = Array.from({ length: 80 }, () => ({ on: false, a: 0, r: 0, v: 0, len: 0, age: 0, life: 0 }));
+  let filmGrad = null, filmKey = -1;
   let rainLvl = 0;
   let wet = 0, mistAcc = 0, painted = false;
   const rand = Math.random;
 
   function spawnStreak() {
-    const a = rand() * Math.PI * 2;
-    streaks.push({ a, r: 0.55 + rand() * 0.3, v: 1.6 + rand() * 1.6, len: 0.08 + rand() * 0.12, age: 0, life: 0.35 + rand() * 0.3 });
+    for (let i = 0; i < streakPool.length; i++) {
+      const q = streakPool[i];
+      if (q.on) continue;
+      q.on = true;
+      q.a = rand() * Math.PI * 2; q.r = 0.55 + rand() * 0.3; q.v = 1.6 + rand() * 1.6;
+      q.len = 0.08 + rand() * 0.12; q.age = 0; q.life = 0.35 + rand() * 0.3;
+      streaks.push(q);
+      return;
+    }
   }
 
   // density: player-in-cloud 0..1; speed m/s; fp: cockpit view; rain 0..1 at the jet.
@@ -45,7 +54,9 @@ export function createCanopyFX() {
     if (fp) {
       // Cockpit: droplets / rivulets now live on the 3D canopy glass (src/canopyglass.js);
       // this overlay only keeps the faint moisture film.
-      drops.length = 0; rivulets.length = 0; streaks.length = 0;
+      drops.length = 0; rivulets.length = 0;
+      for (const q of streaks) q.on = false;
+      streaks.length = 0;
     } else {
       drops.length = 0; rivulets.length = 0;
       mistAcc += dt * 90 * density * sp;
@@ -59,10 +70,16 @@ export function createCanopyFX() {
     ctx.clearRect(0, 0, W, H);
     const cx = W / 2, cy = H * 0.5, R = Math.max(W, H) * 0.62;
     if (fp) {
-      // Moisture film: faint cool haze, heavier toward the canopy edges.
-      const g = ctx.createRadialGradient(cx, cy, R * 0.2, cx, cy, R);
-      g.addColorStop(0, `rgba(215,228,238,${0.03 * wet})`); g.addColorStop(1, `rgba(200,215,228,${0.16 * wet})`);
-      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      // Moisture film: faint cool haze, heavier toward the edges (cached gradient).
+      const key = W * 65536 + H;
+      if (!filmGrad || filmKey !== key) {
+        filmKey = key;
+        filmGrad = ctx.createRadialGradient(cx, cy, R * 0.2, cx, cy, R);
+        filmGrad.addColorStop(0, 'rgba(215,228,238,0.1875)'); filmGrad.addColorStop(1, 'rgba(200,215,228,1)');
+      }
+      ctx.save(); ctx.globalAlpha = 0.16 * wet;
+      ctx.fillStyle = filmGrad; ctx.fillRect(0, 0, W, H);
+      ctx.restore();
       for (let i = drops.length - 1; i >= 0; i--) {
         const d = drops[i];
         d.age += dt;
@@ -111,7 +128,7 @@ export function createCanopyFX() {
       for (let i = streaks.length - 1; i >= 0; i--) {
         const q = streaks[i];
         q.age += dt;
-        if (q.age > q.life) { streaks.splice(i, 1); continue; }
+        if (q.age > q.life) { q.on = false; streaks.splice(i, 1); continue; }
         q.r += q.v * sp * dt;
         const a = Math.sin(Math.PI * q.age / q.life) * 0.28 * Math.min(1, wet * 1.5);
         const r0 = q.r * R, r1 = (q.r + q.len) * R;
