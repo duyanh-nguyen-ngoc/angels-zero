@@ -23,6 +23,11 @@ export const GEAR_UNITS = {
     nose: { x: 0, y: -1.75, z: -5.54, L: 0.89, r: 0.26, w: 0.2, twin: false, axis: 'x', angle: 1.62, doorSide: 1 },
     mainL: { x: -1.52, y: -1.75, z: 0.7, L: 0.83, r: 0.32, w: 0.28, twin: false, axis: 'xz', angle: 1.55, doorSide: -1 },
     mainR: { x: 1.52, y: -1.75, z: 0.7, L: 0.83, r: 0.32, w: 0.28, twin: false, axis: 'xz', angle: 1.55, doorSide: 1 }
+  },
+  EF2: {
+    nose: { x: 0, y: -1.75, z: -5.54, L: 0.89, r: 0.26, w: 0.2, twin: false, axis: 'x', angle: 1.62, doorSide: 1 },
+    mainL: { x: -1.52, y: -1.75, z: 0.7, L: 0.83, r: 0.32, w: 0.28, twin: false, axis: 'xz', angle: 1.55, doorSide: -1 },
+    mainR: { x: 1.52, y: -1.75, z: 0.7, L: 0.83, r: 0.32, w: 0.28, twin: false, axis: 'xz', angle: 1.55, doorSide: 1 }
   }
 };
 // Point the shared ground-contact table (read by the flight / ground physics) at

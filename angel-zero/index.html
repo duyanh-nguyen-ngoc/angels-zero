@@ -35,26 +35,26 @@
 <link rel="modulepreload" href="./src/drones.js?v=5887898c" />
 <link rel="modulepreload" href="./src/eject.js?v=956f2679" />
 <link rel="modulepreload" href="./src/erosion.js?v=710646bd" />
-<link rel="modulepreload" href="./src/flight.js?v=af8b0b48" />
+<link rel="modulepreload" href="./src/flight.js?v=fd4be625" />
 <link rel="modulepreload" href="./src/freeflight.js?v=93488a16" />
 <link rel="modulepreload" href="./src/freelook.js?v=cc9a66c2" />
-<link rel="modulepreload" href="./src/gear.js?v=6decdf2b" />
+<link rel="modulepreload" href="./src/gear.js?v=ec79cd3f" />
 <link rel="modulepreload" href="./src/geography.js?v=6e5a7d28" />
 <link rel="modulepreload" href="./src/gforce.js?v=c7f53b6d" />
 <link rel="modulepreload" href="./src/gforceShader.js?v=e062e666" />
 <link rel="modulepreload" href="./src/gorgesites.js?v=4caeb8d7" />
 <link rel="modulepreload" href="./src/headlook.js?v=e613ab26" />
-<link rel="modulepreload" href="./src/hud.js?v=35ad73f5" />
+<link rel="modulepreload" href="./src/hud.js?v=0290b279" />
 <link rel="modulepreload" href="./src/input_ext.js?v=26ef7592" />
 <link rel="modulepreload" href="./src/leaderboard.js?v=e16399c7" />
-<link rel="modulepreload" href="./src/livery.js?v=aa0191b6" />
-<link rel="modulepreload" href="./src/loadout.js?v=50e8bb23" />
+<link rel="modulepreload" href="./src/livery.js?v=7a7ee07e" />
+<link rel="modulepreload" href="./src/loadout.js?v=c49b456e" />
 <link rel="modulepreload" href="./src/maps.js?v=50cb4b9b" />
 <link rel="modulepreload" href="./src/missions.js?v=85df9de9" />
 <link rel="modulepreload" href="./src/noise.js?v=6d065a5a" />
 <link rel="modulepreload" href="./src/nvg.js?v=06217c70" />
 <link rel="modulepreload" href="./src/ocean.js?v=abe9f30b" />
-<link rel="modulepreload" href="./src/patchnotes.js?v=f8dd7e28" />
+<link rel="modulepreload" href="./src/patchnotes.js?v=38b1d689" />
 <link rel="modulepreload" href="./src/profile.js?v=c94b37d6" />
 <link rel="modulepreload" href="./src/profile_sync.js?v=feca3eb4" />
 <link rel="modulepreload" href="./src/radio.js?v=8d5eff09" />
@@ -68,7 +68,7 @@
 <link rel="modulepreload" href="./src/training.js?v=09136de6" />
 <link rel="modulepreload" href="./src/ui_radio.js?v=cb2912af" />
 <link rel="modulepreload" href="./src/ui_social.js?v=e5bb9afe" />
-<link rel="modulepreload" href="./src/vfx.js?v=2243fe15" />
+<link rel="modulepreload" href="./src/vfx.js?v=817a433d" />
 <link rel="modulepreload" href="./src/weather.js?v=1c9fbbb2" />
 <link rel="modulepreload" href="./src/wetdeck.js?v=287119cf" />
 <link rel="modulepreload" href="./src/wingmen.js?v=5fdcf826" />
@@ -79,11 +79,11 @@
   var q = new URLSearchParams(location.search);
   var dbg = q.has('debug');
   var ac = dbg ? q.get('aircraft') : null;
-  if (ac !== 'F15C' && ac !== 'F22A') {
+  if (ac !== 'F15C' && ac !== 'F22A' && ac !== 'EF2') {
     try { ac = localStorage.getItem('angelsZero_aircraft'); } catch (e) { ac = null; }
   }
-  if (ac !== 'F15C' && ac !== 'F22A') ac = 'F15C';
-  var glbUrl = ac === 'F22A' ? 'assets/angels_zero_f22.glb?v=fa7c479b' : 'assets/angels_zero_jet.glb?v=7be10d8e';
+  if (ac !== 'F15C' && ac !== 'F22A' && ac !== 'EF2') ac = 'F15C';
+  var glbUrl = ac === 'F15C' ? 'assets/angels_zero_jet.glb?v=7be10d8e' : 'assets/angels_zero_f22.glb?v=fa7c479b';
   var boot = window.__azBoot = { ac: ac, glbUrl: glbUrl, loaded: 0, total: 0, onProgress: null, airframe: null, terrain: null };
   boot.airframe = fetch(glbUrl).then(function (r) {
     if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -279,6 +279,7 @@
       <button class="sbRow" data-k="restart" type="button" hidden><span class="sbLabel">RESTART</span><span class="sbValue"></span></button>
       <button class="sbRow" data-k="mission" type="button"><span class="sbLabel">MISSION</span><span class="sbValue" id="sbMissionVal"></span></button>
       <button class="sbRow" data-k="aircraft" type="button"><span class="sbLabel">AIRCRAFT</span><span class="sbValue" id="sbAircraftVal"></span></button>
+      <button class="sbRow" data-k="loadout" type="button"><span class="sbLabel">LOADOUT</span><span class="sbValue" id="sbLoadoutVal"></span></button>
       <button class="sbRow" data-k="ffcity" type="button" id="sbFfCityRow" hidden><span class="sbLabel">LOCATION</span><span class="sbValue" id="sbFfCityVal"></span></button>
       <div id="ffSearchRow" hidden><input id="ffCityInput" type="text" placeholder="SEARCH ANY CITY OR AIRPORT (e.g. PARIS, RJTT, DUBAI)..." autocomplete="off" spellcheck="false" /><button id="ffCityGo" type="button">[ FLY HERE ]</button></div>
        <button class="sbRow" data-k="role" type="button"><span class="sbLabel">WINGMAN ROLES</span><span class="sbValue" id="sbRoleVal"></span></button>
@@ -443,22 +444,22 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // Bump the ?v= build tag on every release so CDN edges never mix module versions.
-import { createVFX } from './src/vfx.js?v=2243fe15';
+import { createVFX } from './src/vfx.js?v=817a433d';
 import { createAmbient } from './src/ambient.js?v=32db901e';
 import { createStormFX } from './src/stormfx.js?v=9eef61d7';
 import { createWetDeck } from './src/wetdeck.js?v=287119cf';
 import { createBlastFX } from './src/blastfx.js?v=82413e46';
-import { createHUD } from './src/hud.js?v=35ad73f5';
-import { createCockpit3D } from './src/cockpit3d.js?v=1c14249e';
+import { createHUD } from './src/hud.js?v=0290b279';
+import { createCockpit3D } from './src/cockpit3d.js?v=1d7af3e1';
 import { createCockpitF22 } from './src/cockpit_f22.js?v=4796516a';
-import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=feff9903';
+import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=df6d482e';
 import { createEjection } from './src/eject.js?v=956f2679';
 import { createAudio } from './src/audio.js?v=d0855fb2';
 import { createYouTubeMusic } from './src/ytmusic.js?v=4f50a174';
 import { createRadio } from './src/radio.js?v=8d5eff09';
 import { createProfile, LIVERIES, liveryById, BW_KEY } from './src/profile.js?v=c94b37d6';
-import { createLivery } from './src/livery.js?v=aa0191b6';
-import { createGear, GEAR_H, GEAR_PTS, GEAR_UNITS, setGearPoints } from './src/gear.js?v=6decdf2b';
+import { createLivery } from './src/livery.js?v=7a7ee07e';
+import { createGear, GEAR_H, GEAR_PTS, GEAR_UNITS, setGearPoints } from './src/gear.js?v=ec79cd3f';
 import { createAtmosphere, PRESETS } from './src/atmosphere.js?v=06320c89';
 import { createCanopyFX } from './src/canopy.js?v=8fd027fb';
 import { createNVG } from './src/nvg.js?v=06217c70';
@@ -474,8 +475,8 @@ import { createCarrierDeck } from './src/carrier_deck.js';
 import { createSocialUI } from './src/ui_social.js';
 import { createRadioUI } from './src/ui_radio.js';
 import { DIFFICULTY_PRESETS, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from './src/difficulty.js?v=99f3cb09';
-import { SPW, SQUADRON, MODES, ROLES, ROLE_LABELS, loadSPW, saveSPW, loadLivery, saveLivery, loadMode, saveMode, loadRoles, saveRoles } from './src/loadout.js?v=50e8bb23';
-import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=f8dd7e28';
+import { SPW, SQUADRON, MODES, ROLES, ROLE_LABELS, LOADOUTS, LOADOUT_ORDER, loadLoadout, saveLoadout, loadSPW, saveSPW, loadLivery, saveLivery, loadMode, saveMode, loadRoles, saveRoles } from './src/loadout.js?v=c49b456e';
+import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=38b1d689';
 import { RADIO_LINES, RADIO_BY_EVENT, RADIO_SPEAKERS, RADIO_HERO, RADIO_EVENTS } from './src/radioScript.js?v=2f05327f';
 import { createTelemetry, EV, EV_MAX } from './src/telemetry.js?v=5a0b684b';
 import { createRadioQueue } from './src/radioQueue.js?v=26851b63';
@@ -490,7 +491,7 @@ import { createTraining } from './src/training.js?v=09136de6';
 import { createInputExt } from './src/input_ext.js?v=26ef7592';
 import { createOcean } from './src/ocean.js?v=abe9f30b';
 import { createWingmenFlight } from './src/wingmen.js?v=5fdcf826';
-import { createFlightPhysics } from './src/flight.js?v=af8b0b48';
+import { createFlightPhysics } from './src/flight.js?v=fd4be625';
 import { createGForce } from './src/gforce.js?v=c7f53b6d';
 
 const Q = new URLSearchParams(location.search);
@@ -780,7 +781,14 @@ const AIRCRAFT = {
     livery: false, interiorMat: /^Cabin_black/i, bellyHideY: -1.97, tipY: [-1.6, -0.6],
     gMaxClean: 9.0, gMaxHeavy: 9.0, gMin: -3.0, headBox: { x: 0.06, yMin: -0.08, yMax: 0.04, zMin: -0.05, zMax: 0.07 },
     nav: { finL: [-3.19, 1.98, 3.57], finR: [3.19, 1.98, 3.57], belly: [0, -1.96, 1.2], dorsal: [0, -0.27, 1.0], bellyBeacon: [0, -1.96, -0.6] },
-    thrustDryK: 1.35, thrustAbK: 1.18, pitchK: 1.22, rollK: 1.15, dragK: 0.90, stallAoaAdd: 5, stealthK: 0.62, radarLockK: 1.35, tvc: true }
+    thrustDryK: 1.35, thrustAbK: 1.18, pitchK: 1.22, rollK: 1.15, dragK: 0.90, stallAoaAdd: 5, stealthK: 0.62, radarLockK: 1.35, tvc: true },
+  // 3rd airframe: thrust-vectoring canard strike-interceptor preset flying the stealth
+  // airframe with procedural canards + TV trim (added to the model below) and hotter aero.
+  EF2: { id: 'EF2', name: 'EF-2 VIPER // TV CANARD', short: 'EF-2', glb: 'assets/angels_zero_f22.glb?v=fa7c479b', eye: [0, -0.054, -7.334],
+    livery: false, interiorMat: /^Cabin_black/i, bellyHideY: -1.97, tipY: [-1.6, -0.6],
+    gMaxClean: 9.5, gMaxHeavy: 9.0, gMin: -3.0, headBox: { x: 0.06, yMin: -0.08, yMax: 0.04, zMin: -0.05, zMax: 0.07 },
+    nav: { finL: [-3.19, 1.98, 3.57], finR: [3.19, 1.98, 3.57], belly: [0, -1.96, 1.2], dorsal: [0, -0.27, 1.0], bellyBeacon: [0, -1.96, -0.6] },
+    thrustDryK: 1.28, thrustAbK: 1.26, pitchK: 1.38, rollK: 1.28, dragK: 0.95, stallAoaAdd: 9, stealthK: 0.7, radarLockK: 1.25, tvc: true }
 };
 const AIRCRAFT_KEY = 'angelsZero_aircraft';
 const selectedAircraft = (() => {
@@ -789,6 +797,15 @@ const selectedAircraft = (() => {
   return AIRCRAFT[id] ? id : 'F15C';
 })();
 const AC = AIRCRAFT[selectedAircraft];
+const AC_BASE = { ...AC };   // pristine aero for loadout drag/G re-derivation
+let selectedLoadout = (DEBUG && Q.has('loadout') && LOADOUTS[Q.get('loadout').toUpperCase()]) ? Q.get('loadout').toUpperCase() : loadLoadout();
+function applyLoadoutPreset() {
+  const p = LOADOUTS[selectedLoadout] || LOADOUTS.INTERCEPT;
+  AC.dragK = AC_BASE.dragK * p.dragK;
+  AC.gStructCap = p.gStructCap;
+  return p;
+}
+applyLoadoutPreset();
 setGearPoints(GEAR_UNITS[AC.id] || GEAR_UNITS.F15C);
 const EYE_F15 = new THREE.Vector3(0, 0.42, -4.75);
 const EYE = AC.eye ? new THREE.Vector3(AC.eye[0], AC.eye[1], AC.eye[2]) : EYE_F15.clone();
@@ -1216,6 +1233,11 @@ function resetAircraft() {
   if (DEBUG && Q.has('at') && Q.has('alt')) state.position.y = Number(Q.get('alt')) || SPAWN.y;   // ?alt= is an explicit override of the named spot's altitude
   if (DEBUG && Q.has('contrailalt')) state.position.y = 4000;                                      // contrail test spawn above 12,500 ft
   combatSys.resetPlayer();
+  { const lp = LOADOUTS[selectedLoadout];
+    if (lp && combat.mcfg && !combat.mcfg.freeFlight && !combat.mcfg.gunsOnly) {
+      combat.missiles = (combat.missiles || 0) + lp.mslAdd;
+      combat.bombs = (combat.bombs || 0) + lp.bombAdd;
+    } }
   if (damageFX) damageFX.reset();
   state.cloudIce = DEBUG && Q.has('ice') ? THREE.MathUtils.clamp(Number(Q.get('ice')) || 0, 0, 1) : 0;
   iceCaution = false; iceForcedCloud = false;
@@ -4276,6 +4298,8 @@ function updateCameraAndVisuals(dt, now) {
     _surfOpts.active = flightMode === 'FLY' || appMode === 'MENU';
     surfaces.update(dt, _surfOpts);
     combat.bayOpen = surfaces.bayOpen || 0;
+    // EF-2 canards deflect with pitch demand; TV wedges trim with AoA.
+    for (let ci = 0; ci < ef2Canards.length; ci++) ef2Canards[ci].rotation.x = -state.ctl.pitch * 0.38 - _surfOpts.alpha * 0.35;
   }
   if (landingGear) landingGear.pose(state.gear, state.onGround ? state.groundSpeed : 0, dt);
   if (DEBUG_OVERVIEW) {                                // test hook: ?overview[=height] top-down map camera
@@ -5100,7 +5124,7 @@ const cockpitOpts = { scene, camera, renderer, sunLight, sunDir: SUN_DIR, envTex
   missiles, STALL_AOA, debug: DEBUG, getEnemies: () => combatSys.enemies,
   getWingmen: () => wingmen, getStrikeTargets: () => combatSys.strikeTargets,
   isAutoLook: () => autoLookOn, isFreeLookActive: () => freeLook.active || pad.held || pad.k > 0.02, getAimLockK };
-const cockpit = AC.id === 'F22A' ? createCockpitF22(THREE, cockpitOpts) : createCockpit3D(THREE, cockpitOpts);
+const cockpit = AC.id !== 'F15C' ? createCockpitF22(THREE, cockpitOpts) : createCockpit3D(THREE, cockpitOpts);
 cockpit.setFreeLook(freeLook.view);
 if (DEBUG && Q.has('mfdpage')) {
   const p = ((Number(Q.get('mfdpage')) || 0) % 3 + 3) % 3;
@@ -5108,6 +5132,51 @@ if (DEBUG && Q.has('mfdpage')) {
   combat.mfdT = performance.now(); combat.mfdLabel = MFD_PAGES[p];
 }
 const canopyGlass = createCanopyGlass(THREE, { parent: cockpit.rig, sunDir: SUN_DIR, fogColor: scene.fog.color, distortScene: nvg.distortScene });
+// Clickable cockpit controls: one preallocated raycaster; a hit on an MFD screen, gear
+// handle, canopy lever, battery or master-arm zone acts and swallows that click (no gunfire).
+const ckRay = new THREE.Raycaster(), ckNDC = new THREE.Vector2();
+let ckConsumedAt = -1;
+function ckResolveAction(obj) {
+  let o = obj;
+  for (let d = 0; d < 8 && o; d++, o = o.parent) {
+    const n = o.name || '';
+    if (/Screen_|MFD|UFD|VSD|TEWS|HSI/i.test(n)) return 'screen';
+    if (/Gear_Handle|GearHandle/i.test(n)) return 'gear';
+    if (/Canopy/i.test(n)) return 'canopy';
+    if (/Batt/i.test(n)) return 'battery';
+    if (/MasterArm|Master_Arm/i.test(n)) return 'master';
+  }
+  return '';
+}
+function ckDoAction(act) {
+  if (audio && audio.switchClick) audio.switchClick();
+  if (act === 'screen') {
+    mfdPage = (mfdPage + 1) % 3; cockpit.setMfdPage(mfdPage);
+    combat.mfdT = performance.now(); combat.mfdLabel = MFD_PAGES[mfdPage];
+  } else if (act === 'gear') toggleGear();
+  else if (act === 'canopy') {
+    coldStart.canopyClosed = !coldStart.canopyClosed;
+    if (coldStart.canopyClosed) { if (audio.canopyClose) audio.canopyClose(); }
+    else if (audio.canopyOpen) audio.canopyOpen();
+  } else if (act === 'battery') coldStart.batt = !coldStart.batt;
+  else if (act === 'master') combat.masterArm = combat.masterArm === false;
+}
+function ckPick(e) {
+  if (e.button !== 0 || appMode !== 'PLAY' || !firstPerson || uiModal || !cockpit.active) return false;
+  ckNDC.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ckRay.setFromCamera(ckNDC, camera);
+  ckRay.far = 6;
+  const hits = ckRay.intersectObject(cockpit.rig, true);
+  if (!hits.length) return false;
+  const act = ckResolveAction(hits[0].object);
+  if (!act) return false;
+  ckDoAction(act);
+  return true;
+}
+addEventListener('pointerdown', e => { if (ckPick(e)) { ckConsumedAt = performance.now(); e.preventDefault(); e.stopPropagation(); } }, true);
+addEventListener('mousedown', e => {
+  if (ckConsumedAt > 0 && performance.now() - ckConsumedAt < 80) { ckConsumedAt = -1; e.preventDefault(); e.stopPropagation(); }
+}, true);
 if (DEBUG && Q.has('noglass')) canopyGlass.glass.visible = false;     // A/B check of the 3D canopy glass
 audio.setVWSLog(DEBUG);
 if (window.__vwsMode) {
@@ -5132,7 +5201,8 @@ const hud = createHUD(THREE, {
   getStrikeTargets: () => combatSys.strikeTargets,
   getWeakTargets: () => combatSys.weakTargets,
   getShortcut: () => combatSys.sc, getESM: () => combatSys.esm,
-  getLook: out => { out.active = firstPerson && freeLook.active; out.offBore = Math.acos(THREE.MathUtils.clamp(-_jlDir.z, -1, 1)); out.yaw = freeLook.view.yaw; out.pitch = freeLook.view.pitch; out.x = _jlWorld.x; out.y = _jlWorld.y; out.z = _jlWorld.z; return out; },
+  getLook: out => { const hl = cockpit && cockpit.headLook ? Math.hypot(cockpit.headLook.yaw || 0, cockpit.headLook.pitch || 0) : 0;
+    out.active = firstPerson && (freeLook.active || hl > 6 * Math.PI / 180); out.offBore = Math.acos(THREE.MathUtils.clamp(-_jlDir.z, -1, 1)); out.yaw = freeLook.view.yaw; out.pitch = freeLook.view.pitch; out.x = _jlWorld.x; out.y = _jlWorld.y; out.z = _jlWorld.z; return out; },
   getPad: () => pad, getPunch: punchValue, getRadarZoom: () => [4000, 10000, 25000][hud.radarZoom], getRadarPulse: () => hud.radarPulseT,
   getPrimary: () => combatSys.primaryTargets(),
   getCat: () => cat, getCatArmT: () => CAT_ARM_T, getCatMounted: () => !!(combat.ally && combat.ally.glbMounted),
@@ -5445,7 +5515,22 @@ async function onAirframeGltf(gltf) {
   if (combat.ally && carrierDeck) carrierDeck.mount(combat.ally);
   applyCarrierDebugPose();
   model.updateMatrixWorld(true);
-  surfaces = createSurfaces(THREE, model, { isF22: AC.id === 'F22A' });              // Ctrl_* hinges + Nozzle_L/R + F-22A bays (after the fleet clone)
+  surfaces = createSurfaces(THREE, model, { isF22: AC.id !== 'F15C' });              // Ctrl_* hinges + Nozzle_L/R + F-22A bays (after the fleet clone)
+  // EF-2: procedural foreplane canards + thrust-vector trim wedges on the stealth airframe.
+  if (AC.id === 'EF2') {
+    const canMat = new THREE.MeshStandardMaterial({ color: 0x3a4149, roughness: 0.5, metalness: 0.35 });
+    for (const sx of [-1, 1]) {
+      const cg = new THREE.Group(); cg.name = sx < 0 ? 'Canard_L' : 'Canard_R';
+      cg.position.set(sx * 1.15, -0.35, -4.6);
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.06, 0.85), canMat);
+      blade.position.x = sx * 0.75; blade.rotation.z = sx * -0.06;
+      cg.add(blade); model.add(cg); ef2Canards.push(cg);
+      const wedge = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.3, 0.8), canMat);
+      wedge.name = sx < 0 ? 'TV_L' : 'TV_R';
+      wedge.position.set(sx * 0.85, -0.28, 3.55); wedge.rotation.x = 0.12;
+      model.add(wedge);
+    }
+  }
   landingGear = createGear(THREE, model, GEAR_UNITS[AC.id] || GEAR_UNITS.F15C);   // procedural tricycle gear (after the fleet clone)
   landingGear.pose(1, 0, 0);
   const jetPos = jet.position.clone(); jet.position.set(0, 0, 0); jet.updateMatrixWorld(true);
@@ -6095,7 +6180,7 @@ let lastTime = performance.now(), simTime = 0;
 const FREEZE = Q.has('freeze');
 let DEBUG_FIRE = DEBUG && Q.has('fire');
 const DEBUG_HOLD = DEBUG && Q.has('hold') ? Q.get('hold').split(',') : null;
-let surfaces = null, landingGear = null;
+let surfaces = null, landingGear = null, ef2Canards = [];
 const RWY_X = () => world.runway.x;
 const DEBUG_OVERVIEW = DEBUG && Q.has('overview') ? (Number(Q.get('overview')) || 22000) : 0;
 const DEBUG_BANDCAM = DEBUG && Q.has('bandcam') ? Q.get('bandcam').split(',').map(Number) : null;
@@ -6440,6 +6525,7 @@ function syncSBMenu(paused) {
   sbMenuEl.querySelector('[data-k="restart"]').hidden = !isPause;
   document.getElementById('sbMissionVal').textContent = mission().title;
   document.getElementById('sbAircraftVal').textContent = AC.name;
+  document.getElementById('sbLoadoutVal').textContent = LOADOUTS[selectedLoadout].label + ' // ' + LOADOUTS[selectedLoadout].gStructCap.toFixed(1) + 'G';
   sbMenuEl.querySelector('[data-k="aircraft"]').hidden = isPause;          // swapping airframes mid-sortie needs a reload
   sbMenuEl.querySelector('[data-k="liv"]').hidden = !AC.livery;
   for (const el of document.querySelectorAll('#flightRoster .rosterSub')) el.textContent = AC.short;
@@ -6482,6 +6568,14 @@ function sbAction(k, dir) {
       const u = new URL(location.href); u.searchParams.delete('aircraft');   // a debug override must not pin the old jet
       location.replace(u.toString());
       return;
+    }
+    case 'loadout': {
+      audio.menuCycle(d);
+      const li = LOADOUT_ORDER.indexOf(selectedLoadout);
+      selectedLoadout = LOADOUT_ORDER[(li + d + LOADOUT_ORDER.length) % LOADOUT_ORDER.length];
+      saveLoadout(selectedLoadout); applyLoadoutPreset();
+      document.getElementById('sbLoadoutVal').textContent = LOADOUTS[selectedLoadout].label;
+      break;
     }
     case 'ffcity': {
       audio.menuCycle(d);

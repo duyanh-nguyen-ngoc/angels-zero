@@ -13,7 +13,20 @@ export const SPW = {
   QAAM: { wpn: 'QAAM', label: 'QAAM', hud: 'QAAM' }
 };
 
+export const LOADOUT_KEY = 'angelsZero_loadout';
+// Pre-sortie ordnance presets: extra stores on top of the mission fit, plus real
+// mass / drag / structural-G effects (index applies massExtra + AC.dragK/gStructCap).
+export const LOADOUTS = {
+  INTERCEPT: { id: 'INTERCEPT', label: 'INTERCEPT', mslAdd: 2, bombAdd: 0, massExtra: 170, dragK: 1.0, gStructCap: 9.0 },
+  SEAD: { id: 'SEAD', label: 'SEAD / ANTI-SHIP', mslAdd: 0, bombAdd: 2, massExtra: 460, dragK: 1.06, gStructCap: 8.0 },
+  PRECISION: { id: 'PRECISION', label: 'PRECISION STRIKE', mslAdd: 0, bombAdd: 4, massExtra: 920, dragK: 1.12, gStructCap: 7.0 }
+};
+export const LOADOUT_ORDER = ['INTERCEPT', 'SEAD', 'PRECISION'];
+export const loadLoadout = () => read(LOADOUT_KEY, 'INTERCEPT', v => Object.prototype.hasOwnProperty.call(LOADOUTS, v));
+export const saveLoadout = id => write(LOADOUT_KEY, Object.prototype.hasOwnProperty.call(LOADOUTS, id) ? id : 'INTERCEPT');
+
 export const SQUADRON = {
+  VIPER: { body: '#3a4149', trim: '#b3192d', accent: '#d7dde6', rough: 0.5 },
   GHOST: { body: '#7e8792', trim: '#5b636d', rough: 0.6 },
   ARCTIC: { body: '#e3e8ec', trim: '#8c96a0', splinter: ['#e3e8ec', '#b9c2ca', '#8c96a0'], rough: 0.55 },
   GRIMDARK: { body: '#15181d', trim: '#2b3038', rough: 0.85, emblem: 'DICE32' },

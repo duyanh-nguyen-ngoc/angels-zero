@@ -213,7 +213,8 @@ function updatePhysics(dt) {
   // the demand below the 24 deg stall (max 23 deg) and smoothly tapers the
   // nose-up authority from 20 to 26 deg, so hard high-speed turns hold a steady,
   // planted high-alpha carve instead of crossing into a stall / recovery loop.
-  const gMax = psmActive ? 12 : Math.min(gsys.state.maxStructuralG, state.highG ? 9.0 : 7.5);   // stores reduce the FCS limit; PSM stays unlimited
+  const structCap = AC.gStructCap || 9.0;   // loadout structural limit (7.0-9.0 G)
+  const gMax = psmActive ? 12 : Math.min(gsys.state.maxStructuralG, Math.min(state.highG ? 9.0 : 7.5, structCap));   // stores reduce the FCS limit; PSM stays unlimited
   let nCmd = pitchIn >= 0 ? 1 + pitchIn * (gMax - 1) : 1 + pitchIn * 3.0;    // push to -2 G
   if (roll.left > 0) nCmd = Math.max(nCmd, 2.2);                         // scripted barrel roll keeps a pull on
   nCmd *= pilotK;

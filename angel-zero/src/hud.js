@@ -6,7 +6,7 @@
 // clipped to the 3D combiner glass. Square tactical radar (bottom-left), stores
 // list + F-15C silhouette with per-pylon AIM-9 reload icons (bottom-right),
 // open-corner target brackets, edge pointers, minimal top-left telemetry.
-import { SPW } from './loadout.js?v=50e8bb23';
+import { SPW } from './loadout.js?v=c49b456e';
 import { GORGE_SC_X, GORGE_SC_ZA, GORGE_SC_FLOOR_Y } from './maps.js?v=50cb4b9b';
 
 export function createHUD(THREE, A) {
@@ -1532,8 +1532,11 @@ export function createHUD(THREE, A) {
     ctx.save();
     ctx.font = f(11, true); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.strokeStyle = '#00ff66'; ctx.fillStyle = '#00ff66'; ctx.lineWidth = 1; noGlow(ctx);
-    // Helmet reticle: 90 px ring + centre pip.
+    // Helmet reticle: 90 px ring + centre pip, plus the 60° off-boresight lock ring.
     ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+    ctx.save(); ctx.setLineDash([5, 4]); ctx.globalAlpha = 0.75;
+    ctx.beginPath(); ctx.arc(cx, cy, R * 1.6, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    ctx.fillText('60°', cx, cy - R * 1.6 - 10);
     ctx.beginPath(); ctx.moveTo(cx - 5, cy); ctx.lineTo(cx + 5, cy); ctx.moveTo(cx, cy - 5); ctx.lineTo(cx, cy + 5); ctx.stroke();
     // Flanks: KCAS left, altitude right.
     ctx.textAlign = 'left'; ctx.fillText('KCAS ' + Math.round(S.speed * 1.94384), cx - R - 92, cy);
@@ -1551,12 +1554,14 @@ export function createHUD(THREE, A) {
     }
     const ob = LOOKV.offBore * 180 / Math.PI;
     ctx.fillText('OB ' + Math.round(ob) + '°', cx, cy + R + 18);
-    // Targets inside the helmet circle.
+    // Targets inside the 60° helmet circle (dimmer in the outer QAAM/AIM-9X band).
     const list = A.getTargets ? A.getTargets() : A.getEnemies();
     for (const e of list) {
       if (!e || !e.alive || !e.pos) continue;
       const p = droneScreen(e.pos);
-      if (!p.ok || Math.hypot(p.x - cx, p.y - cy) > R) continue;
+      const pd = Math.hypot(p.x - cx, p.y - cy);
+      if (!p.ok || pd > R * 1.6) continue;
+      ctx.save(); ctx.globalAlpha = pd > R ? 0.55 : 1;
       const locked = C.designated === e && C.lockState === 'LOCK';
       const tracking = C.designated === e;
       const sz = tracking && !locked ? 8 - 5 * (C.lockProgress || 0) : 6;
@@ -1568,8 +1573,9 @@ export function createHUD(THREE, A) {
       ctx.closePath();
       if (locked) ctx.fill(); else ctx.stroke();
       if (locked) ctx.fillText('QAAM', p.x, p.y - sz - 9);
+      ctx.restore();
     }
-    if (ob > 65 && Math.floor(performance.now() / 200) % 2 === 0) ctx.fillText('OB LIMIT', cx, cy + R + 36);
+    if (ob > 60 && Math.floor(performance.now() / 200) % 2 === 0) ctx.fillText('OB LIMIT 60°', cx, cy + R + 36);
     ctx.restore();
   }
   function addStamp(pos, kind) {

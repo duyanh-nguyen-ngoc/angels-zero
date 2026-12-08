@@ -430,14 +430,14 @@ export function createCockpit3D(THREE, env) {
     if (['asi', 'alt', 'fuel'].includes(k)) onFace(new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.008, 0.012, 14).rotateX(Math.PI / 2), knobMat), gx + gr * 0.85, gy - gr * 0.85, 0.006);
   });
   // VSD (square CRT), TEWS (round CRT), HSI (round) from the display atlas (2 x 2 cells).
-  onFace(new THREE.Mesh(cellUV(new THREE.PlaneGeometry(VSD[2], VSD[2]), 0, 0, 2), dispMat), VSD[0], VSD[1], 0.001);
+  const vsdMesh = new THREE.Mesh(cellUV(new THREE.PlaneGeometry(VSD[2], VSD[2]), 0, 0, 2), dispMat); vsdMesh.name = 'Screen_VSD'; onFace(vsdMesh, VSD[0], VSD[1], 0.001);
   onFace(new THREE.Mesh(new THREE.PlaneGeometry(VSD[2], VSD[2]), glassSheen), VSD[0], VSD[1], 0.004);
   for (const [w, h, ox, oy] of [[VSD[2] + 0.024, 0.012, 0, VSD[2] / 2 + 0.006], [VSD[2] + 0.024, 0.012, 0, -VSD[2] / 2 - 0.006], [0.012, VSD[2], -VSD[2] / 2 - 0.006, 0], [0.012, VSD[2], VSD[2] / 2 + 0.006, 0]])
     onFace(new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.016), bezelMat2), VSD[0] + ox, VSD[1] + oy, 0.006);
   for (const sx of [-0.035, 0.05]) onFace(new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.008, 0.012, 14).rotateX(Math.PI / 2), knobMat), VSD[0] + sx, VSD[1] + VSD[2] / 2 + 0.02, 0.006);
-  onFace(new THREE.Mesh(cellUV(new THREE.CircleGeometry(TEWS[2], 48), 1, 0, 2), dispMat), TEWS[0], TEWS[1], 0.001);
+  const tewsMesh = new THREE.Mesh(cellUV(new THREE.CircleGeometry(TEWS[2], 48), 1, 0, 2), dispMat); tewsMesh.name = 'Screen_TEWS'; onFace(tewsMesh, TEWS[0], TEWS[1], 0.001);
   bezelRing(TEWS[0], TEWS[1], TEWS[2]);
-  onFace(new THREE.Mesh(cellUV(new THREE.CircleGeometry(HSI[2], 48), 1, 1, 2), dispMat), HSI[0], HSI[1], 0.0015);
+  const hsiMesh = new THREE.Mesh(cellUV(new THREE.CircleGeometry(HSI[2], 48), 1, 1, 2), dispMat); hsiMesh.name = 'Screen_HSI'; onFace(hsiMesh, HSI[0], HSI[1], 0.0015);
   bezelRing(HSI[0], HSI[1], HSI[2]);
   for (const sx of [-1, 1]) onFace(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.009, 0.012, 14).rotateX(Math.PI / 2), knobMat), HSI[0] + sx * HSI[2] * 0.9, HSI[1] - HSI[2] * 0.9, 0.006);
 
@@ -495,7 +495,7 @@ export function createCockpit3D(THREE, env) {
   // DOWN (gear down), driven live by S.gearDown; its red wheel-shaped knob lights
   // while the gear is in transit (F-15 handle warning light).
   const gearKnobMat = new THREE.MeshStandardMaterial({ color: 0xb01818, emissive: 0xff2010, emissiveIntensity: 0, roughness: 0.45 });
-  const gearHandle = new THREE.Group(); onFace(gearHandle, -0.33, -0.285, 0);
+  const gearHandle = new THREE.Group(); gearHandle.name = 'Gear_Handle'; onFace(gearHandle, -0.33, -0.285, 0);
   { add(new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.05, 10).rotateX(Math.PI / 2), toggleMat), gearHandle).position.z = 0.025;
     add(new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.022, 24).rotateX(Math.PI / 2), gearKnobMat), gearHandle).position.z = 0.055; }
   gearHandle.rotation.x = -0.45;
@@ -574,7 +574,7 @@ export function createCockpit3D(THREE, env) {
     consoles.push(g);
   }
   // Right sidewall: black canopy control lever, white-ball emergency handle, coiled hose.
-  { const g = new THREE.Group(); g.position.set(0.62, -0.36, -0.08); rig.add(g);
+  { const g = new THREE.Group(); g.name = 'Canopy_Lever'; g.position.set(0.62, -0.36, -0.08); rig.add(g);
     add(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.04, 0.26), new THREE.MeshStandardMaterial({ color: 0x23272b, roughness: 0.55, metalness: 0.3 })), g).position.set(0, 0, -0.04);
     add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.03, 20).rotateZ(Math.PI / 2), bezelMat2), g).position.set(0, 0, 0.1);
     add(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.034, 6).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xb08a6a, metalness: 0.6, roughness: 0.4 })), g).position.set(-0.002, 0, 0.1);

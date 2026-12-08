@@ -3,6 +3,12 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.58', title: 'JHMCS VISOR, CLICKABLE COCKPIT & CUSTOM LOADOUTS', bullets: [
+    'True off-boresight JHMCS: in first person the helmet visor now cues with speed/altitude/heading and a 60° QAAM/AIM-9X lock ring during ALT free-look or automatic head-look past 6°, so bandits can be locked well off the nose.',
+    'The cockpit is clickable: left-click an MFD screen to cycle pages, the gear handle to toggle gear, the canopy lever, battery and master-arm zones — one preallocated raycaster, with tactile switch clicks.',
+    'Pre-sortie loadouts in Standby: INTERCEPT, SEAD / ANTI-SHIP or PRECISION STRIKE trade extra stores against real airframe mass, drag and a 7.0–9.0 G structural limit.',
+    'A third airframe joins the flightline: the EF-2 Viper, a thrust-vectoring canard strike-interceptor with procedural foreplanes, TV trim wedges, higher-alpha authority and its own squadron palette.'
+  ] },
   { version: 'v1.2.57', title: 'LIVING BATTLEFIELD & WINGMAN COMMAND', bullets: [
     'Hold G, D-Left, or the WING touch button to open a 4-quadrant radial wingman wheel — COVER ME, ATTACK TARGET, CLEAR SKIES, REJOIN — and release to dispatch; a quick tap still cycles orders.',
     'The theater lives: distant CAP tracers and naval SAM smoke arcs work the sky over the fleet, and wrecks that splash down leave spreading burning oil slicks.',
