@@ -23,7 +23,7 @@
 <link rel="modulepreload" href="./src/ace_bfm.js?v=62f3462e" />
 <link rel="modulepreload" href="./src/ambient.js?v=32db901e" />
 <link rel="modulepreload" href="./src/atmosphere.js?v=ce1c5894" />
-<link rel="modulepreload" href="./src/audio.js?v=5fce0bce" />
+<link rel="modulepreload" href="./src/audio.js?v=d1339cff" />
 <link rel="modulepreload" href="./src/blastfx.js?v=82413e46" />
 <link rel="modulepreload" href="./src/canopy.js?v=8fd027fb" />
 <link rel="modulepreload" href="./src/canopyglass.js?v=9fa91873" />
@@ -56,7 +56,7 @@
 <link rel="modulepreload" href="./src/noise.js?v=6d065a5a" />
 <link rel="modulepreload" href="./src/nvg.js?v=2cfdb807" />
 <link rel="modulepreload" href="./src/ocean.js?v=abe9f30b" />
-<link rel="modulepreload" href="./src/patchnotes.js?v=ad815cfa" />
+<link rel="modulepreload" href="./src/patchnotes.js?v=4daa2e4d" />
 <link rel="modulepreload" href="./src/profile.js?v=fc9070fe" />
 <link rel="modulepreload" href="./src/profile_sync.js?v=d5d280e9" />
 <link rel="modulepreload" href="./src/radio.js?v=8d5eff09" />
@@ -486,10 +486,10 @@ import { createStormFX } from './src/stormfx.js?v=48357d51';
 import { createWetDeck } from './src/wetdeck.js?v=085746d7';
 import { createBlastFX } from './src/blastfx.js?v=82413e46';
 import { createHUD } from './src/hud.js?v=b0323bb6';
-import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=aec76c29';
+import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=84eacdfc';
 import { createGameState } from './src/state.js?v=cb1ed3d5';
 import { createEjection } from './src/eject.js?v=956f2679';
-import { createAudio } from './src/audio.js?v=5fce0bce';
+import { createAudio } from './src/audio.js?v=d1339cff';
 import { createYouTubeMusic } from './src/ytmusic.js?v=4f50a174';
 import { createRadio } from './src/radio.js?v=8d5eff09';
 import { createProfile, createCampaign, LIVERIES, liveryById, BW_KEY } from './src/profile.js?v=fc9070fe';
@@ -511,7 +511,7 @@ import { createSocialUI } from './src/ui_social.js';
 import { createRadioUI } from './src/ui_radio.js';
 import { DIFFICULTY_PRESETS, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from './src/difficulty.js?v=99f3cb09';
 import { SPW, SQUADRON, MODES, ROLES, ROLE_LABELS, LOADOUTS, LOADOUT_ORDER, loadLoadout, saveLoadout, loadSPW, saveSPW, loadLivery, saveLivery, loadMode, saveMode, loadRoles, saveRoles } from './src/loadout.js?v=7ca34302';
-import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=ad815cfa';
+import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=4daa2e4d';
 import { RADIO_LINES, RADIO_BY_EVENT, RADIO_SPEAKERS, RADIO_HERO, RADIO_EVENTS } from './src/radioScript.js?v=2f05327f';
 import { createTelemetry, EV, EV_MAX } from './src/telemetry.js?v=5a0b684b';
 import { createRadioQueue } from './src/radioQueue.js?v=26851b63';
@@ -527,6 +527,7 @@ import { createWingmenFlight } from './src/wingmen.js?v=5fdcf826';
 import { createFlightPhysics } from './src/flight.js?v=06340f2b';
 import { createGForce } from './src/gforce.js?v=c7f53b6d';
 import { detectHardwareTier } from './src/hw_profile.js?v=391074c7';
+import { disposeObject3D } from './src/mem.js?v=92c831b6';
 
 // v1.2.66 lazy modules (esbuild code-splitting): freeflight / training / the
 // two cockpit builders load via dynamic import() at their point of use, so
@@ -843,11 +844,16 @@ const cockpitHidden = [];          // interior meshes hidden in first-person
 const WINGTIP_L = new THREE.Vector3(-6.6, -0.5, 3.0);
 const WINGTIP_R = new THREE.Vector3(6.6, -0.5, 3.0);
 
-/* Player aircraft registry. The STANDBY AIRCRAFT row saves the choice and reloads,
-   so every model-derived system (surfaces, gear, wingmen, cockpit clip, nav
-   lights) is built once from the selected GLB. The bandit fleet always uses the
-   F-15 airframe. F-22A data: assets/f22_prep_report.json (scripts/prep_f22.py). */
-const AIRCRAFT = {
+/* Player aircraft registry. Embedded defaults are the source of truth for
+   runtime-only fields (regexes, eye points, nav lights); data fields
+   (heroGlb / aiLodGlb / cockpitFamily / soundPack / aero) merge in from
+   assets/aircraft/catalog.json when present (v1.2.67). The STANDBY AIRCRAFT
+   row saves the choice and reloads (AC is boot-const; cockpit disposal runs
+   before the reload — see swapCockpitFor), so every model-derived system
+   (surfaces, gear, wingmen, cockpit clip, nav lights) is built once from the
+   selected GLB. The bandit fleet always uses the F-15 airframe. Invalid or
+   removed saved ids fall back to F22A below. */
+const AIRCRAFT_DEFAULTS = {
   F15C: { id: 'F15C', name: 'F-15C EAGLE', short: 'F-15C', glb: 'assets/angels_zero_jet.glb?v=7be10d8e', eye: null,
     livery: true, interiorMat: /^(cock|seats|poly_27)/i, bellyHideY: -0.95, tipY: [-1.2, 1.2], nav: null,
     gMaxClean: 9.0, gMaxHeavy: 7.0, gMin: -3.0, headBox: { x: 0.07, yMin: -0.10, yMax: 0.05, zMin: -0.06, zMax: 0.08 },
@@ -858,6 +864,18 @@ const AIRCRAFT = {
     nav: { finL: [-3.19, 1.98, 3.57], finR: [3.19, 1.98, 3.57], belly: [0, -1.96, 1.2], dorsal: [0, -0.27, 1.0], bellyBeacon: [0, -1.96, -0.6] },
     thrustDryK: 1.35, thrustAbK: 1.18, pitchK: 1.22, rollK: 1.15, dragK: 0.90, stallAoaAdd: 5, stealthK: 0.62, radarLockK: 1.35, tvc: true }
 };
+const AIRCRAFT = {};
+{
+  let catalog = null;
+  try { const r = await fetch('assets/aircraft/catalog.json'); if (r.ok) catalog = await r.json(); } catch (e) { catalog = null; }
+  for (const id of Object.keys(AIRCRAFT_DEFAULTS)) {
+    const c = catalog && catalog[id] ? catalog[id] : {};
+    AIRCRAFT[id] = { ...AIRCRAFT_DEFAULTS[id], ...(c.aero || {}),
+      ...(c.heroGlb ? { glb: c.heroGlb } : {}),
+      aiLodGlb: c.aiLodGlb || null, cockpitFamily: c.cockpitFamily || (id === 'F22A' ? 'f22' : 'f15'),
+      soundPack: c.soundPack || (id === 'F22A' ? 'f22' : 'f15') };
+  }
+}
 const AIRCRAFT_KEY = 'angelsZero_aircraft';
 const selectedAircraft = (() => {
   let id = DEBUG ? Q.get('aircraft') : null;
@@ -4672,7 +4690,7 @@ let glFilter = '';
 /* ============================================================================
    8. VFX + HUD MODULES (src/vfx.js, src/hud.js)
    ============================================================================ */
-const audio = createAudio({ aircraft: AC.id });
+const audio = createAudio({ aircraft: AC.id, soundPack: AC.soundPack });
 // External YouTube / YouTube Music playlist player. All legacy audio.bgm* calls delegate to it.
 const ytMusic = createYouTubeMusic({ noBgm: DEBUG && Q.has('nobgm'),
   onToast: txt => hud && hud.setMusicToast && hud.setMusicToast(txt) });
@@ -5470,16 +5488,39 @@ const cockpitOpts = { scene, camera, renderer, sunLight, sunDir: SUN_DIR, envTex
 // v1.2.66 lazy chunk: the cockpit builder for the active airframe loads via
 // dynamic import() (fired here, not awaited); a stub cockpit absorbs every
 // call until the real one lands, then canopy glass binds to the real rig.
-let cockpit = {
-  rig: new THREE.Group(), active: false, head: {}, hotas: {}, headLook: null,
-  setActive() {}, update() {}, setPower() {}, setMfdPage() {}, flash() {},
-  setFreeLook() {}, setNVG() {}, missionClock: () => '', glassOutlineWorld: () => null
-};
+function stubCockpit() {
+  return {
+    rig: new THREE.Group(), active: false, head: {}, hotas: {}, headLook: null,
+    setActive() {}, update() {}, setPower() {}, setMfdPage() {}, flash() {},
+    setFreeLook() {}, setNVG() {}, missionClock: () => '', glassOutlineWorld: () => null,
+    dispose() {}
+  };
+}
+let cockpit = stubCockpit();
 let canopyGlass = null, cockpitReady = null, wantCockpitLoad = false;
+// v1.2.67 cockpit hot-swap: dispose the live rig (mem.js frees GPU + zeroed
+// canvas bitmaps), then rebuild the same family on demand — no tab reload.
+// The standby aircraft switch still reloads for the JET/airframe swap (AC is
+// boot-const), but it disposes the cockpit first via this path.
+function disposeCockpit() {
+  if (cockpit && cockpit.dispose) cockpit.dispose();
+  if (canopyGlass) {
+    if (canopyGlass.glass) { const g = canopyGlass.glass; if (g.parent) g.parent.remove(g); disposeObject3D(g); }
+    canopyGlass = null;
+  }
+}
+async function hotSwapCockpit() {
+  disposeCockpit();
+  cockpit = stubCockpit();
+  cockpitReady = null; wantCockpitLoad = false;
+  await ensureCockpit();
+  loadCockpitWhenReady();
+}
 function ensureCockpit() {
   if (!cockpitReady) cockpitReady = (async () => {
-    const m = AC.id === 'F22A' ? await import('./src/cockpit_f22.js?v=9fe966ad') : await import('./src/cockpit3d.js?v=1d7af3e1');
-    cockpit = AC.id === 'F22A' ? m.createCockpitF22(THREE, cockpitOpts) : m.createCockpit3D(THREE, cockpitOpts);
+    const famF22 = AC.cockpitFamily === 'f22' || AC.id === 'F22A';
+    const m = famF22 ? await import('./src/cockpit_f22.js?v=96aa2c73') : await import('./src/cockpit3d.js?v=0ff612bc');
+    cockpit = famF22 ? m.createCockpitF22(THREE, cockpitOpts) : m.createCockpit3D(THREE, cockpitOpts);
     cockpit.setFreeLook(freeLook.view);
     canopyGlass = createCanopyGlass(THREE, { parent: cockpit.rig, sunDir: SUN_DIR, fogColor: scene.fog.color, distortScene: nvg.distortScene });
     if (DEBUG && Q.has('noglass')) canopyGlass.glass.visible = false;     // A/B check of the 3D canopy glass
@@ -5879,6 +5920,17 @@ async function onAirframeGltf(gltf) {
     }).catch(e => console.error('[ANGELS_ZERO] fleet airframe failed to load', e));
   }
   combatSys.init(model, nozzleLocal, fleetModel, fleetNozzles);
+  // v1.2.67 bandit LOD1: bake-mesh streams in beside the hero fleet; attach
+  // after any background hero swap (replaceFleet would dispose it) — chained
+  // onto fleetLoadPromise for the F-22A-player path, standalone otherwise.
+  {
+    const lod1P = AIRCRAFT.F15C.aiLodGlb
+      ? loader.loadAsync(AIRCRAFT.F15C.aiLodGlb).then(g => { normalizeGLBAttributes(g.scene); return g.scene; }).catch(() => null)
+      : Promise.resolve(null);
+    const attachLod1 = ls => { if (ls && combatSys.setFleetLod1('F15C', ls) && DEBUG) console.log('[ANGELS_ZERO] bandit LOD1 mounted'); };
+    if (AC.id === 'F22A') fleetLoadPromise = fleetLoadPromise.then(() => lod1P).then(attachLod1);
+    else lod1P.then(attachLod1);
+  }
   if (combat.ally && carrierDeck) carrierDeck.mount(combat.ally);
   applyCarrierDebugPose();
   model.updateMatrixWorld(true);
@@ -6781,7 +6833,7 @@ addEventListener('resize', () => {
   hud.resize();
 });
 if (DEBUG) {
-  window.__az = { oceanSys, nvgRef: nvg, gfxState: gfx, setGfxMode, applyTextureQuality, texStats, scene, camera, renderer, state, combat, combatSys, ambient, eject, audio, mouse, keys, vfx, blast, get blastShake() { return blastShake; }, flyShake, onFlyby, onWing, wingmen, hud, cockpit, perf, jet, cockpitHidden, terrainHeight, setView, freeLook, world, nvg, setNVG, gpuWarm, mcam, slowMo, get timeScale() { return timeScale; }, triggerSlowMo, get selectedSPW() { return selectedSPW; }, get selectedLivery() { return selectedLivery; }, loadSPW, loadLivery, saveSPW, saveLivery, SQUADRON, SPW, get camMode() { return camMode; }, get firstPerson() { return firstPerson; },
+  window.__az = { oceanSys, nvgRef: nvg, gfxState: gfx, setGfxMode, applyTextureQuality, texStats, scene, camera, renderer, state, combat, combatSys, ambient, eject, audio, mouse, keys, vfx, blast, get blastShake() { return blastShake; }, flyShake, onFlyby, onWing, wingmen, hud, get cockpit() { return cockpit; }, perf, jet, cockpitHidden, terrainHeight, setView, freeLook, world, nvg, setNVG, gpuWarm, mcam, slowMo, get timeScale() { return timeScale; }, triggerSlowMo, get selectedSPW() { return selectedSPW; }, get selectedLivery() { return selectedLivery; }, loadSPW, loadLivery, saveSPW, saveLivery, SQUADRON, SPW, get camMode() { return camMode; }, get firstPerson() { return firstPerson; },
     get appMode() { return appMode; },
     // Feel-pass scalars / test hooks (all reads are snapshot objects allocated on demand, never per frame).
     get dbgFeel() { return { spdHold, aoaHoldDeg, aoaHoldT, abatAt, abCD, transK, superK, wrK, wrPhase }; },
@@ -6798,7 +6850,7 @@ if (DEBUG) {
     get wr() { return { k: wrK, phase: wrPhase, roll: wrRoll, aoa: wrAoa, bank: state.bank * 57.2958 }; },
     updateVisuals: (dt, t) => updateCameraAndVisuals(dt, t),
     tickAudio: () => updateAudio(),
-    flashCockpit: kind => cockpit.flash(kind),
+    flashCockpit: kind => cockpit.flash(kind), hotSwapCockpit, disposeCockpit,
     spawnPuff: () => vfx.launchPuff.spawn(state.position, _lpFwd.set(0, 0, -1).applyQuaternion(state.quaternion), state.velocity),
     triggerBurner: () => onBurnerLight(),
     triggerEject, startRoll, stepSim, profile, toggleGear, placeOnRunway, get landingGear() { return landingGear; }, get livery() { return livery; }, endSortie, sortie, renderHangar, replaySortie, debriefToBriefing,
@@ -6951,6 +7003,7 @@ function sbAction(k, dir) {
       audio.menuCycle(d);
       const ids = Object.keys(AIRCRAFT), next = ids[(ids.indexOf(AC.id) + d + ids.length) % ids.length];
       try { localStorage.setItem(AIRCRAFT_KEY, next); } catch (e) { /* storage unavailable: stays on this airframe */ break; }
+      disposeCockpit();                                      // v1.2.67: free the rig GPU before the airframe reload
       document.getElementById('sbAircraftVal').textContent = AIRCRAFT[next].name + '  // LOADING…';
       const u = new URL(location.href); u.searchParams.delete('aircraft');   // a debug override must not pin the old jet
       location.replace(u.toString());

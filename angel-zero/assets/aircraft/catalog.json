@@ -1,0 +1,17 @@
+{
+  "comment": "ANGELS ZERO aircraft catalog (v1.2.67). Index.html merges these fields over embedded defaults; a missing/invalid entry falls back to the defaults, and an unknown saved aircraft id falls back to F22A. heroGlb/aiLodGlb may carry ?v= content tags. Bake LOD1 assets with scripts/prep_aircraft_lod.py.",
+  "F15C": {
+    "heroGlb": "assets/angels_zero_jet.glb?v=7be10d8e",
+    "aiLodGlb": "assets/aircraft/f15c_lod1.glb",
+    "cockpitFamily": "f15",
+    "soundPack": "f15",
+    "aero": { "thrustDryK": 1, "thrustAbK": 1, "pitchK": 1, "rollK": 1, "dragK": 1, "stallAoaAdd": 0, "stealthK": 1, "radarLockK": 1, "tvc": false }
+  },
+  "F22A": {
+    "heroGlb": "assets/angels_zero_f22.glb?v=fa7c479b",
+    "aiLodGlb": "assets/aircraft/f22a_lod1.glb",
+    "cockpitFamily": "f22",
+    "soundPack": "f22",
+    "aero": { "thrustDryK": 1.35, "thrustAbK": 1.18, "pitchK": 1.22, "rollK": 1.15, "dragK": 0.90, "stallAoaAdd": 5, "stealthK": 0.62, "radarLockK": 1.35, "tvc": true }
+  }
+}

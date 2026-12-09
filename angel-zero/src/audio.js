@@ -12,7 +12,7 @@
 import { MISSIONS } from './missions.js?v=85df9de9';
 
 export function createAudio(opts = {}) {
-  const isF22 = opts.aircraft === 'F22A';
+  const isF22 = opts.soundPack ? opts.soundPack === 'f22' : opts.aircraft === 'F22A';
   let ctx = null, master = null, cockpitLP = null, ready = false;
   let volume = 0.7, muted = false, musicVol = 1;
   // Volume persists; MUTE does not -- a mute pressed in an earlier session (M on the

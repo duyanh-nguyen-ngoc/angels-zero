@@ -3,6 +3,12 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.67', title: 'SCALABLE AIRCRAFT PIPELINE & ZERO-ALLOC COMBAT', bullets: [
+    'Aircraft data now lives in assets/aircraft/catalog.json (hero/LOD1 GLBs, cockpit family, sound pack, aero), merged over embedded defaults at boot; unknown or removed saved airframes still land safely on the F-22A.',
+    'AI fleet is keyed by aircraft type (Map<aircraftId, …>): distant bandits render on a baked LOD1 mesh — one merged geometry and one material, a single draw call per type — while near or wing-severed bandits keep the full severable hero parts. LOD1 bakes come from scripts/prep_aircraft_lod.py (meshopt-compressed; tris cut roughly in half, meshoptimizer attribute locks floor the F-15 near 19k).',
+    'Combat hot paths are allocation-free: pooled flares and chaff (no push/splice churn), scratch-vector missile/bomb launches, and scratch FX vectors for rams, wing severs and engine fires.',
+    'Cockpits gained a real dispose() (full rig GPU release incl. zeroed canvas bitmaps); the standby airframe switch disposes the rig before reloading, and the cockpit itself now hot-swaps in-session without a tab reload.'
+  ] },
   { version: 'v1.2.66', title: 'GPU AUTO-TUNE, LAZY NVG TARGETS & CODE-SPLITTING', bullets: [
     'Frame-1 hardware auto-tuning: the GPU class (software GL, weak mobile, desktop) now sets the initial pixel-ratio cap, cloud raymarch steps, post-processing, reflection scale and anisotropy before the first frame; a saved GRAPHICS preference still wins.',
     'Cloud deck raymarch steps are now a bounded uniform driven by tier and the AUTO ladder (32/18/12/8), and AUTO level 4 drops the composer chain entirely with a 10 Hz cockpit-canvas cadence.',

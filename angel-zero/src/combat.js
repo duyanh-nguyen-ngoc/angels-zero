@@ -536,17 +536,17 @@ const droneStats = droneSwarm.stats;
     if (visual) {
       const v = cloneStore(visual.node);
       v.position.set(0, 0, 0);
-      v.quaternion.copy(fromQuat).invert().multiply(visual.node.getWorldQuaternion(new THREE.Quaternion()));
+      v.quaternion.copy(fromQuat).invert().multiply(visual.node.getWorldQuaternion(_msQ));
       m.mesh.add(v); m.visual = v;
       m.plume.position.z = visual.halfLen - 1.45;           // flame at the real missile's tail
       m.motorDelay = 0.06;                                     // 0.06 s rail drop, then ignition
     }
-    const down = new THREE.Vector3(0, -1, 0).applyQuaternion(fromQuat);
+    const down = _msDown.set(0, -1, 0).applyQuaternion(fromQuat);
     m.vel.copy(fromVel);
     if (!isSam) m.vel.addScaledVector(down, visual ? 4 : 9);
     m.jit.set(0, 0, 0);
     if (m.q.err) {                                     // soft lock: seeker not settled, launch with a heading error
-      const ax = new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).cross(m.vel).normalize();
+      const ax = _msAx.set(rand() - 0.5, rand() - 0.5, rand() - 0.5).cross(m.vel).normalize();
       if (ax.lengthSq() > 0.5) m.vel.applyAxisAngle(ax, m.q.err * (0.7 + 0.5 * rand()));
     }
     if (target) m.losPrev.copy(target.pos).sub(fromPos).normalize();
@@ -566,10 +566,10 @@ const droneStats = droneSwarm.stats;
     let pos;
     if (store) {
       jet.updateMatrixWorld(true);
-      pos = store.node.getWorldPosition(new THREE.Vector3());
+      pos = store.node.getWorldPosition(_ms0);
     } else {
       const rail = RAILS[railNext]; railNext = 1 - railNext;
-      pos = rail.clone().applyQuaternion(S.quaternion).add(S.position);
+      pos = _ms0.copy(rail).applyQuaternion(S.quaternion).add(S.position);
     }
     // Guidance quality follows the lock state at the moment of launch.
     const st = C.lockState, tgt = st === 'NONE' ? null : C.designated;
@@ -589,6 +589,7 @@ const droneStats = droneSwarm.stats;
   const GUN_HEAT_T = 3.2, GUN_COOL = 0.28, GUN_RESUME = 0.45;
   Object.assign(C, { gunHeat: 0, gunOverheat: false });
   const _ms0 = new THREE.Vector3(), _ms1 = new THREE.Vector3();
+  const _msQ = new THREE.Quaternion(), _msDown = new THREE.Vector3(), _msAx = new THREE.Vector3();   // launch() scratch (zero per-launch alloc, v1.2.67)
   const _gPort = new THREE.Vector3(), _gUp = new THREE.Vector3(), _gFwd = new THREE.Vector3(), _gRight = new THREE.Vector3();
 const _ricN = new THREE.Vector3(), _ricUp = new THREE.Vector3(0, 1, 0);
   const _gBore = new THREE.Vector3(), _gDir = new THREE.Vector3(), _gVel = new THREE.Vector3(), _gSpawn = new THREE.Vector3();
@@ -680,7 +681,26 @@ const _ricN = new THREE.Vector3(), _ricUp = new THREE.Vector3(0, 1, 0);
 
   /* ========================================================= enemy fleet */
   const TINT = new THREE.Color(0.62, 0.30, 0.30);           // dark aggressor crimson / charcoal
-  const fleet = [];                                         // InstancedMesh per material
+  // v1.2.67: fleet is keyed by aircraft type — Map<aircraftId, {entries, lod1}>.
+  // entries = hero per-material x body/L/R InstancedMeshes (severable parts);
+  // lod1 = ONE whole-aircraft InstancedMesh (1 draw call) for distant bandits.
+  // `fleet` stays as the flat entries view for cull/tint compatibility.
+  let fleet = [];
+  const fleetByType = new Map();
+  function fleetTypeFor(id) {
+    let t = fleetByType.get(id);
+    if (!t) { t = { entries: [], lod1: null, _hn: 0, _ln: 0 }; fleetByType.set(id, t); }
+    return t;
+  }
+  function refreshFleetFlat() {
+    fleet = [];
+    for (const t of fleetByType.values()) for (const f of t.entries) fleet.push(f);
+  }
+  const LOD1_DIST2 = 1500 * 1500;                            // beyond this a bandit renders on the LOD1 mesh
+  function fleetUseLod(e, type) {
+    return !!(type && type.lod1 && e.alive && !e.wingOffL && !e.wingOffR && camera &&
+      e.pos.distanceToSquared(camera.position) > LOD1_DIST2);
+  }
   const glowGeo = new THREE.ConeGeometry(0.5, 3.2, 10, 1, true); glowGeo.rotateX(-Math.PI / 2);
   let glowMesh = null, nozzles = [], flameOuter = null, flameCore = null;
   // Afterburner flames: tip-aft cones (orange sheath, blue-white core), scaled by e.ab.
@@ -723,7 +743,9 @@ const _ricN = new THREE.Vector3(), _ricUp = new THREE.Vector3(0, 1, 0);
     }
   }
 
-  function buildFleet(model, nozzleLocal) {
+  function buildFleet(model, nozzleLocal, aircraftId = 'F15C', lod1Model = null) {
+    const type = fleetTypeFor(aircraftId);
+    const made = [];
     model.updateMatrixWorld(true);
     const inv = model.matrixWorld.clone().invert();
     const byMat = new Map();
@@ -769,7 +791,7 @@ const _ricN = new THREE.Vector3(), _ricUp = new THREE.Vector3(0, 1, 0);
         const inst = new THREE.InstancedMesh(g, m, WAVE_SIZE);
         inst.frustumCulled = false; inst.count = WAVE_SIZE;
         scene.add(inst);
-        fleet.push({ inst, part });
+        made.push({ inst, part });
         if (part !== 'body') { g.computeBoundingBox(); wingBox[part].union(g.boundingBox); wingParts[part].push({ geo: g, mat: m }); }
       }
     }
@@ -780,6 +802,9 @@ const _ricN = new THREE.Vector3(), _ricUp = new THREE.Vector3(0, 1, 0);
       wingParts[side].center = c;
     }
     nozzles = nozzleLocal.map(n => n.clone());
+    type.entries = made;
+    if (lod1Model) type.lod1 = buildFleetLod1(lod1Model);
+    refreshFleetFlat();
     tintFleet();                                                // per-instance colour: crimson Ace livery
     glowMesh = new THREE.InstancedMesh(glowGeo, new THREE.MeshBasicMaterial({ color: 0xff6a1e, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }), WAVE_SIZE * 2);
     glowMesh.frustumCulled = false;
@@ -788,6 +813,49 @@ const _ricN = new THREE.Vector3(), _ricUp = new THREE.Vector3(0, 1, 0);
     flameOuter = new THREE.InstancedMesh(flameGeoO, fm(0xff7a26), WAVE_SIZE * 2);
     flameCore = new THREE.InstancedMesh(flameGeoC, fm(0x8fc4ff), WAVE_SIZE * 2);
     for (const fl of [flameOuter, flameCore]) { fl.frustumCulled = false; fl.renderOrder = 7; scene.add(fl); }
+  }
+
+  // LOD1 fleet mesh (v1.2.67): the whole baked airframe merged into ONE
+  // geometry + ONE material = a single InstancedMesh draw call per type for
+  // distant bandits (>1500 m, unsevered). Textures dropped (512-atlas bake is
+  // the asset pipeline's job; at LOD1 range the tint+form carry the read).
+  function buildFleetLod1(model) {
+    model.updateMatrixWorld(true);
+    const inv = model.matrixWorld.clone().invert();
+    const geos = [];
+    let baseMat = null;
+    model.traverse(o => {
+      if (!o.isMesh || !o.parent) return;
+      const name = (o.material && o.material.name) || '';
+      if (/^(cock|seats|poly_27|Cabin)/i.test(name) || o.material.transparent) return;
+      const g = o.geometry.clone();
+      for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+      if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+      if (!g.attributes.normal) g.computeVertexNormals();
+      g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+      geos.push(g.index ? g.toNonIndexed() : g);
+      if (!baseMat) baseMat = o.material;
+    });
+    const merged = mergeGeometries(geos);
+    for (const g of geos) g.dispose();
+    if (!merged) return null;
+    const m = baseMat ? baseMat.clone() : new THREE.MeshStandardMaterial();
+    if (m.color) m.color.multiply(TINT);
+    m.clippingPlanes = null; m.side = THREE.FrontSide;
+    if (m.map) { m.map = null; m.needsUpdate = true; }
+    const inst = new THREE.InstancedMesh(merged, m, WAVE_SIZE);
+    inst.frustumCulled = false; inst.count = 0;
+    scene.add(inst);
+    return inst;
+  }
+  // Attach (or replace) the LOD1 mesh for a type after the hero fleet exists.
+  function setFleetLod1(aircraftId, lod1Model) {
+    if (!lod1Model) return false;
+    const type = fleetTypeFor(aircraftId || 'F15C');
+    if (type.lod1) { scene.remove(type.lod1); type.lod1.geometry.dispose(); type.lod1.material.dispose(); type.lod1 = null; }
+    type.lod1 = buildFleetLod1(lod1Model);
+    for (const e of enemies) e._tPool = -1;                    // force re-tint on next writeFleet
+    return !!type.lod1;
   }
 
   /* ---------------------------------------------------- bandit flight AI */
@@ -841,7 +909,8 @@ const _ricN = new THREE.Vector3(), _ricUp = new THREE.Vector3(0, 1, 0);
       wingL: 30, wingR: 30, wingOffL: false, wingOffR: false, engHits: 0, engineFire: false, speedCap: 1,
       crippled: null, crippleT: 0, crRoll: 0, sinkTarget: 25, rollVel: 0, dipV: 0,
       ambush: false, ambushT: 0, buzzCD: 0,
-      dmgTrail: -1, sparkT: 0, sparkAcc: 0, sparkSeed: 0
+      dmgTrail: -1, sparkT: 0, sparkAcc: 0, sparkSeed: 0,
+      aircraftId: 'F15C', _tPool: -1, _tSlot: -1
     };
   }
   for (let i = 0; i < WAVE_SIZE; i++) enemies.push(makeEnemy(i));
@@ -901,12 +970,21 @@ const _ricN = new THREE.Vector3(), _ricUp = new THREE.Vector3(0, 1, 0);
     e.flaresLeft = 2; e.mslCD = 999; e.burstCD = 999;
   }
   function tintFleet() {
-    if (!fleet.length) return;
-    enemies.forEach((e, i) => {
+    if (!fleetByType.size) return;
+    // Recolor through the SAME pool assignment writeFleet uses this frame:
+    // hero slots for near/severed bandits, the single LOD1 inst for far ones.
+    for (const t of fleetByType.values()) { t._hn = 0; t._ln = 0; }
+    for (const e of enemies) {
+      const type = fleetTypeFor(e.aircraftId || 'F15C');
       const tint = e.aceFlight ? CRIMSON_TINT : e.ace ? ACE_TINT : BASE_TINT;
-      for (const f of fleet) f.inst.setColorAt(i, tint);
-    });
-    for (const f of fleet) if (f.inst.instanceColor) f.inst.instanceColor.needsUpdate = true;
+      if (fleetUseLod(e, type)) { const slot = type._ln++; type.lod1.setColorAt(slot, tint); }
+      else { for (const f of type.entries) f.inst.setColorAt(type._hn, tint); type._hn++; }
+      e._tPool = -1; // next writeFleet re-derives the real slot; tint above is best-effort for this frame
+    }
+    for (const t of fleetByType.values()) {
+      for (const f of t.entries) if (f.inst.instanceColor) f.inst.instanceColor.needsUpdate = true;
+      if (t.lod1 && t.lod1.instanceColor) t.lod1.instanceColor.needsUpdate = true;
+    }
   }
   // CRIMSON flight: a single mid-sortie two-ship mini-encounter, distinct from
   // the Phase-3 SOL-1 boss (which keeps the e.ace flag / ACE_KILL scoring).
@@ -1301,14 +1379,16 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
   function banditFlares(e) {
     e.flaresLeft--; e.flareCD = e.ace ? 4 : AI_FLR_CD; ai.flares++;
     const salvo = 'e' + (++aiFlareSalvo);
-    const right = _s.set(1, 0, 0).applyQuaternion(e.quat).clone(), up = new THREE.Vector3(0, 1, 0).applyQuaternion(e.quat);
+    const right = _bfR.set(1, 0, 0).applyQuaternion(e.quat), up = _bfU.set(0, 1, 0).applyQuaternion(e.quat);
     const out = [];
     for (let i = 0; i < FLR_PER_SALVO; i++) {
       const side = i % 2 ? 1 : -1;
-      const pos = DISPENSERS[i % 2].clone().applyQuaternion(e.quat).add(e.pos).addScaledVector(e.fwd, -i * 4);
-      const kick = new THREE.Vector3().addScaledVector(right, side * (10 + rand() * 14)).addScaledVector(up, -(6 + rand() * 10)).addScaledVector(e.fwd, -(2 + rand() * 4));
-      const f = { pos, vel: e.vel.clone().multiplyScalar(0.9).add(kick), kick, side: i % 2, age: 0, life: 3.4 + rand() * 0.8, alive: true, isFlare: true, salvo, emit: 0, owner: e };
-      flares.push(f); out.push(f);
+      const f = claimFlare(); if (!f) continue;
+      f.pos.copy(DISPENSERS[i % 2]).applyQuaternion(e.quat).add(e.pos).addScaledVector(e.fwd, -i * 4);
+      f.kick.set(0, 0, 0).addScaledVector(right, side * (10 + rand() * 14)).addScaledVector(up, -(6 + rand() * 10)).addScaledVector(e.fwd, -(2 + rand() * 4));
+      f.vel.copy(e.vel).multiplyScalar(0.9).add(f.kick);
+      f.side = i % 2; f.age = 0; f.life = 3.4 + rand() * 0.8; f.alive = true; f.isFlare = true; f.salvo = salvo; f.emit = 0; f.owner = e;
+      out.push(f);
     }
     let spoofed = 0;
     for (const m of missiles) {
@@ -1842,7 +1922,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
       const t = l2 > 0 ? clamp(-a.dot(seg) / l2, 0, 1) : 0;
       const closest = a.addScaledVector(seg, t).length();
       if (closest < RAM_R) {
-        const mid = e.pos.clone().add(S.position).multiplyScalar(0.5);
+        const mid = _fxMid.copy(e.pos).add(S.position).multiplyScalar(0.5);
         ai.rams++;
         shockRing(mid, 0xcfe6ff, true);
         hitSparks(mid, S.velocity);
@@ -2135,7 +2215,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     awardStyle('WING_RIP');
     pushEvent('DAMAGED', '[ WING SEVERED ]', 300, '#ffbf3f');
     say(`[ WING SEVERED ] — ${e.type} GOING DOWN`, 2.0, '#ffbf3f');
-    explosion(e.pos.clone().add(new THREE.Vector3(side === 'L' ? -2.5 : 2.5, 0, 1.5).applyQuaternion(e.quat)), 0.7);
+    explosion(_fxMid.set(side === 'L' ? -2.5 : 2.5, 0, 1.5).applyQuaternion(e.quat).add(e.pos), 0.7);
   }
 
   // Severed wing: a real mesh copy of that side's wing parts, tumbling away.
@@ -2147,7 +2227,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     g.position.copy(parts.center).applyQuaternion(e.quat).add(e.pos);
     g.quaternion.copy(e.quat);
     scene.add(g);
-    const out = new THREE.Vector3(side === 'L' ? -1 : 1, 0.25, 0).applyQuaternion(e.quat);
+    const out = _fxOut.set(side === 'L' ? -1 : 1, 0.25, 0).applyQuaternion(e.quat);
     debris.push({ g, vel: e.vel.clone().multiplyScalar(0.82).addScaledVector(out, 15),
       spin: new THREE.Vector3((rand() - 0.5) * 7, (rand() - 0.5) * 5, (rand() - 0.5) * 9), t: 0, acc: 0 });
   }
@@ -2222,7 +2302,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     while (e.fireAcc >= 1) {
       e.fireAcc -= 1;
       const nz = nozzles[(rand() * nozzles.length) | 0];
-      const p = _a.copy(nz).add(new THREE.Vector3(0, 0, 1.4)).applyQuaternion(e.quat).add(e.pos);
+      const p = _a.copy(nz); p.z += 1.4; p.applyQuaternion(e.quat).add(e.pos);
       fire.spawn(spo(p.x, p.y, p.z, e.vel.x * 0.55 + (rand() - 0.5) * 6, e.vel.y * 0.55 + (rand() - 0.5) * 6, e.vel.z * 0.55 + (rand() - 0.5) * 6, 0.25 + rand() * 0.25, 2.6, 0.8, 1, 0.5 + rand() * 0.3, 0.12, 1, 1.4));
       const gg = 0.08 + rand() * 0.06;
       smoke.spawn(spo(p.x, p.y, p.z, e.vel.x * 0.35, e.vel.y * 0.35, e.vel.z * 0.35, 3.5 + rand() * 2, 2, 12, gg, gg, gg, 0.65, 0.7, 0.6));
@@ -2232,13 +2312,15 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
   const _wfOne = new THREE.Vector3(1, 1, 1), _wfZero = new THREE.Vector3(0, 0, 0), _wfScale = new THREE.Vector3();
   const _wfFull = new THREE.Matrix4(), _wfNone = new THREE.Matrix4(), _wfM = new THREE.Matrix4();
   const _wfNz = new THREE.Vector3(), _wfP = new THREE.Vector3(), _wfPo = new THREE.Vector3(), _wfPc = new THREE.Vector3();
+  const _fxMid = new THREE.Vector3(), _fxOut = new THREE.Vector3();   // sever/ram FX scratch (v1.2.67, zero-alloc)
   const _wfS1 = new THREE.Vector3(), _wfS2 = new THREE.Vector3();
   const _flFrustum = new THREE.Frustum(), _flProj = new THREE.Matrix4(), _flSphere = new THREE.Sphere();
   let fleetActiveCount = 0;
   function cullFleet() {
-    if (!fleet.length) return;
+    if (!fleetByType.size) return;
     if (!fleetActiveCount) {
       for (const f of fleet) f.inst.visible = false;
+      for (const t of fleetByType.values()) if (t.lod1) t.lod1.visible = false;
       if (glowMesh) glowMesh.visible = false;
       if (flameOuter) flameOuter.visible = false;
       if (flameCore) flameCore.visible = false;
@@ -2256,6 +2338,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
       }
     }
     for (const f of fleet) f.inst.visible = anyVisible;
+    for (const t of fleetByType.values()) if (t.lod1) t.lod1.visible = anyVisible;
     if (glowMesh) glowMesh.visible = anyVisible;
     if (flameOuter) flameOuter.visible = anyVisible;
     if (flameCore) flameCore.visible = anyVisible;
@@ -2284,7 +2367,8 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     return null;
   }
   function writeFleet() {
-    if (!fleet.length) return;
+    if (!fleetByType.size) return;
+    for (const t of fleetByType.values()) { t._hn = 0; t._ln = 0; }
     let maxIdx = -1;
     for (let i = 0; i < enemies.length; i++) {
       const e = enemies[i];
@@ -2292,7 +2376,22 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
       if (vis) maxIdx = i;
       _wfFull.compose(e.pos, e.quat, vis ? _wfScale.set(sk, sk, sk) : _wfZero);
       _wfNone.compose(e.pos, e.quat, _wfZero);
-      for (const f of fleet) f.inst.setMatrixAt(i, (f.part === 'L' && e.wingOffL) || (f.part === 'R' && e.wingOffR) ? _wfNone : _wfFull);
+      const type = fleetTypeFor(e.aircraftId || 'F15C');
+      if (fleetUseLod(e, type)) {
+        const slot = type._ln++;
+        type.lod1.setMatrixAt(slot, _wfFull);
+        if (e._tPool !== 1 || e._tSlot !== slot) {
+          type.lod1.setColorAt(slot, e.aceFlight ? CRIMSON_TINT : e.ace ? ACE_TINT : BASE_TINT);
+          e._tPool = 1; e._tSlot = slot;
+        }
+      } else {
+        const slot = type._hn++;
+        for (const f of type.entries) {
+          f.inst.setMatrixAt(slot, (f.part === 'L' && e.wingOffL) || (f.part === 'R' && e.wingOffR) ? _wfNone : _wfFull);
+          if (e._tPool !== 0 || e._tSlot !== slot) f.inst.setColorAt(slot, e.aceFlight ? CRIMSON_TINT : e.ace ? ACE_TINT : BASE_TINT);
+        }
+        if (e._tPool !== 0 || e._tSlot !== slot) { e._tPool = 0; e._tSlot = slot; }
+      }
       const ab = e.alive ? e.ab : 0, on = ab > 0.05;
       for (let k = 0; k < nozzles.length; k++) {
         _wfNz.copy(nozzles[k]);
@@ -2309,9 +2408,17 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
       }
     }
     fleetActiveCount = maxIdx + 1;
-    for (const f of fleet) {
-      f.inst.count = fleetActiveCount;
-      if (fleetActiveCount > 0) f.inst.instanceMatrix.needsUpdate = true;
+    for (const t of fleetByType.values()) {
+      for (const f of t.entries) {
+        f.inst.count = t._hn;
+        if (t._hn > 0) f.inst.instanceMatrix.needsUpdate = true;
+        if (f.inst.instanceColor) f.inst.instanceColor.needsUpdate = true;
+      }
+      if (t.lod1) {
+        t.lod1.count = t._ln;
+        if (t._ln > 0) t.lod1.instanceMatrix.needsUpdate = true;
+        if (t.lod1.instanceColor) t.lod1.instanceColor.needsUpdate = true;
+      }
     }
     glowMesh.count = fleetActiveCount * 2;
     flameOuter.count = fleetActiveCount * 2;
@@ -2634,8 +2741,8 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     if (C.aam4 <= 0) return;
     const store = stores.msl.find(st => !st.mslSpent && !st.aamHidden);
     let pos;
-    if (store) { jet.updateMatrixWorld(true); store.node.visible = true; pos = store.node.getWorldPosition(new THREE.Vector3()); }
-    else { const rail = RAILS[railNext]; railNext = 1 - railNext; pos = rail.clone().applyQuaternion(S.quaternion).add(S.position); }
+    if (store) { jet.updateMatrixWorld(true); store.node.visible = true; pos = store.node.getWorldPosition(_ms0); }
+    else { const rail = RAILS[railNext]; railNext = 1 - railNext; pos = _ms0.copy(rail).applyQuaternion(S.quaternion).add(S.position); }
     const m = launch(pos, S.quaternion, S.velocity, target, false, MSL_FULL, store);
     if (!m) return;
     m.aam = true;
@@ -2647,8 +2754,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     if ((C.mcfg && C.mcfg.freeFlight) || gunsOnly() || C.weaponsLock.spw) return false;
     if (!env.isReady() || C.dead || C.qaam <= 0 || C.qaamReload > 0 || mslCooldown > 0) return false;
     const tgt = C.lockState === 'LOCK' ? C.designated : null;
-    const rail = RAILS[railNext]; railNext = 1 - railNext;
-    const pos = rail.clone().applyQuaternion(S.quaternion).add(S.position);
+    const pos = _ms0.copy(RAILS[railNext]).applyQuaternion(S.quaternion).add(S.position); railNext = 1 - railNext;
     const m = launch(pos, S.quaternion, S.velocity, tgt, false, MSL_QAAM, null, 'IR');
     if (!m) return false;
     C.qaam--; mslCooldown = QAAM_INTERVAL; C.lastLaunch = C.lockState;
@@ -4134,7 +4240,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     st.node.getWorldPosition(obj.position); st.node.getWorldQuaternion(obj.quaternion);
     st.node.visible = false;
     scene.add(obj);
-    const down = new THREE.Vector3(0, -1, 0).applyQuaternion(S.quaternion);
+    const down = _bDown.set(0, -1, 0).applyQuaternion(S.quaternion);
     const v0 = S.velocity.clone().addScaledVector(down, BOMB_EJECT);
     const hit = solveImpact(obj.position, v0);
     let guidedTgt = null;
@@ -4152,7 +4258,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     return true;
   }
   // Closed-form fall: p(t) = p0 + v0 t - 1/2 g t^2. Returns the ground hit or null.
-  const _bp = new THREE.Vector3();
+  const _bp = new THREE.Vector3(), _bDown = new THREE.Vector3();
   const _impactP = new THREE.Vector3(), _impactHit = { t: 0, p: _impactP };
   const _ccipP0 = new THREE.Vector3(), _ccipV0 = new THREE.Vector3(), _ccipDown = new THREE.Vector3();
   const _ccrpPack = { along: 0, cross: 0, ttr: 0, tgt: null, tof: 0, range: 0 };
@@ -4322,11 +4428,16 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
   // +1 every 8 s. Bandit missiles within 1.2 NM of a burning flare roll once per
   // salvo: 85 % divert onto a flare ("MISSILE EVADED"). Dispensing also breaks
   // every bandit's seeker lock (bLock -> 0).
-  const flares = [];
+  // v1.2.67 pooled countermeasures: fixed objects+vectors claimed/released by
+  // hand — dispensing a salvo allocates nothing (was push/clone/splice churn).
+  const flarePool = Array.from({ length: 96 }, () => ({ pos: new THREE.Vector3(), vel: new THREE.Vector3(), kick: new THREE.Vector3(), side: 0, age: 0, life: 1, alive: false, isFlare: true, salvo: 0, emit: 0, owner: null }));
+  function claimFlare() { for (let i = 0; i < flarePool.length; i++) if (!flarePool[i].alive) return flarePool[i]; return null; }
+  const _bfR = new THREE.Vector3(), _bfU = new THREE.Vector3(), _flP = new THREE.Vector3(), _flV = new THREE.Vector3(), _flF = new THREE.Vector3();
   const DISPENSERS = [new THREE.Vector3(-0.9, -0.55, 6.4), new THREE.Vector3(0.9, -0.55, 6.4)];
   const flareLights = Array.from({ length: 2 }, () => { const l = new THREE.PointLight(0xffe0a0, 0, 260, 1.8); scene.add(l); return l; });
   let flareCD = 0, flareRecharge = 0, flareSalvo = 0, playerActiveNow = false;
-  const chaff = [];
+  const chaffPool = Array.from({ length: 32 }, () => ({ pos: new THREE.Vector3(), vel: new THREE.Vector3(), life: 0, isChaff: true, id: 0, alive: false }));
+  function claimChaff() { for (let i = 0; i < chaffPool.length; i++) if (!chaffPool[i].alive) return chaffPool[i]; return null; }
   let chaffCD = 0, chaffRecharge = 0, chaffSalvo = 0;
   const CHAFF_CD = 0.5, CHAFF_RECHARGE = 10, CHAFF_LIFE = 4.5, CHAFF_DECOY_RANGE = 900;
   function dispenseFlares() {
@@ -4339,18 +4450,19 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     }
     C.flares--; flareCD = 0.45; flareSalvo++;
     if (C.flares < FLR_MAX && flareRecharge <= 0) flareRecharge = FLR_RECHARGE;
-    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(S.quaternion), up = new THREE.Vector3(0, 1, 0).applyQuaternion(S.quaternion);
-    const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(S.quaternion);
+    const right = _bfR.set(1, 0, 0).applyQuaternion(S.quaternion), up = _bfU.set(0, 1, 0).applyQuaternion(S.quaternion);
+    const fwd = _flF.set(0, 0, -1).applyQuaternion(S.quaternion);
     for (let i = 0; i < FLR_PER_SALVO; i++) {
       const side = i % 2 ? 1 : -1;
-      const pos = DISPENSERS[i % 2].clone().applyQuaternion(S.quaternion).add(S.position);
-      const kick = new THREE.Vector3().addScaledVector(right, side * (10 + rand() * 14)).addScaledVector(up, -(6 + rand() * 10)).addScaledVector(fwd, -(2 + rand() * 4));
-      const vel = S.velocity.clone().multiplyScalar(0.92).add(kick);
-      flares.push({ pos, vel, kick, side: i % 2, age: -i * 0.07, life: 3.4 + rand() * 0.8, alive: true, isFlare: true, salvo: flareSalvo, emit: 0 });
+      const f = claimFlare(); if (!f) continue;
+      f.pos.copy(DISPENSERS[i % 2]).applyQuaternion(S.quaternion).add(S.position);
+      f.kick.set(0, 0, 0).addScaledVector(right, side * (10 + rand() * 14)).addScaledVector(up, -(6 + rand() * 10)).addScaledVector(fwd, -(2 + rand() * 4));
+      f.vel.copy(S.velocity).multiplyScalar(0.92).add(f.kick);
+      f.side = i % 2; f.age = -i * 0.07; f.life = 3.4 + rand() * 0.8; f.alive = true; f.isFlare = true; f.salvo = flareSalvo; f.emit = 0; f.owner = null;
     }
     for (let i = 0; i < 28; i++) {                      // hot orange flare sparks
-      const p = DISPENSERS[i % 2].clone().applyQuaternion(S.quaternion).add(S.position);
-      const v = S.velocity.clone().multiplyScalar(0.85).add(new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).multiplyScalar(40));
+      const p = _flP.copy(DISPENSERS[i % 2]).applyQuaternion(S.quaternion).add(S.position);
+      const v = _flV.copy(S.velocity).multiplyScalar(0.85); v.x += (rand() - 0.5) * 40; v.y += (rand() - 0.5) * 40; v.z += (rand() - 0.5) * 40;
       fire.spawn(spo(p.x, p.y, p.z, v.x, v.y, v.z, 0.35 + rand() * 0.45, 0.9, 0.5, 0.95, 0.5, 0.12, 0.8, 2.6));
     }
     for (const e of enemies) if (e.alive && e.pos.distanceTo(S.position) < 2500) e.bLock = 0;   // nearby seekers break lock
@@ -4370,11 +4482,13 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     }
     C.chaff--; chaffCD = CHAFF_CD;
     if (C.chaff < C.chaffMax && chaffRecharge <= 0) chaffRecharge = CHAFF_RECHARGE;
-    const p = DISPENSERS[0].clone().applyQuaternion(S.quaternion).add(S.position);
-    p.add(DISPENSERS[1].clone().applyQuaternion(S.quaternion).add(S.position)).multiplyScalar(0.5);
-    const cloud = { pos: p, vel: S.velocity.clone().multiplyScalar(0.35), life: CHAFF_LIFE,
-      isChaff: true, id: ++chaffSalvo };
-    chaff.push(cloud);
+    const cloud = claimChaff();
+    if (!cloud) return true;                              // pool exhausted: cartridge spent, no cloud (32 deep, life 4.5 s)
+    cloud.pos.copy(DISPENSERS[0]).applyQuaternion(S.quaternion).add(S.position);
+    cloud.pos.add(_flP.copy(DISPENSERS[1]).applyQuaternion(S.quaternion).add(S.position)).multiplyScalar(0.5);
+    cloud.vel.copy(S.velocity).multiplyScalar(0.35);
+    cloud.life = CHAFF_LIFE; cloud.isChaff = true; cloud.id = ++chaffSalvo; cloud.alive = true;
+    const p = cloud.pos;
     for (let i = 0; i < 90; i++) {
       fire.spawn(spo(p.x + (rand() - 0.5) * 6, p.y + (rand() - 0.5) * 4, p.z + (rand() - 0.5) * 6, cloud.vel.x + (rand() - 0.5) * 14, cloud.vel.y + (rand() - 0.5) * 8, cloud.vel.z + (rand() - 0.5) * 14, 0.45 + rand() * 0.75, 0.7, 0.25, 0.7, 0.7, 0.7, 0.7, 3));
     }
@@ -4390,10 +4504,11 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
       chaffRecharge -= dt;
       if (chaffRecharge <= 0) { C.chaff++; chaffRecharge = C.chaff < C.chaffMax ? CHAFF_RECHARGE : 0; }
     }
-    for (let i = chaff.length - 1; i >= 0; i--) {
-      const c = chaff[i];
+    for (let i = chaffPool.length - 1; i >= 0; i--) {
+      const c = chaffPool[i];
+      if (!c.alive) continue;
       c.pos.addScaledVector(c.vel, dt); c.life -= dt;
-      if (c.life <= 0) { chaff.splice(i, 1); continue; }
+      if (c.life <= 0) { c.alive = false; continue; }
       for (const m of missiles) {
         if (!m.active || m.guidance !== 'RADAR' || !m.enemy || !m.target || !m.target.isPlayer || m.lostTrack) continue;
         if (m.chaffSalvo === c.id || m.mesh.position.distanceTo(c.pos) > CHAFF_DECOY_RANGE) continue;
@@ -4416,8 +4531,9 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     }
     let lit = 0; const centre = _flCentre, cnt = _flCnt;
     centre[0].set(0, 0, 0); centre[1].set(0, 0, 0); cnt[0] = 0; cnt[1] = 0;
-    for (let i = flares.length - 1; i >= 0; i--) {
-      const f = flares[i];
+    for (let i = flarePool.length - 1; i >= 0; i--) {
+      const f = flarePool[i];
+      if (!f.alive) continue;
       f.age += dt;
       if (f.age < 0) {                                   // staggered ejection: ride the dispenser until fired
         f.pos.copy(DISPENSERS[f.side]).applyQuaternion(S.quaternion).add(S.position);
@@ -4426,7 +4542,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
       }
       f.vel.multiplyScalar(Math.exp(-dt * 0.6)); f.vel.y -= G0 * 0.55 * dt;
       f.pos.addScaledVector(f.vel, dt);
-      if (f.age > f.life || f.pos.y < groundLevel(f.pos.x, f.pos.z) || !f.alive) { f.alive = false; flares.splice(i, 1); continue; }
+      if (f.age > f.life || f.pos.y < groundLevel(f.pos.x, f.pos.z) || !f.alive) { f.alive = false; continue; }
       const k = 1 - f.age / f.life;
       // Blinding magnesium core: one big short-lived additive point per frame, flickering.
       fire.spawn(spo(f.pos.x, f.pos.y, f.pos.z, f.vel.x, f.vel.y, f.vel.z, 0.05, (16 + rand() * 10) * (0.55 + 0.45 * k), 12, 1, 0.97, 0.85, 1, 0));
@@ -4449,8 +4565,8 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
       const samDecoy = !!m.sam && !!m.samFlared;
       if (!samDecoy && m.guidance !== 'IR') continue;
       let near = null;
-      for (let k = 0; k < flares.length; k++) {
-        const f = flares[k];
+      for (let k = 0; k < flarePool.length; k++) {
+        const f = flarePool[k];
         if (f.alive && !f.owner && f.age >= 0 && f.salvo !== m.flareSalvo && f.pos.distanceTo(m.mesh.position) < FLR_DECOY_RANGE) { near = f; break; }
       }
       if (!near) continue;
@@ -5888,7 +6004,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
   // bandit fleet is cloned from (the F-15 when the player flies another aircraft).
   function init(model, nozzleLocal, fleetModel = model, fleetNozzles = nozzleLocal) {
     collectStores(model);
-    buildFleet(fleetModel, fleetNozzles);
+    buildFleet(fleetModel, fleetNozzles, 'F15C');
     buildBaseDefences();
     const mp = env.getMapProps && env.getMapProps();
     if (mp) { const vis = !!(mp.islands && mp.baseBldg); for (const g of baseDefG) g.visible = vis; }
@@ -5911,10 +6027,13 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
   // The F-15 bandit airframe can arrive after boot (F-22A startup streams it in the
   // background). Swap the already-pooled instanced fleet in place — no scene rebuild,
   // no new per-frame allocations, and live enemy wing states stay intact.
-  function replaceFleet(model, nozzleLocal) {
+  function replaceFleet(model, nozzleLocal, aircraftId = 'F15C', lod1Model = null) {
     if (!ready || !model) return false;
-    for (const f of fleet) { scene.remove(f.inst); f.inst.geometry.dispose(); f.inst.material.dispose(); }
-    fleet.length = 0;
+    const type = fleetTypeFor(aircraftId);
+    for (const f of type.entries) { scene.remove(f.inst); f.inst.geometry.dispose(); f.inst.material.dispose(); }
+    type.entries = [];
+    if (type.lod1) { scene.remove(type.lod1); type.lod1.geometry.dispose(); type.lod1.material.dispose(); type.lod1 = null; }
+    refreshFleetFlat();
     for (const side of ['L', 'R']) {
       const parts = wingParts[side];
       // Do not dispose: an airborne severed wing may still reference this geometry.
@@ -5922,7 +6041,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     }
     for (const m of [glowMesh, flameOuter, flameCore]) if (m) { scene.remove(m); m.material.dispose(); }
     glowMesh = flameOuter = flameCore = null;
-    buildFleet(model, nozzleLocal || []);
+    buildFleet(model, nozzleLocal || [], aircraftId, lod1Model);
     tintFleet(); writeFleet();
     return true;
   }
@@ -5934,7 +6053,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     if (!C.weaponsLock.spw) rearm('bomb');
     for (const st of stores.msl) st.aamHidden = false;
     ripple.length = 0; aamRack = 0; flareRecharge = 0; clearInputBuffer();
-    chaff.length = 0; chaffCD = 0; chaffRecharge = 0; C.chaff = C.chaffMax; C.notchT = 0;
+    for (const c of chaffPool) c.alive = false; chaffCD = 0; chaffRecharge = 0; C.chaff = C.chaffMax; C.notchT = 0;
     Object.assign(C, { bombs: stores.bomb.length, bombReload: 0, flares: FLR_MAX, aam4: AAM4_MAX, aam4Reload: 0, qaam: QAAM_MAX, qaamReload: 0, ammo: GUN_MAX, missiles: MSL_MAX,
       reload: 0, missileReload: 0, gunHeat: 0, gunOverheat: false, engineOut: null, engineFire: false, hydraulic: false, health: 100, hitFlash: 0 });
     if (C.weaponsLock.msl) { C.missiles = 0; C.aam4 = 0; C.qaam = 0; }
@@ -5959,7 +6078,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     resetEngines();
     director.reset();
     flareRecharge = 0;
-    chaff.length = 0; chaffCD = 0; chaffRecharge = 0; C.chaff = C.chaffMax; C.notchT = 0;
+    for (const c of chaffPool) c.alive = false; chaffCD = 0; chaffRecharge = 0; C.chaff = C.chaffMax; C.notchT = 0;
     Object.assign(C, { ammo: C.weaponsLock.gun ? 0 : GUN_MAX, missiles: C.weaponsLock.msl ? 0 : MSL_MAX, reload: 0, missileReload: 0, lockTarget: null, nextTarget: null, designated: null, health: 100, dead: false, hitFlash: 0, missileWarning: 0,
       lockProgress: 0, lockState: 'NONE', rwrTrack: false, banditLock: 0, events: [], tti: undefined, pitbull: false,
       gunRounds: 0, gunHitsP: 0, mslFiredP: 0, mslHitsP: 0, playerLaunches: 0, maxDmg: 0, traps: 0, furballKills: 0, lowHpSaid: false });
@@ -6278,7 +6397,9 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
 
   return {
     fillWakeShips, forEachShipRoot,
-    init, replaceFleet, update, resetPlayer, pitStop, fireMissile, designateInSight, designate, explosion, splash, say, flyBTT,
+    init, replaceFleet, setFleetLod1,
+    get fleetTypes() { return [...fleetByType].map(([id, t]) => ({ id, parts: t.entries.length, lod1: !!t.lod1, lod1Tris: t.lod1 ? (t.lod1.geometry.attributes.position.count / 3) | 0 : 0 })); },
+    update, resetPlayer, pitStop, fireMissile, designateInSight, designate, explosion, splash, say, flyBTT,
     setDifficulty(id) { applyDifficulty(id); director.reset(); return C.difficulty; },
     setSPW,
     setMode(id) { C.mode = id === 'FURBALL' ? 'FURBALL' : 'MISSION'; C.furballKills = 0; furT = 0; return C.mode; },
@@ -6599,7 +6720,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
         gun: { heat: +C.gunHeat.toFixed(2), over: C.gunOverheat, overheats: C.overheats || 0, ammo: C.ammo },
         style: { mult: C.comboMult, timer: +C.comboTimer.toFixed(1), bonus: C.comboBonus, danger: C.dangerClose, counts: C.styleCounts,
           feed: C.styleFeed.map(s => s.text).join('|'), score: C.score, flr: C.flares,
-          chf: C.chaff, chfMax: C.chaffMax, chaffClouds: chaff.length,
+          chf: C.chaff, chfMax: C.chaffMax, chaffClouds: chaffPool.reduce((n, c) => n + (c.alive ? 1 : 0), 0),
           notch: C.notchT > 0 ? +(performance.now() - C.notchT).toFixed(0) : null,
           wingRoles: { w2: C.wingRoles.w2, w3: C.wingRoles.w3 },
           wingOrder: C.wingOrder, wingOrderName: WING_ORDERS[C.wingOrder],
@@ -6636,8 +6757,8 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
           ccip: C.ccip ? C.ccip.toArray().map(x => Math.round(x)) : null, tof: +C.ccipTof.toFixed(2),
           lastDrop: C.lastDrop ? { name: C.lastDrop.name, ccip: C.lastDrop.ccip && C.lastDrop.ccip.toArray().map(x => Math.round(x)) } : null,
           lastImpact: lastImpact ? { name: lastImpact.name, p: lastImpact.p.toArray().map(x => Math.round(x)), t: lastImpact.t } : null,
-          flr: C.flares, flaresLive: flares.length, decoyed: C.decoyed || 0,
-          flareRel: flares.slice(0, 2).map(f => f.pos.clone().sub(S.position).applyQuaternion(S.quaternion.clone().invert()).toArray().map(x => Math.round(x)).join('/') + ' age' + f.age.toFixed(2)).join(' '),
+          flr: C.flares, flaresLive: flarePool.reduce((n, f) => n + (f.alive ? 1 : 0), 0), decoyed: C.decoyed || 0,
+          flareRel: flarePool.filter(f => f.alive).slice(0, 2).map(f => f.pos.clone().sub(S.position).applyQuaternion(S.quaternion.clone().invert()).toArray().map(x => Math.round(x)).join('/') + ' age' + f.age.toFixed(2)).join(' '),
           fireOn: fire.p.filter(q => q.on).length, smokeOn: smoke.p.filter(q => q.on).length,
           pylonMissile: missiles.filter(m => m.active && m.visual).length },
         live: missiles.filter(m => m.active).map(m => (m.q || MSL_FULL).tag + (m.lostTrack ? '/lost' : '') + (m.target && !m.lostTrack ? '@' + Math.round(m.target.pos.distanceTo(m.mesh.position)) : '')).join(' ') };

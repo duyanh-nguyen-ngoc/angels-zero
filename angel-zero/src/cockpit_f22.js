@@ -13,6 +13,7 @@
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { createHeadLook } from './headlook.js?v=e613ab26';
+import { disposeObject3D } from './mem.js?v=92c831b6';
 
 const COCKPIT_GLB = 'assets/f22_cockpit.glb?v=a29f0d6b';
 
@@ -173,13 +174,14 @@ export function createCockpitF22(THREE, env) {
   const throttles = [];
 
   // Streams the cockpit GLB on demand (index.html calls loadCockpit() once the airframe has booted).
-  let loadStarted = false;
+  let loadStarted = false, disposed = false;
   function loadCockpit() {
     if (loadStarted) return;
     loadStarted = true;
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
     loader.load(COCKPIT_GLB, gltf => {
+    if (disposed) return;                    // hot-swapped away while streaming: never mount
     const root = gltf.scene;
     let uvPerM = 1;
     root.traverse(o => { if (o.userData && o.userData.uv_per_m) uvPerM = o.userData.uv_per_m; });
@@ -744,6 +746,14 @@ export function createCockpitF22(THREE, env) {
 
   return {
     rig, setActive, update, missionClock, setNVG, setFreeLook, setPower, loadCockpit,
+    // v1.2.67 hot-swap disposal: cancel any pending GLB mount, then free the
+    // whole rig (geometries/materials/textures; canvas bitmaps zeroed).
+    dispose() {
+      disposed = true;
+      if (rig.parent) rig.parent.remove(rig);
+      disposeObject3D(rig);
+      ready = false;
+    },
     get power() { return power; },
     flash(kind) {
       matShroud.emissive.setHex(kind === 'GUN' ? 0xffd9a0 : 0xfff4e0);

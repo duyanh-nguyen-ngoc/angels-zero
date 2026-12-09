@@ -12,6 +12,7 @@
 
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createHeadLook } from './headlook.js?v=e613ab26';
+import { disposeObject3D } from './mem.js?v=92c831b6';
 
 export function createCockpit3D(THREE, env) {
   const { scene, camera, renderer, sunLight, sunDir, envTex, state: S, combat: C } = env;
@@ -1383,6 +1384,12 @@ export function createCockpit3D(THREE, env) {
   const _w = new THREE.Vector3();
   return {
     rig, setActive, update, missionClock, setNVG, setFreeLook, setPower,
+    // v1.2.67 hot-swap disposal: free every rig geometry/material/texture
+    // (CanvasTexture bitmaps zeroed by mem.js) and detach from the scene.
+    dispose() {
+      if (rig.parent) rig.parent.remove(rig);
+      disposeObject3D(rig);
+    },
     get power() { return power; },
     flash(kind) {
       glareColor.setHex(kind === 'GUN' ? 0xffd9a0 : 0xfff4e0);

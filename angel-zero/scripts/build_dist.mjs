@@ -47,7 +47,8 @@ copyDir('vendor');
 // by index.html / src/*.js are kept (verified by grep before this list was made).
 const KEEP_GLB = new Set([
   'assets/angels_zero_jet.glb', 'assets/angels_zero_f22.glb',
-  'assets/f22_cockpit.glb', 'assets/models/uss_enterprise.glb'
+  'assets/f22_cockpit.glb', 'assets/models/uss_enterprise.glb',
+  'assets/aircraft/f15c_lod1.glb', 'assets/aircraft/f22a_lod1.glb'   // v1.2.67 AI LOD1 bakes (scripts/prep_aircraft_lod.py)
 ]);
 copyDir('assets', rel => !/_report\.json$/.test(rel) && !/\.md$/i.test(rel) &&
   (!/\.glb$/i.test(rel) || KEEP_GLB.has(rel.replace(/\\/g, '/'))));
