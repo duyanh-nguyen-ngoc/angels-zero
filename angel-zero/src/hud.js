@@ -2764,13 +2764,6 @@ export function createHUD(THREE, A) {
       labelText(hctx, 'TGT ' + Math.round(mc.dist) + ' M', HW / 2, 82, '#5fe8ff', 4);
       hctx.restore();
     }
-    if (!C.dead && A.getKillCam && A.getKillCam()) {
-      hctx.save();
-      hctx.textAlign = 'center';
-      hctx.font = f(14, true);
-      labelText(hctx, '[ KILL CAM ]', HW / 2, 64, '#ffd45a', 6);
-      hctx.restore();
-    }
     const ww = !C.dead && A.getWingWheel ? A.getWingWheel() : null;
     if (ww) {
       const cx = HW / 2, cy = HH * 0.62, R = Math.min(HW, HH) * 0.17, r0 = 30;
