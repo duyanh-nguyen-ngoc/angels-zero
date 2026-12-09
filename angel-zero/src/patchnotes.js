@@ -3,6 +3,11 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.65', title: 'MISSION-MATCHED BOOT & LRU=1 TERRAIN EVICTION', bullets: [
+    'Boot now loads only the pack your first sortie needs: strait and gorge boots skip the archipelago download entirely, and FREE_FLIGHT boots run on a lightweight analytic stub until a terrain mission starts.',
+    'Terrain packs are LRU=1: switching theatres disposes the previous pack\'s GPU textures, decoded heightfields and clutter tables, then streams the new one on demand — Chrome RAM stays flat across map switches instead of accumulating every theatre.',
+    'New deterministic disposal helpers (src/mem.js) free geometries, materials and textures and zero CanvasTexture bitmaps for immediate release.'
+  ] },
   { version: 'v1.2.64', title: 'F-22A 2D PLASMA EXHAUST & VIOLET SHEAR PLUME', bullets: [
     'Upgraded the F-22A Raptor exhaust plume shader to a flatter 2D TVC rectangular cross-section with a luminous coral-peach inner core, softer Mach diamond pulses, and a feathered violet-magenta outer shear sheath.',
     'Seated the Raptor plume deeper inside the 2D nozzle throat with coral-tinted exhaust lighting and boosted close-edge heat shimmer (F-15C plume unchanged).'

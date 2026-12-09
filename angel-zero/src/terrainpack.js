@@ -96,7 +96,7 @@ export function loadTerrainPack(map, base = 'assets/terrain', tag = '') {
   const q = tag ? '?v=' + tag : '';
   const p = (async () => {
     const t0 = performance.now();
-    const boot = (map === 'archipelago' && typeof window !== 'undefined' && window.__azBoot && window.__azBoot.terrain) ? window.__azBoot.terrain : null;
+    const boot = (typeof window !== 'undefined' && window.__azBoot && window.__azBoot.terrain && window.__azBoot.terrainMap === map) ? window.__azBoot.terrain : null;
     if (boot) window.__azBoot.terrain = null;
     const [meta, hbRaw, sbRaw, hzbRaw] = await Promise.all([
       (boot && boot.meta ? boot.meta : fetch(`${base}/${map}/meta.json${q}`)).then(r => { if (!r.ok) throw new Error('meta ' + r.status); return r.json(); }),
@@ -119,6 +119,10 @@ export function loadTerrainPack(map, base = 'assets/terrain', tag = '') {
   return p;
 }
 export const packLoaded = map => _packCache.has(map);
+// LRU=1 terrain eviction (v1.2.65): drop the memoised fetch/decode promise for
+// `map` so its decoded TypedArrays can be GC'd and a later switch re-fetches.
+// The ~3 KB _metaCache entry is deliberately kept (DEM landmark placement).
+export function evictTerrainPack(map) { _packCache.delete(map); }
 // v3.1: meta.json alone (~3 KB: frame + DEM landmarks) so world.js can place every theatre's
 // landmarks at boot while the big gorge / strait height packs stay lazy. Memoised; null on error.
 const _metaCache = new Map();

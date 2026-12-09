@@ -37,10 +37,10 @@ const FT = 0.3048;
 import { WORLD, RWY, CORE, createGeography } from './geography.js?v=6e5a7d28';
 
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loadTerrainPack, createSampler } from './terrainpack.js?v=b20438d5';
-import { createClipmap, CM_VERTEX_PARS, CM_VERTEX_BODY, TERRAIN_HEIGHT_GLSL } from './clipmap.js?v=0f7910d2';
+import { loadTerrainPack, evictTerrainPack, createSampler } from './terrainpack.js?v=4fb73a75';
+import { createClipmap, CM_VERTEX_PARS, CM_VERTEX_BODY, TERRAIN_HEIGHT_GLSL } from './clipmap.js?v=8fce6f2e';
 import { gorgePropSites } from './gorgesites.js?v=4caeb8d7';
-import { createClutter } from './clutter.js?v=731848c9';
+import { createClutter } from './clutter.js?v=1ba9b77d';
 import { gorgeCentreX, gorgeSlope, gorgeHeading, gorgeDist, GORGE_FLOOR_Y, GORGE_RIM_Y, GORGE_CRATER_R,
   GORGE_CRATER_WALL_Y, GORGE_CRATER_Z, GORGE_GATE_Z, GORGE_GATE_N, GORGE_FORT, CEIL_M,
   GORGE_BBOX, GORGE_HALF_W, GORGE_RAMP_W, SEA_FLOOR_Y, RUNWAY_BBOX,
@@ -65,10 +65,28 @@ export function createWorld(THREE, env) {
 
   /* ------------------------------------------- baked terrain packs + heightAt */
   // packs[mode] = decoded baked pack; samplers[mode] = exact CPU twin of the clipmap VS.
+  // v1.2.65 mission-matched boot: env.pack is the INITIAL mission's pack (archipelago /
+  // strait / gorge), never assumed to be the archipelago. Ocean / FREE_FLIGHT boots pass
+  // a tiny stub pack (env.packStub) whose sampler is the analytic shim below, so no
+  // baked terrain is fetched until a terrain mission actually starts.
   const PACK_BASE = env.packBase || 'assets/terrain', PACK_TAG = env.packTag || '';
-  const packs = { archipelago: env.pack };
-  const samplers = { archipelago: createSampler(env.pack) };
-  let sampler = samplers.archipelago, oceanMode = false;
+  const bootMode = env.packMode || 'archipelago';
+  function analyticSampler(pk) {
+    const h = (x, z) => G.analyticHeight(x, z);
+    return {
+      pack: pk, mapId: 0, viewer: [0, 0],
+      heightAt: h, baseHeight: h,
+      splatAt(x, z, ch) { return ch === 3 ? (h(x, z) > 0 ? 32 / 255 : 0) : 0.5; },
+      slopeAt(x, z) {
+        const e = 20;
+        return Math.min(1, Math.hypot((h(x + e, z) - h(x - e, z)) / (2 * e), (h(x, z + e) - h(x, z - e)) / (2 * e)));
+      },
+      setViewer() { /* analytic heights have no crag term: viewer is irrelevant */ }
+    };
+  }
+  const packs = {}; packs[bootMode] = env.pack;
+  const samplers = {}; samplers[bootMode] = env.packStub ? analyticSampler(env.pack) : createSampler(env.pack);
+  let sampler = samplers[bootMode], oceanMode = false;
   sampler.setViewer(1e9, 1e9);                             // no crag while boot props are placed
   // heightAt(x, z): baked 2048^2 bilinear + crag (near the viewer) + horizon outside the core;
   // identical to what the clipmap draws. Ocean-only maps answer the open-ocean floor.
@@ -577,18 +595,38 @@ export function createWorld(THREE, env) {
     pk.tex = { th, tn, ts, thz };
     return pk.tex;
   }
-  let onPackReady = null, wantMode = 'archipelago', clutter = null;
+  let onPackReady = null, wantMode = bootMode, clutter = null;
+  let activePackMode = bootMode;                          // pack currently bound to the sampler + uniforms
+  // LRU = 1 (v1.2.65): release a non-active pack's GPU textures and decoded
+  // TypedArrays, drop its sampler + clutter tables and evict the fetch cache,
+  // so Chrome RAM stays flat across map switches. The active pack is never
+  // unloaded (guard below); switching back re-fetches on demand.
+  function unloadPack(mode) {
+    const pk = packs[mode];
+    if (!pk || mode === activePackMode) return;
+    if (pk.tex) {
+      const t = pk.tex;
+      if (t.th) t.th.dispose(); if (t.tn) t.tn.dispose(); if (t.ts) t.ts.dispose(); if (t.thz) t.thz.dispose();
+      pk.tex = null;
+    }
+    pk.q = null; pk.hzQ = null; pk.splat = null; pk.normal = null;
+    if (clutter) clutter.clear(mode);
+    delete packs[mode]; delete samplers[mode];
+    evictTerrainPack(mode);
+  }
   function applyPack(mode) {
     let pk = packs[mode];
-    if (!pk) {                                              // not fetched yet: show the archipelago, re-apply on arrival
-      pk = packs.archipelago;
+    if (!pk) {                                            // not fetched yet: keep the current terrain until it arrives (never assume an archipelago pack exists — direct strait/gorge boots and LRU eviction both break that assumption)
       prepare({ heightFn: mode }).then(() => {
         if (wantMode !== mode) return;
         if (activeMap && activeMap.heightFn === mode) rebuild(activeMap); else applyPack(mode);   // + clutter collision
         if (onPackReady) onPackReady(mode);
       }).catch(e => console.error('[ANGELS_ZERO] terrain pack', mode, e));
+      return sampler ? sampler.pack : null;
     }
+    const prevMode = activePackMode;
     sampler = samplers[pk.map] || (samplers[pk.map] = createSampler(pk));
+    if (clutter && prevMode && prevMode !== pk.map) clutter.clear(prevMode);
     if (clutter) clutter.setMap(pk.map, sampler);
     const tx = packTextures(pk), c = pk.meta.core, hc = pk.meta.horizon;
     TERRAIN_U.uHeight.value = tx.th; TERRAIN_U.uNormalTex.value = tx.tn; TERRAIN_U.uSplat.value = tx.ts;
@@ -598,6 +636,8 @@ export function createWorld(THREE, env) {
     TERRAIN_U.uCore.value.set(c.cx - c.size / 2, c.cz - c.size / 2, c.step, c.n);
     TERRAIN_U.uHRange.value.set(c.minH, (c.maxH - c.minH) / 65535);
     TERRAIN_U.uMapId.value = pk.mapId;
+    activePackMode = pk.map;
+    if (prevMode && prevMode !== pk.map) unloadPack(prevMode);   // LRU = 1: evict the previous pack
     return pk;
   }
   // Lazy per-mission pack fetch (memoised); call before rebuild() for a seamless switch.
@@ -606,7 +646,7 @@ export function createWorld(THREE, env) {
     if (mode === 'ocean' || packs[mode] || !G.heightFns[mode]) return;
     packs[mode] = await loadTerrainPack(mode, PACK_BASE, PACK_TAG);
   }
-  applyPack('archipelago');
+  applyPack(bootMode);
 
   /* ---------------------------------------------------- props + lights */
   const props = new THREE.Group(); props.name = 'worldProps'; scene.add(props);
@@ -1646,7 +1686,7 @@ export function createWorld(THREE, env) {
 
   // --- map switching: reuse terrain geometry and materials, update vertex colors & collision sets.
   const baseBoxes = boxes.slice(), baseCyls = cyls.slice();
-  let activeMap = null, currentMode = 'archipelago';
+  let activeMap = null, currentMode = bootMode;
   function rebuild(def) {
     activeMap = def || null;
     const mode = def ? def.heightFn : 'archipelago';
@@ -1767,7 +1807,7 @@ export function createWorld(THREE, env) {
 
   return {
     terrain, props, heightAt, analyticHeight, straitHeight, gorgeHeight, detailMs, collide, addBox, update, rebuild, envProps,
-    prepare, set onPackReady(fn) { onPackReady = fn; }, clipmap, geography: G, terrainUniforms: TERRAIN_U, clutter,
+    prepare, unloadPack, set onPackReady(fn) { onPackReady = fn; }, clipmap, geography: G, terrainUniforms: TERRAIN_U, clutter,
     get sampler() { return sampler; }, get packs() { return packs; },
     get terrainStats() {
       const o = { clipmap: clipmap.stats(), active: oceanMode ? 'ocean' : sampler.pack.map, packs: {} };

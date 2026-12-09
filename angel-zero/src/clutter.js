@@ -1,7 +1,7 @@
 // ANGELS ZERO — Terrain v2 living-world clutter, placed on the baked terrain packs.
 //
-// createClutter(THREE, env) -> { group, setMap(mode, sampler), update(dt, t, night, camPos),
-//                                collision(mode), audit(mode), stats() }
+// createClutter(THREE, env) -> { group, setMap(mode, sampler), clear(mode),
+//                                update(dt, t, night, camPos), collision(mode), audit(mode), stats() }
 //   env: { G (geography), coniferGeo, foliageMat, gorgeDist, inGorgeBox, portCity [x, z] }
 //
 // Draw calls (all maps share these objects; 9 max):
@@ -15,6 +15,8 @@
 // < 0.33, where the clipmap crag gate is exactly 0 — so baseHeight == heightAt == the GPU
 // surface (no floating / buried props; audit() measures it). Candidate tables and static
 // meshes are built once per map (memoised); update() streams instances with zero allocation.
+
+import { disposeObject3D } from './mem.js?v=92c831b6';
 
 const CH = 1000;                       // streaming chunk (m)
 const TAU = Math.PI * 2;
@@ -577,5 +579,23 @@ export function createClutter(THREE, env) {
   }
   const collision = mode => (maps[mode] ? maps[mode].coll : { boxes: [], cyls: [] });
 
-  return { group, setMap, update, audit, stats, collision, get active() { return active; } };
+  // LRU=1 eviction (v1.2.65): drop one map's memoised candidate tables and its
+  // per-map meshes (geometries only — road/lake/landmark materials are shared
+  // across maps and stay alive). Clearing the active map zeroes every layer.
+  function clear(mode) {
+    const m = maps[mode];
+    if (!m) return;
+    for (const k of ['roadMesh', 'landmarkMesh', 'lakeMesh']) {
+      const o = m[k];
+      if (o) { group.remove(o); disposeObject3D(o, { materials: false }); }
+    }
+    delete maps[mode];
+    if (active === m) {
+      active = null; activeMode = '';
+      for (const k in layers) { layers[k].cand = null; layers[k].mesh.count = 0; }
+      houseMesh.count = 0; carMesh.count = 0; lightGeo.setDrawRange(0, 0);
+    }
+  }
+
+  return { group, setMap, clear, update, audit, stats, collision, get active() { return active; } };
 }

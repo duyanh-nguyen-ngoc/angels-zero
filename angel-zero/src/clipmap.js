@@ -15,7 +15,7 @@
 // 8 draw calls; ~200k visible triangles; zero allocations in update().
 
 import { CRAG_AMP } from './geography.js?v=6e5a7d28';
-import { CRAG_FADE } from './terrainpack.js?v=b20438d5';
+import { CRAG_FADE } from './terrainpack.js?v=4fb73a75';
 
 export const CM_LEVELS = 8, CM_M = 128, CM_SPACING0 = 8;
 
