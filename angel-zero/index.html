@@ -22,13 +22,14 @@
 <link rel="modulepreload" href="./vendor/three/build/three.module.min.js" />
 <link rel="modulepreload" href="./src/ace_bfm.js?v=62f3462e" />
 <link rel="modulepreload" href="./src/ambient.js?v=32db901e" />
-<link rel="modulepreload" href="./src/atmosphere.js?v=ce1c5894" />
+<link rel="modulepreload" href="./src/atmosphere.js?v=efe437ee" />
 <link rel="modulepreload" href="./src/audio.js?v=bc5f42de" />
 <link rel="modulepreload" href="./src/blastfx.js?v=82413e46" />
 <link rel="modulepreload" href="./src/canopy.js?v=8fd027fb" />
-<link rel="modulepreload" href="./src/canopyglass.js?v=9fa91873" />
+<link rel="modulepreload" href="./src/canopyglass.js?v=4fd33e76" />
 <link rel="modulepreload" href="./src/carrier_deck.js?v=20b9a0e2" />
 <link rel="modulepreload" href="./src/clipmap.js?v=8fce6f2e" />
+<link rel="modulepreload" href="./src/cloud_moisture.js?v=1ea4564d" />
 <link rel="modulepreload" href="./src/clutter.js?v=0d2f114b" />
 <link rel="modulepreload" href="./src/damagefx.js?v=8ec48938" />
 <link rel="modulepreload" href="./src/difficulty.js?v=99f3cb09" />
@@ -76,7 +77,7 @@
 <link rel="modulepreload" href="./src/training.js?v=09136de6" />
 <link rel="modulepreload" href="./src/ui_radio.js?v=cb2912af" />
 <link rel="modulepreload" href="./src/ui_social.js?v=e5bb9afe" />
-<link rel="modulepreload" href="./src/vfx.js?v=215a4f1d" />
+<link rel="modulepreload" href="./src/vfx.js?v=e75862cc" />
 <link rel="modulepreload" href="./src/weather.js?v=1c9fbbb2" />
 <link rel="modulepreload" href="./src/wetdeck.js?v=085746d7" />
 <link rel="modulepreload" href="./src/wingmen.js?v=5fdcf826" />
@@ -485,7 +486,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // Bump the ?v= build tag on every release so CDN edges never mix module versions.
-import { createVFX } from './src/vfx.js?v=215a4f1d';
+import { createVFX } from './src/vfx.js?v=e75862cc';
 import { createAmbient } from './src/ambient.js?v=32db901e';
 import { createStormFX } from './src/stormfx.js?v=48357d51';
 import { createWetDeck } from './src/wetdeck.js?v=085746d7';
@@ -501,7 +502,7 @@ import { createRadio } from './src/radio.js?v=8d5eff09';
 import { createProfile, createCampaign, LIVERIES, liveryById, BW_KEY } from './src/profile.js?v=fc9070fe';
 import { createLivery } from './src/livery.js?v=0ef56355';
 import { createGear, GEAR_H, GEAR_PTS, GEAR_UNITS, setGearPoints } from './src/gear.js?v=6decdf2b';
-import { createAtmosphere, PRESETS } from './src/atmosphere.js?v=ce1c5894';
+import { createAtmosphere, PRESETS } from './src/atmosphere.js?v=efe437ee';
 import { createCanopyFX } from './src/canopy.js?v=8fd027fb';
 import { createNVG } from './src/nvg.js?v=2cfdb807';
 import { createWorld, WORLD, CORE } from './src/world.js?v=96af2af7';
@@ -510,7 +511,7 @@ import { loadTerrainPack, loadTerrainMeta } from './src/terrainpack.js?v=4fb73a7
 import { createSurfaces } from './src/surfaces.js?v=da09a941';
 import { createWeather, WEATHER, WEATHER_ORDER } from './src/weather.js?v=1c9fbbb2';
 import { createFreeLook } from './src/freelook.js?v=cc9a66c2';
-import { createCanopyGlass } from './src/canopyglass.js?v=9fa91873';
+import { createCanopyGlass } from './src/canopyglass.js?v=4fd33e76';
 import { createDamageFX } from './src/damagefx.js';
 import { createCarrierDeck } from './src/carrier_deck.js';
 import { createSocialUI } from './src/ui_social.js';
@@ -533,6 +534,7 @@ import { createWingmenFlight } from './src/wingmen.js?v=5fdcf826';
 import { createFlightPhysics } from './src/flight.js?v=60ece1a8';
 import { createGForce } from './src/gforce.js?v=c7f53b6d';
 import { detectHardwareTier } from './src/hw_profile.js?v=391074c7';
+import { createCloudMoisture } from './src/cloud_moisture.js?v=1ea4564d';
 import { disposeObject3D } from './src/mem.js?v=7e7000b7';
 
 // v1.2.66 lazy modules (esbuild code-splitting): freeflight / training / the
@@ -4600,7 +4602,9 @@ function updateCameraAndVisuals(dt, now) {
   stormFx.update(dt, SUN_DIR);
   // 3D bubble canopy glass: glare / sheen lighting + water driven by rain, cloud and airspeed.
   _glassOpts.dt = dt; _glassOpts.time = simTime;
-  _glassOpts.rain = flightMode === 'FLY' ? Math.max(weather.rainHere, cloudWet, ambient.rain) : 0;
+  cloudMoisture.update(dt, Math.max(combat.playerCloud || 0, vfx.mist), weather.rainHere, atmosphere.sunVisible);
+  _glassOpts.rain = flightMode === 'FLY' ? Math.max(weather.rainHere, cloudWet, cloudMoisture.canopyWet, ambient.rain) : 0;
+  atmosphere.setRainbow(cloudMoisture.rainbow);
   _glassOpts.cloud = flightMode === 'FLY' ? Math.max(combat.playerCloud || 0, vfx.mist) : 0;
   _glassOpts.kts = state.speed * 1.94384; _glassOpts.rollRate = state.rollRate;
   _glassOpts.frost = THREE.MathUtils.smoothstep(state.cloudIce, ICE_FROST_T, 1); _glassOpts.punch = punchValue();
@@ -4720,6 +4724,7 @@ const { rq, syncCrtVisible, clearBox, setBox, onWing, radioPlay, radioEvent, rad
 const _vfxOpts = { visible: false, firstPerson: false, engSpool: 1, rain: 0, cloud: 0 };
 const _surfOpts = { pitch: 0, roll: 0, yaw: 0, airbrake: 0, kts: 0, mach: 0, alpha: 0, throttle: 0, afterburner: 0, active: false };
 const _glassOpts = { dt: 0, time: 0, rain: 0, cloud: 0, kts: 0, rollRate: 0, frost: 0, punch: 0, crack: { level: 0, seed: 0 }, soot: 0, sunCol: null, sunK: 0, sky: null, gain: 1, nvg: false, visible: false, flash: 0, cinematic: true };
+const cloudMoisture = createCloudMoisture();   // v1.3.1 cloud-exit raindrop burst + rainbow coupling
 const _audioParams = {};
 // Text-only radio: voice clips are never downloaded or decoded.
 function preloadRadioOnce() { /* no voice clips */ }
