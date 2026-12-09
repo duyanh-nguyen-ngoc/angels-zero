@@ -45,7 +45,7 @@
 <link rel="modulepreload" href="./src/gforceShader.js?v=e062e666" />
 <link rel="modulepreload" href="./src/gorgesites.js?v=4caeb8d7" />
 <link rel="modulepreload" href="./src/headlook.js?v=e613ab26" />
-<link rel="modulepreload" href="./src/hud.js?v=b0323bb6" />
+<link rel="modulepreload" href="./src/hud.js?v=5d3045a7" />
 <link rel="modulepreload" href="./src/hw_profile.js?v=391074c7" />
 <link rel="modulepreload" href="./src/input_ext.js?v=26ef7592" />
 <link rel="modulepreload" href="./src/input_math.js?v=41309f3b" />
@@ -491,8 +491,8 @@ import { createAmbient } from './src/ambient.js?v=32db901e';
 import { createStormFX } from './src/stormfx.js?v=48357d51';
 import { createWetDeck } from './src/wetdeck.js?v=085746d7';
 import { createBlastFX } from './src/blastfx.js?v=82413e46';
-import { createHUD } from './src/hud.js?v=b0323bb6';
-import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=d4b663c5';
+import { createHUD } from './src/hud.js?v=5d3045a7';
+import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=1099f2de';
 import { shaped } from './src/input_math.js';
 import { createGameState } from './src/state.js?v=9c4db3a9';
 import { createEjection } from './src/eject.js?v=956f2679';
@@ -1077,17 +1077,6 @@ function ilsVisible() {
 }
 // Hold-to-track missile camera (M / RMB). Scratch vectors: zero per-frame allocations.
 const mcam = { held: false, heldT: 0, active: false, m: null, abortT: 0, k: 0 };
-// Dynamic 1.55 s slow-mo kill-cam orbit around a fresh wreck (chase views only).
-const kcam = { active: false, t: 0, dur: 1.55, targetPos: new THREE.Vector3(), targetVel: new THREE.Vector3(), blend: 0, enabled: true };
-function startKillCam(pos, vel) {
-  if (!kcam.enabled || navigator.webdriver || firstPerson || mcam.active) return;
-  if (cat.ph === 'WAIT' || cat.ph === 'ELEVATOR' || cat.ph === 'TAXI' || cat.ph === 'HOLD' || cat.ph === 'LAUNCH') return;
-  if (appMode !== 'PLAY' || flightMode !== 'FLY') return;
-  kcam.targetPos.copy(pos); kcam.targetVel.copy(vel);
-  kcam.t = 0; kcam.blend = 0; kcam.active = true;
-  triggerSlowMo();
-}
-function cancelKillCam() { kcam.active = false; kcam.blend = 0; }
 // Radial wingman command wheel: short G tap cycles orders; holding G / D-Left / WING > 0.14 s
 // opens the 4-quadrant wheel (keyboard mouse-stick, gamepad right stick, or touch drag direction).
 const wingWheel = { held: false, t: 0, open: false, dx: 0, dy: 0, gx: 0, gy: 0, src: '', sel: -1 };
@@ -3468,8 +3457,8 @@ addEventListener('keydown', e => {
     return;
   }
   if (!e.repeat && e.shiftKey && e.code === 'KeyC' && appMode === 'PLAY' && !uiModal) { e.preventDefault(); enterPhotoMode(); return; }
-  if ((k === 'h' || k === 'escape') && !e.repeat) { if (k === 'escape') cancelKillCam(); pauseSim(); return; }
-  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) { cancelKillCam(); setView(camMode === 'CHASE' ? 'COCKPIT' : camMode === 'COCKPIT' ? 'NOSE' : 'CHASE'); } return; }
+  if ((k === 'h' || k === 'escape') && !e.repeat) { pauseSim(); return; }
+  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) { setView(camMode === 'CHASE' ? 'COCKPIT' : camMode === 'COCKPIT' ? 'NOSE' : 'CHASE'); } return; }
   // WASD fly the jet; Q/E are rudder, Shift/Ctrl and arrows set throttle.
   if (['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
   if (e.code === 'ControlLeft' || e.code === 'ControlRight') e.preventDefault();
@@ -4372,32 +4361,6 @@ function updateCameraAndVisuals(dt, now) {
       camera.lookAt(_mt.copy(mcam.m.vel).normalize().multiplyScalar(60).add(mcam.m.mesh.position));
       chaseOrbited = true;
     } else mcam.k = 0;
-    if (kcam.active) {
-      if (mcam.active || firstPerson || !kcam.enabled || navigator.webdriver) cancelKillCam();
-      else {
-        kcam.t += dt / Math.max(timeScale, 0.05);
-        if (kcam.t >= kcam.dur) cancelKillCam();
-        else {
-          // Wreck keeps travelling while it burns: drag + gentle gravity sink.
-          kcam.targetPos.addScaledVector(kcam.targetVel, dt);
-          const dragK = Math.max(0, 1 - 0.35 * dt);
-          kcam.targetVel.x *= dragK; kcam.targetVel.z *= dragK; kcam.targetVel.y = kcam.targetVel.y * dragK - 2.5 * dt;
-          const fadeIn = THREE.MathUtils.smoothstep(Math.min(1, kcam.t / 0.25), 0, 1);
-          const fadeOut = THREE.MathUtils.smoothstep(Math.min(1, (kcam.dur - kcam.t) / 0.35), 0, 1);
-          kcam.blend = Math.min(fadeIn, fadeOut);
-          const ang = 0.9 + kcam.t * 2.6, rad = 30 - 12 * (kcam.t / kcam.dur);
-          _mc.set(
-            kcam.targetPos.x + Math.sin(ang) * rad,
-            kcam.targetPos.y + 5 + Math.sin(kcam.t * 3.1) * 1.5,
-            kcam.targetPos.z + Math.cos(ang) * rad);
-          chaseBasePos.copy(camera.position);
-          camera.position.lerpVectors(chaseBasePos, _mc, THREE.MathUtils.smoothstep(kcam.blend, 0, 1));
-          camera.up.set(0, 1, 0);
-          camera.lookAt(kcam.targetPos);
-          chaseOrbited = true;
-        }
-      }
-    }
     if (DEBUG_CAM) {                                   // test hook: fixed inspection camera in the jet's frame
       camera.position.copy(DEBUG_CAM).applyQuaternion(rQuat).add(rPos);
       camera.up.copy(AX_Y).applyQuaternion(rQuat);
@@ -5154,7 +5117,6 @@ const combatSys = createCombat(THREE, { scene, camera, renderer, state, combat, 
   onSlowMo: triggerSlowMo, onHitStop: triggerHitStop, getWingmen: () => wingmen, addBox: world.addBox, limpTrail,
   ejectCasing: (pos, right, up, vel) => vfx.ejectCasing(pos, right, up, vel),
   ricochet: (pos, normal, isWater) => vfx.ricochet(pos, normal, isWater),
-  onKillCam: (pos, vel) => startKillCam(pos, vel),
   onWaterImpact: (pos, k) => { if (ambient) ambient.oilSlick(pos, k); },
     onPlayerHit: (dmg, zone, crackedNow) => {
       if (hud && hud.glitch) hud.glitch(0.55);
@@ -5611,7 +5573,6 @@ const hud = createHUD(THREE, {
   gPassLive: () => !!(nvg && nvg.gPassLive),
   isReady: () => modelReady, getMist: () => vfx.mist, getFreeLook: () => freeLook,
   getMissileCam: () => (mcam.active && mcam.m) ? { dist: mcam.m.target ? mcam.m.mesh.position.distanceTo(mcam.m.target.pos) : 0, k: mcam.k } : null,
-  getKillCam: () => kcam.active,
   getWingWheel: () => wingWheel.open ? wingWheel : null,
   getMouseStick: mouseStickState,
   getStrikeTargets: () => combatSys.strikeTargets,
@@ -6882,7 +6843,7 @@ if (DEBUG) {
     get inESM() { return combatSys.inESM; }, get esm() { return combatSys.esm; }, get cloudIce() { return state.cloudIce; },
     setESMDisabled: on => combatSys.setESMDisabled(on),
     get pad() { return pad; }, get punch() { return punchValue(); }, missionUpdate, get mupdateT() { return combat.mupdateT || 0; },
-    get gsys() { return gsys; }, get kcam() { return kcam; }, get wingWheel() { return wingWheel; }, get wxFrontDone() { return wxFrontDone; },
+    get gsys() { return gsys; }, get wingWheel() { return wingWheel; }, get wxFrontDone() { return wxFrontDone; },
   get campaign() { return campaign; }, get recorder() { return sortieRecorder; }, get replay() { return replay; }, get FIXED_DT() { return FIXED_DT; }, get gState() { return { G: state.gLoad, S: state.gStrain, pilotK: state.pilotK, gloc: state.glocT, neg: state.gNeg, gPeak: state.gPeak, head: { x: state.gHead.x, y: state.gHead.y, z: state.gHead.z, pitch: state.gf.head.pitch } }; },
     get vwsLast() { return audio.vwsLast; }, get hydWhine() { return audio.hydWhine; }, get crack() { return combatSys.crack; },
     get gPass() { return nvg && nvg.gActive ? nvg.gActive : false; }, get lookVec() { return { x: _jlWorld.x, y: _jlWorld.y, z: _jlWorld.z, offBore: Math.acos(THREE.MathUtils.clamp(-_jlDir.z, -1, 1)), active: freeLook.active }; },

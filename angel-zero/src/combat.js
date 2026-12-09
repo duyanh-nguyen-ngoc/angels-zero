@@ -1959,7 +1959,6 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     const aceK = e.aceFlight || /^CRIMSON-/.test(e.label || '') || e.ace;
     if ((close || aceK) && how !== 'BASE' && env.onSlowMo) env.onSlowMo();
     if ((close || aceK) && how !== 'BASE' && env.onHitStop) env.onHitStop(0.048);
-    if (how !== 'CRASH' && env.onKillCam) env.onKillCam(e.pos, e.vel);
     explosion(e.pos, 1.7, { vel: e.vel, kind: 'air' });
     e.wreck = { vel: e.vel.clone().multiplyScalar(0.6).add(new THREE.Vector3(0, -15, 0)), spin: new THREE.Vector3((rand() - 0.5) * 3, (rand() - 0.5) * 2, (rand() - 0.5) * 5), t: 0 };
     if (how === 'BASE' || how === 'WINGMAN') {                     // no player credit
