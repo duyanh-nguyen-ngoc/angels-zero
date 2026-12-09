@@ -1,5 +1,6 @@
 // ANGELS ZERO — 6-DOF flight physics, extracted from index.html.
 // Mutable scalars are read/written through E accessors so the host keeps exact state.
+import { EV } from './telemetry.js?v=5a0b684b';
 export function createFlightPhysics(THREE, env) {
   const E = env;
   // PC control revamp: ARCADE flight feel runs full authority; SIM keeps the

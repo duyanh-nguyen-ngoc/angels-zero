@@ -13,6 +13,7 @@ import { createAceBFM } from './ace_bfm.js?v=62f3462e';
 import { DIFFICULTY_PRESETS } from './difficulty.js?v=99f3cb09';
 import { SPW } from './loadout.js?v=7ca34302';
 import { missionConfig } from './missions.js?v=85df9de9';
+import { disposeObject3D } from './mem.js?v=7e7000b7';
 import { gorgeCentreX, gorgeSlope, gorgeHeading, gorgeDist, GORGE_GATE_Z, GORGE_GATE_N, GORGE_FLOOR_Y, GORGE_RIM_Y,
   GORGE_CRATER_Z, GORGE_CRATER_R, GORGE_CRATER_WALL_Y, GORGE_FORT, GORGE_ARC_M, GORGE_SPAWN_Z, GORGE_Z0, GORGE_RAMP_W, CEIL_M,
   GORGE_SC_X, GORGE_SC_ZA, GORGE_SC_ZB, GORGE_SC_HALF_W, GORGE_SC_ARCH_Z, GORGE_SC_ARCH_Y0,
@@ -5440,6 +5441,20 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
   // Legacy task force (AIR_SUPERIORITY / FURBALL). Staged ships (NAVAL_BATTLE) are pooled
   // in stagedShips and must survive here: removing them from the scene left the stage-0
   // DDGs invisible-but-targetable whenever init() ran after configureMission().
+  // v1.2.68 GPU parking: release the GPU buffers of pooled statics the
+  // current mission cannot show (allied carrier on land-based sorties, the
+  // staged task-force pool on non-staged ones). CPU objects stay intact —
+  // three re-uploads on the next render that shows them again. Called from
+  // configureMission only when the mission has no carrier / no stages.
+  // zeroCanvas:false — these remount, so CPU bitmaps must survive for
+  // re-upload (zeroing a live CanvasTexture breaks texSubImage2D forever).
+  function parkCarrierGpu() {
+    const root = C.ally && (C.ally.root || C.ally.g);
+    if (root) disposeObject3D(root, { zeroCanvas: false });
+  }
+  function parkStagedGpu() {
+    for (const t of stagedShips) if (t.g) disposeObject3D(t.g, { zeroCanvas: false });
+  }
   function disposeShip(t) {
     t.g.traverse(o => {
       if (o.geometry && o !== t.wake) o.geometry.dispose();      // wake geometry is shared (wakeGeoCache)
@@ -6479,6 +6494,8 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
       // The carrier is loaded once and cached; a mission switch only toggles it.
       C.missionCarrier = mapDef && mapDef.carrier ? mapDef.carrier : null;
       if (C.ally && C.missionCarrier) placeCarrier(C.missionCarrier);
+      else parkCarrierGpu();                                 // v1.2.68: free carrier GPU on land-based sorties
+      if (!stages || !stages.length) parkStagedGpu();        // v1.2.68: free staged pool GPU on non-staged sorties
       return C;
     },
     // Mission switch: return every pooled actor to its pool without allocating.
@@ -6592,7 +6609,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     // Debug: jump the phase cycle straight to PHASE 3 (Ace + escorts).
     spawnAce() { C.wave = Math.ceil(C.wave / 3) * 3 + 2; spawnWave(); },
     designateGround(t) { C.groundTgt = t || null; C.ccrpArmed = false; },
-    get liveBombs() { return liveBombs; }, get flaresLive() { return flares; }, stores,
+    get liveBombs() { return liveBombs; }, get flaresLive() { return flarePool; }, stores,
     emitFire: o => fire.spawn(o), emitSmoke: o => smoke.spawn(o),
     get enemies() { return enemies; }, missiles,
     get ready() { return ready; },

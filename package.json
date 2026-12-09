@@ -1,0 +1,26 @@
+{
+  "name": "angels-zero",
+  "version": "1.3.0",
+  "private": true,
+  "type": "module",
+  "description": "3D browser combat flight simulator (Three.js r160 WebGL2)",
+  "scripts": {
+    "dev": "python server.py",
+    "lint": "eslint --no-error-on-unmatched-pattern angel-zero/src angel-zero/editor angel-zero/scripts angel-zero/tests",
+    "typecheck": "tsc -p jsconfig.json --noEmit",
+    "hygiene": "node angel-zero/scripts/hygiene_check.mjs",
+    "test:unit": "node --test angel-zero/tests/unit/*.test.mjs",
+    "test:editor": "node angel-zero/scripts/editor_test.mjs",
+    "build": "node angel-zero/scripts/stamp_versions.mjs --check && node angel-zero/scripts/build_dist.mjs",
+    "test:smoke": "node angel-zero/scripts/smoke_test.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "eslint": "^10.16.0",
+    "playwright": "^1.65.2",
+    "typescript": "^7.0.2"
+  }
+}
