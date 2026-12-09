@@ -3,6 +3,12 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.3.0', title: 'REPO CLEANUP, GITFLOW, LINTER, TYPECHECK & UNIT TESTS', bullets: [
+    'Removed duplicate smoke_vendor/ (-60.7k lines) and drifted markdown docs (-1.7k lines); consolidated AI rules into concise AGENTS.md / CLAUDE.md / PLAN.md and hardened .gitignore.',
+    'Added locked package-lock.json, ESLint (fixing 2 real ReferenceError bugs in flight.js and combat.js), JSDoc tsc --noEmit type-checking on state contracts, and UTF-8 / HUD hygiene checks.',
+    'Added fast node:test unit suite (12 tests in ~0.3 s covering terrain decoding, G-force, state contracts, replay codec, swept proximity, and input shaping) plus CI checks gating smoke tests.',
+    'Extracted typed missile_guidance.js and input_math.js modules with zero per-frame allocations and adopted Gitflow branching (develop + release/v1.3.0 -> main).'
+  ] },
   { version: 'v1.2.68', title: 'MODULAR THEATRES, SCOPED AUDIO & MEMORY GUARD', bullets: [
     'Theatres are now lifecycle modules (src/theatres/): switching maps mounts the incoming theatre and unmounts the outgoing one, disposing its prop geometries instead of merely hiding them — GPU memory returns toward baseline instead of accumulating every visited theatre.',
     'The allied carrier and staged task-force pools park their GPU buffers on sorties that cannot show them (land-based or non-staged missions) and re-upload automatically when a carrier mission launches.',
