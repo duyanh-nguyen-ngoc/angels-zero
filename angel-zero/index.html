@@ -47,11 +47,13 @@
 <link rel="modulepreload" href="./src/hud.js?v=b0323bb6" />
 <link rel="modulepreload" href="./src/hw_profile.js?v=391074c7" />
 <link rel="modulepreload" href="./src/input_ext.js?v=26ef7592" />
+<link rel="modulepreload" href="./src/input_math.js?v=41309f3b" />
 <link rel="modulepreload" href="./src/leaderboard.js?v=e16399c7" />
 <link rel="modulepreload" href="./src/livery.js?v=0ef56355" />
 <link rel="modulepreload" href="./src/loadout.js?v=7ca34302" />
 <link rel="modulepreload" href="./src/maps.js?v=50cb4b9b" />
 <link rel="modulepreload" href="./src/mem.js?v=7e7000b7" />
+<link rel="modulepreload" href="./src/missile_guidance.js?v=611ef951" />
 <link rel="modulepreload" href="./src/missions.js?v=85df9de9" />
 <link rel="modulepreload" href="./src/noise.js?v=6d065a5a" />
 <link rel="modulepreload" href="./src/nvg.js?v=2cfdb807" />
@@ -489,7 +491,8 @@ import { createStormFX } from './src/stormfx.js?v=48357d51';
 import { createWetDeck } from './src/wetdeck.js?v=085746d7';
 import { createBlastFX } from './src/blastfx.js?v=82413e46';
 import { createHUD } from './src/hud.js?v=b0323bb6';
-import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=b45270d4';
+import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=d4b663c5';
+import { shaped } from './src/input_math.js';
 import { createGameState } from './src/state.js?v=9c4db3a9';
 import { createEjection } from './src/eject.js?v=956f2679';
 import { createAudio } from './src/audio.js?v=bc5f42de';
@@ -3732,12 +3735,6 @@ function awardManeuver(label, now) {
   if (combatSys && combatSys.awardStyle) combatSys.awardStyle('PSM');
 }
 function rotateBody(axis, angle) { _dq.setFromAxisAngle(axis, angle); state.quaternion.multiply(_dq); }
-// Mouse response: tight 0.03 deadzone, 1.35 power curve (fine gun aim near centre, snap at full throw).
-function shaped(v, dz = 0.03) {
-  const a = Math.abs(v); if (a <= dz) return 0;
-  const n = Math.min(1, (a - dz) / (1 - dz));
-  return Math.sign(v) * Math.pow(n, 1.35);
-}
 
 // ---------------------------------------------------------------------------
 // Rigid-body 6-DOF flight model (F-15C).
