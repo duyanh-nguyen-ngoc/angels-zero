@@ -8,6 +8,7 @@
 // burning wrecks that splash, scoring, waves, lock-on and threat warnings.
 
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { sweptClosestSq, createInputBuffer } from './missile_guidance.js';
 import { createDroneSwarm } from './drones.js?v=5887898c';
 import { createAceBFM } from './ace_bfm.js?v=62f3462e';
 import { DIFFICULTY_PRESETS } from './difficulty.js?v=99f3cb09';
@@ -3996,12 +3997,10 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
             _swRel.copy(m.vel);
             if (tgt && tgt.vel) _swRel.sub(tgt.vel);
             _swRel.multiplyScalar(dt);
-            const relLen2 = _swRel.lengthSq();
             let minRange = range;
-            if (relLen2 > 1e-4) {
+            if (_swRel.lengthSq() > 1e-4) {
               _swTo.copy(tgt.pos).sub(pos);
-              const tStar = clamp(_swTo.dot(_swRel) / relLen2, 0, 1);
-              const d2 = _swTo.addScaledVector(_swRel, -tStar).lengthSq();
+              const d2 = sweptClosestSq(0, 0, 0, _swRel.x, _swRel.y, _swRel.z, _swTo.x, _swTo.y, _swTo.z);
               if (d2 < minRange * minRange) minRange = Math.sqrt(d2);
             }
             if (minRange < fuse) {
@@ -4206,9 +4205,9 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     return fireMissile();
   }
   const INPUT_BUFFER_S = 0.14;
-  const inputBuf = { fire: 0, flare: 0, chaff: 0, ecm: 0, fireConsumed: 0, flareConsumed: 0, chaffConsumed: 0, ecmConsumed: 0 };
+  const inputBuf = createInputBuffer(140);
   let drainingBuf = false;
-  function clearInputBuffer() { inputBuf.fire = inputBuf.flare = inputBuf.chaff = inputBuf.ecm = 0; }
+  function clearInputBuffer() { inputBuf.clear(); }
   function fireSelected() {
     if (C.mcfg && C.mcfg.freeFlight) return false;
     if (gunsOnly()) {                                        // weapon-fire handler hard block
@@ -6363,24 +6362,8 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
   }
 
   function drainInputBuffer(dt, playerActive) {
-    if (!playerActive || C.dead) { clearInputBuffer(); return; }
     drainingBuf = true;
-    if (inputBuf.fire > 0) {
-      inputBuf.fire = Math.max(0, inputBuf.fire - dt);
-      if (fireSelected()) { inputBuf.fire = 0; inputBuf.fireConsumed++; }
-    }
-    if (inputBuf.flare > 0) {
-      inputBuf.flare = Math.max(0, inputBuf.flare - dt);
-      if (dispenseFlares()) { inputBuf.flare = 0; inputBuf.flareConsumed++; }
-    }
-    if (inputBuf.chaff > 0) {
-      inputBuf.chaff = Math.max(0, inputBuf.chaff - dt);
-      if (dispenseChaff()) { inputBuf.chaff = 0; inputBuf.chaffConsumed++; }
-    }
-    if (inputBuf.ecm > 0) {
-      inputBuf.ecm = Math.max(0, inputBuf.ecm - dt);
-      if (activateECM()) { inputBuf.ecm = 0; inputBuf.ecmConsumed++; }
-    }
+    inputBuf.drain(dt, playerActive && !C.dead, fireSelected, dispenseFlares, dispenseChaff, activateECM);
     drainingBuf = false;
   }
 
