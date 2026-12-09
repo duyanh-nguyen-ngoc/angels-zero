@@ -8,6 +8,9 @@ __pycache__/
 *.blend1
 *.rar
 .edge_tmp*/
+docs/context/
+scratch/
+*.log
 
 # Raw music sources stay outside the deployed folder
 raw_bgm/

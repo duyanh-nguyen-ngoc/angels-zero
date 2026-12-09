@@ -40,7 +40,11 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadTerrainPack, evictTerrainPack, createSampler } from './terrainpack.js?v=4fb73a75';
 import { createClipmap, CM_VERTEX_PARS, CM_VERTEX_BODY, TERRAIN_HEIGHT_GLSL } from './clipmap.js?v=8fce6f2e';
 import { gorgePropSites } from './gorgesites.js?v=4caeb8d7';
-import { createClutter } from './clutter.js?v=1ba9b77d';
+import { createClutter } from './clutter.js?v=0d2f114b';
+import { disposeObject3D } from './mem.js?v=7e7000b7';
+import { createArchipelagoTheatre } from './theatres/archipelago.js?v=00dd164b';
+import { createGorgeTheatre } from './theatres/gorge.js?v=592a0818';
+import { createStraitTheatre } from './theatres/strait.js?v=54822bc6';
 import { gorgeCentreX, gorgeSlope, gorgeHeading, gorgeDist, GORGE_FLOOR_Y, GORGE_RIM_Y, GORGE_CRATER_R,
   GORGE_CRATER_WALL_Y, GORGE_CRATER_Z, GORGE_GATE_Z, GORGE_GATE_N, GORGE_FORT, CEIL_M,
   GORGE_BBOX, GORGE_HALF_W, GORGE_RAMP_W, SEA_FLOOR_Y, RUNWAY_BBOX,
@@ -1720,7 +1724,7 @@ export function createWorld(THREE, env) {
     else { const cc = clutter.collision(sampler.pack.map); for (const b of cc.boxes) boxes.push(b); for (const q of cc.cyls) cyls.push(q); }
     for (const [ix, iz, r] of (def && def.islands) || []) addCyl(ix, iz, -200, 130, r * 0.85);
     for (const child of props.children) child.visible = !!(def && def.runway);
-    for (const k in lmObjs) { const on = (k === 'lmArch' && mode === 'archipelago') || (k === 'lmGorge' && mode === 'gorge') || (k === 'lmStrait' && mode === 'strait'); for (const o of lmObjs[k]) o.visible = on; }
+    setTheatre(mode);
 
     return def;
   }
@@ -1796,6 +1800,23 @@ export function createWorld(THREE, env) {
     else envProps.islands.push(o);
   }
 
+  // v1.2.68 theatre lifecycle: per-theatre prop buckets mount/unmount with
+  // GPU disposal instead of visibility toggles (rebuild -> setTheatre).
+  // Shared core props (runway/baseBldg/islands) stay world-owned; the
+  // terrain/clutter visibility split remains in index's applyMapProps.
+  const theatres = {
+    archipelago: createArchipelagoTheatre(THREE, { props, meshes: lmObjs.lmArch, disposeObject3D }),
+    gorge: createGorgeTheatre(THREE, { props, meshes: [...envProps.gorge, ...lmObjs.lmGorge], disposeObject3D }),
+    strait: createStraitTheatre(THREE, { props, meshes: [...envProps.strait, ...lmObjs.lmStrait], disposeObject3D })
+  };
+  function setTheatre(mode) {
+    const key = mode === 'gorge' ? 'gorge' : mode === 'strait' ? 'strait' : mode === 'ocean' ? null : 'archipelago';
+    for (const k in theatres) if (k !== key) theatres[k].unmount();
+    if (key) theatres[key].mount();
+    for (const o of envProps.gorge) o.visible = key === 'gorge';
+    for (const o of envProps.strait) o.visible = key === 'strait';
+  }
+
   function setCloudOffset(x, z) { FARM_U.uCloudOff.value.set(x, z); }
   function setAtmosphereFog(sunDir, mieCol, mieK, mistK, cloudK) {
     FARM_U.uSun.value.copy(sunDir);
@@ -1807,7 +1828,7 @@ export function createWorld(THREE, env) {
 
   return {
     terrain, props, heightAt, analyticHeight, straitHeight, gorgeHeight, detailMs, collide, addBox, update, rebuild, envProps,
-    prepare, unloadPack, set onPackReady(fn) { onPackReady = fn; }, clipmap, geography: G, terrainUniforms: TERRAIN_U, clutter,
+    prepare, unloadPack, theatres, set onPackReady(fn) { onPackReady = fn; }, clipmap, geography: G, terrainUniforms: TERRAIN_U, clutter,
     get sampler() { return sampler; }, get packs() { return packs; },
     get terrainStats() {
       const o = { clipmap: clipmap.stats(), active: oceanMode ? 'ocean' : sampler.pack.map, packs: {} };

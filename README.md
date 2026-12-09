@@ -5,7 +5,7 @@
 **3D F-22A Raptor & F-15C Eagle dogfight, strike & free-flight simulator — playable right in your browser, zero installs.**
 
 [![Play Live](https://img.shields.io/badge/Play%20Live-angels--zero.pages.dev-00ff66?style=for-the-badge&logo=cloudflarepages&logoColor=white)](https://angels-zero.pages.dev/)
-[![Build](https://img.shields.io/badge/Version-v1.1.87-52ff9c?style=for-the-badge)](angel-zero/src/patchnotes.js)
+[![Build](https://img.shields.io/badge/Version-v1.3.0-52ff9c?style=for-the-badge)](angel-zero/src/patchnotes.js)
 [![GitHub Release](https://img.shields.io/github/v/release/duyanh-nguyen-ngoc/angels-zero?style=for-the-badge)](https://github.com/duyanh-nguyen-ngoc/angels-zero/releases)
 [![Three.js](https://img.shields.io/badge/Three.js-r160%20WebGL2-black?style=for-the-badge&logo=threedotjs)](https://threejs.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-lightgrey?style=for-the-badge)](LICENSE)
@@ -35,7 +35,7 @@
 
 ---
 
-## Core Systems (`v1.1.87`)
+## Core Systems (`v1.3.0`)
 
 | System | Capabilities |
 | :--- | :--- |
@@ -145,22 +145,27 @@
 
 ## Run Locally
 
-No build step or dependencies needed—just serve `angel-zero/` over HTTP:
+Serve `angel-zero/` directly over HTTP during development (or install locked dev tooling at the repo root for lint, typecheck, unit tests, and production bundling):
 
 - **Windows:** double-click `launch.bat`
 - **macOS / Linux:** `chmod +x launch.sh && ./launch.sh`
 - **Manual (Python 3):** `python server.py` → opens at `http://127.0.0.1:8090/`
+- **Tooling setup (once):** `npm ci`
 
-## Testing / CI
+## Testing, Gitflow & CI
 
-A zero-dependency Playwright smoke suite boots the real game in headless Chromium (SwiftShader) and checks menu boot, all six missions, the F-22A 3-way camera cycle, wingman BTT, ace BFM, warp telemetry and the debrief screen for JS exceptions, 4xx/failed local asset requests, WebGL errors and `NaN` state:
+All development follows **Gitflow**: `feature/*` branches off `develop`, merge into `develop`, cut `release/*` to verify and merge into `main` (triggering Cloudflare Pages deploy via [smoke.yml](.github/workflows/smoke.yml)), and `hotfix/*` off `main`.
 
 ```sh
-npm i --no-save playwright && npx playwright install chromium
-node angel-zero/scripts/smoke_test.mjs
+npm run lint          # ESLint bug & rule checks
+npm run typecheck     # JSDoc / TypeScript check (tsc --noEmit)
+npm run hygiene       # Shader logdepthbuf, HUD shadowBlur, UTF-8 & naming checks
+npm run test:unit     # Fast math/physics/terrain/guidance unit tests (< 2s)
+npm run build         # Verify ?v= stamps & build bundled angel-zero/dist/
+npm run test:smoke    # Headless Chromium Playwright E2E suite (18 scenarios)
 ```
 
-The same suite runs automatically as the **Smoke Test** GitHub Action on every push and pull request to `main`, alongside **Deploy to Cloudflare Pages**. For determinism, the suite fulfills three.js r160 from the repo-root `smoke_vendor/` directory instead of hitting unpkg, and blocks YouTube/font/tile CDNs — so CI never stalls on third-party networks. The job allows 15 minutes because software-GL shader compilation on a GPU-less runner can take several minutes per cold boot. Boot loading is reported by a tactical progress HUD (percentage, MB, stage) and measured as `window.__az.bootMs`; the suite prints both F-22A and F-15C boot times locally and asserts the loading overlay is removed once the model is ready.
+For determinism, the app and smoke suite load self-hosted Three.js r160 directly from `angel-zero/vendor/three/`, bundle `angel-zero/dist/` with `esbuild` (`angel-zero/scripts/build_dist.mjs`), and block external CDNs in CI.
 
 Damaged or Winchester? Fly the ILS back to Archipelago AFB, touch down, brake to a stop on the apron and a 4-second pit stop restores fuel, airframe and stores without ending the sortie — then take off again.
 
@@ -175,30 +180,26 @@ Built with **vanilla ES modules + Three.js r160**, a **Blender headless GLB pipe
 
 ```text
 .
-├── .github/workflows/deploy.yml   # Cloudflare Pages deployment from angel-zero/
-│   ├── smoke.yml                  # Headless Playwright smoke suite (push + PR to main)
-├── angel-zero/                    # Deployable game root (angels-zero.pages.dev)
-│   ├── index.html                 # Orchestrator: WebGL2, 6-DOF + PSM physics, STANDBY & Debrief UI
-│   ├── src/                       # 43 vanilla ES modules (hud, cockpit3d, combat, flight, ocean, wingmen, drones, ace_bfm, ...)
-│   ├── assets/
-│   │   ├── angels_zero_f22.glb    # F-22A Raptor airframe GLB
-│   │   ├── f22_cockpit.glb        # Blender-sculpted F-22A all-glass cockpit GLB
-│   │   ├── angels_zero_jet.glb    # Normalized 19.4 m F-15C GLB (16 ordnance nodes)
-│   │   ├── portraits/             # Phosphor CRT pilot & AWACS portraits
-│   │   ├── sfx/                   # F-22A (29-file F119 bank) + F-15C & environment SFX
-│   │   └── voicelines/radio/      # Radio-filtered voice clips
-│   ├── scripts/                   # Blender / audio pipeline + smoke_test.mjs (headless CI smoke suite)
-│   └── PLAN.md                    # Roadmap, milestone log & ?debug URL flags
-├── smoke_vendor/                  # Offline three.js r160 mirror for the headless smoke suite
+├── .github/workflows/
+│   ├── smoke.yml                  # Lint + typecheck + unit + Playwright smoke + Cloudflare Pages deploy
+│   └── release.yml                # Tagged GitHub Release generator
+├── angel-zero/                    # Playable game root (bundled -> dist/ for angels-zero.pages.dev)
+│   ├── index.html                 # Orchestrator: WebGL2, HUD/cockpit wiring, STANDBY & Debrief UI
+│   ├── src/                       # Modular ES files + pure math/guidance/state helpers
+│   ├── tests/unit/                # Fast node:test unit tests (terrain, state, gforce, guidance)
+│   ├── vendor/three/              # Self-hosted Three.js r160 runtime + Meshopt
+│   ├── assets/                    # Jet/cockpit/carrier GLBs, baked terrain packs, portraits, SFX, radio
+│   ├── scripts/                   # stamp_versions, build_dist (esbuild), smoke_test, editor_test, Blender/terrain tools
+│   └── PLAN.md                    # Active engineering roadmap & ?debug URL flags
 ├── docs/screenshots/              # Screenshots & animated WebP gameplay footage for README
-├── launch.bat / launch.sh         # One-click local launchers
-├── server.py                      # Multi-threaded local HTTP server
-├── PROJECT.md                     # Full module architecture & pipeline documentation
-├── CODEBASE_MAP.md                # Symbol & hook index
+├── package.json / package-lock.json
+├── eslint.config.mjs / jsconfig.json
+├── AGENTS.md / CLAUDE.md          # Concise AI engineering rules & Gitflow workflow
+├── launch.bat / launch.sh / server.py
 └── LICENSE                        # MIT License
 ```
 
-See [PROJECT.md](PROJECT.md) for the architecture breakdown, [CODEBASE_MAP.md](CODEBASE_MAP.md) for the symbol index, and [angel-zero/PLAN.md](angel-zero/PLAN.md) for headless `?debug` flags.
+See [AGENTS.md](AGENTS.md) for engineering & Gitflow rules, and [angel-zero/PLAN.md](angel-zero/PLAN.md) for active milestones and `?debug` flags.
 
 </details>
 

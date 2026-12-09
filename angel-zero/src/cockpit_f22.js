@@ -13,7 +13,7 @@
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { createHeadLook } from './headlook.js?v=e613ab26';
-import { disposeObject3D } from './mem.js?v=92c831b6';
+import { disposeObject3D } from './mem.js?v=7e7000b7';
 
 const COCKPIT_GLB = 'assets/f22_cockpit.glb?v=a29f0d6b';
 
