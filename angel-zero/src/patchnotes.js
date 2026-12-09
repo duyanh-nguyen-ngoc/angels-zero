@@ -3,6 +3,10 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.64', title: 'F-22A 2D PLASMA EXHAUST & VIOLET SHEAR PLUME', bullets: [
+    'Upgraded the F-22A Raptor exhaust plume shader to a flatter 2D TVC rectangular cross-section with a luminous coral-peach inner core, softer Mach diamond pulses, and a feathered violet-magenta outer shear sheath.',
+    'Seated the Raptor plume deeper inside the 2D nozzle throat with coral-tinted exhaust lighting and boosted close-edge heat shimmer (F-15C plume unchanged).'
+  ] },
   { version: 'v1.2.63', title: 'PC CONTROL REVAMP: FLIGHT FEEL, PSM & POINTER AIM', bullets: [
     'New ARCADE flight feel (default) with full-authority controls, softened Mach stiffening, stronger pitch/roll stop-damping and a high-G carve boost; SIM keeps the classic model. Cycle it from Standby or Controls & Audio.',
     'PSM is now a deliberate two-step: hold Brake + Throttle with a centred stick for 0.65 s to arm (airframe pop cue), then pull to enter. Releasing Brake while holding Shift and the pull latches a Kulbit with reduced altitude sink; releasing the pull snaps the nose back and lights the burners.',

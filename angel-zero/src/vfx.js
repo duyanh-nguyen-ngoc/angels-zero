@@ -76,7 +76,7 @@ export function createVFX(THREE, env) {
       #include <logdepthbuf_vertex>
     }`;
   const PLUME_F = LOG_F + `
-    uniform float uTime; uniform float uInt; uniform float uDiam; uniform float uAB;
+    uniform float uTime; uniform float uInt; uniform float uDiam; uniform float uAB; uniform float uF22;
     varying float vT; varying vec3 vN; varying vec3 vV; varying float vAng; varying float vSide;
     void main() {
       #include <logdepthbuf_fragment>
@@ -89,25 +89,37 @@ export function createVFX(THREE, env) {
         float shock = pow(0.5 + 0.5 * cos(t * uDiam * 6.2831853), 6.0)
           + 0.4 * pow(0.5 + 0.5 * cos(t * uDiam * 12.5663706 + 1.3), 8.0) * (1.0 - t);
         float osc = 0.78 + 0.22 * sin(uTime * 45.0);
-        vec3 col = mix(vec3(1.0, 0.96, 0.88), vec3(1.0, 0.56, 0.22), smoothstep(0.0, 0.72, t))
+        vec3 col15 = mix(vec3(1.0, 0.96, 0.88), vec3(1.0, 0.56, 0.22), smoothstep(0.0, 0.72, t))
           + vec3(0.72, 0.88, 1.0) * shock * 0.45 * (1.0 - t);
-        float a = pow(fPos, 1.6) * pow(tPos, 1.25) * (0.28 + 1.15 * shock * osc) * smoothstep(0.0, 0.04, t);
+        float a15 = pow(fPos, 1.6) * pow(tPos, 1.25) * (0.28 + 1.15 * shock * osc) * smoothstep(0.0, 0.04, t);
+        float turb = 0.84 + 0.16 * sin(t * 28.0 - uTime * 52.0 + vAng * 4.0);
+        float f22Shock = pow(0.5 + 0.5 * cos(t * uDiam * 6.2831853), 2.8);
+        vec3 col22 = mix(vec3(1.0, 0.72, 0.60), vec3(1.0, 0.45, 0.52), smoothstep(0.0, 0.48, t));
+        col22 = mix(col22, vec3(0.78, 0.36, 0.85), smoothstep(0.42, 0.95, t));
+        col22 += vec3(1.0, 0.82, 0.74) * f22Shock * 0.28 * (1.0 - t);
+        float a22 = pow(fPos, 1.45) * pow(tPos, 1.15) * (0.44 + 0.72 * f22Shock * osc) * turb * smoothstep(0.0, 0.03, t);
+        vec3 col = mix(col15, col22, uF22);
+        float a = mix(a15, a22, uF22);
       #else
         float flick = 0.74 + 0.26 * sin(t * 21.0 - uTime * 33.0 + vAng * 3.0) * sin(uTime * 9.0 + t * 7.0);
         // Bright peach at the nozzle lip -> translucent deep orange-red at the tip;
         // in afterburner the lip goes HDR (> 1) so it carries a little bloom.
-        vec3 col = mix(vec3(1.0, 0.74, 0.40), vec3(0.9, 0.24, 0.05), smoothstep(0.0, 0.8, t)) * (1.0 + 0.9 * uAB * (1.0 - smoothstep(0.0, 0.35, t)));
-        float a = pow(fPos, 2.4) * pow(tPos, 1.7) * smoothstep(0.0, 0.10, t) * flick * 0.55;
+        vec3 col15 = mix(vec3(1.0, 0.74, 0.40), vec3(0.9, 0.24, 0.05), smoothstep(0.0, 0.8, t)) * (1.0 + 0.9 * uAB * (1.0 - smoothstep(0.0, 0.35, t)));
+        float a15 = pow(fPos, 2.4) * pow(tPos, 1.7) * smoothstep(0.0, 0.10, t) * flick * 0.55;
+        vec3 col22 = mix(vec3(0.68, 0.40, 1.0), vec3(0.36, 0.24, 0.92), smoothstep(0.0, 0.85, t)) * (1.0 + 0.65 * uAB * (1.0 - smoothstep(0.0, 0.40, t)));
+        float a22 = pow(fPos, 1.75) * pow(tPos, 1.35) * smoothstep(0.0, 0.06, t) * flick * 0.68;
+        vec3 col = mix(col15, col22, uF22);
+        float a = mix(a15, a22, uF22);
       #endif
       #ifdef CORE
-        col *= 1.0 + 1.2 * uAB;                                    // shock diamonds go HDR only in afterburner
+        col *= 1.0 + mix(1.2, 1.05, uF22) * uAB;                   // shock diamonds go HDR only in afterburner
       #endif
       gl_FragColor = vec4(col, clamp(a * uInt, 0.0, 1.0));
     }`;
   function plumeMaterial(core) {
     return new THREE.ShaderMaterial({
       defines: core ? { CORE: '' } : {},
-      uniforms: { uLen: { value: 4 }, uRad: { value: 0.3 }, uDiam: { value: 4 }, uTime: { value: 0 }, uInt: { value: 1 }, uAB: { value: 0 } },
+      uniforms: { uLen: { value: 4 }, uRad: { value: 0.3 }, uDiam: { value: 4 }, uTime: { value: 0 }, uInt: { value: 1 }, uAB: { value: 0 }, uF22: { value: isF22 ? 1.0 : 0.0 } },
       vertexShader: PLUME_V, fragmentShader: PLUME_F,
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false
     });
@@ -217,16 +229,16 @@ export function createVFX(THREE, env) {
   const nozzleHeat = [0, 0];
   function attachPlume(localPos) {
     const g = new THREE.Group();
-    g.position.copy(localPos).add(new THREE.Vector3(0, 0, isF22 ? 0.35 : 0.45));
-    const bx = isF22 ? 1.28 : 1, by = isF22 ? 0.50 : 1;
+    g.position.copy(localPos).add(new THREE.Vector3(0, 0, isF22 ? 0.16 : 0.45));
+    const bx = isF22 ? 1.38 : 1, by = isF22 ? 0.42 : 1;
     g.scale.set(bx, by, 1);
     const outer = new THREE.Mesh(plumeGeo, outerMat);
     const core = new THREE.Mesh(plumeGeo, coreMat);
     const glow = new THREE.Mesh(glowCoreGeo, glowCoreMat);
-    glow.position.z = isF22 ? -0.35 : -0.55;         // inside the nozzle ring, facing aft (+Z)
+    glow.position.z = isF22 ? -0.22 : -0.55;         // inside the nozzle ring, facing aft (+Z)
     outer.frustumCulled = core.frustumCulled = glow.frustumCulled = false;
     outer.renderOrder = 2; core.renderOrder = 3; glow.renderOrder = 2;
-    const light = new THREE.PointLight(0xff8a30, 2.5, 26, 2);
+    const light = new THREE.PointLight(isF22 ? 0xff7868 : 0xff8a30, 2.5, 26, 2);
     const lightOff = localPos.clone().add(new THREE.Vector3(0, 0, 1.85));
     let heatMesh = null;
     if (distortScene) {
@@ -242,7 +254,7 @@ export function createVFX(THREE, env) {
   }
   const CORE_COOL = new THREE.Color(0.75, 0.30, 0.08),
     CORE_SOAK = new THREE.Color(0.95, 0.24, 0.04),
-    CORE_HOT = isF22 ? new THREE.Color(2.4, 1.95, 1.65) : new THREE.Color(2.5, 1.65, 1.05);
+    CORE_HOT = isF22 ? new THREE.Color(2.5, 1.48, 1.28) : new THREE.Color(2.5, 1.65, 1.05);
   let engineOut = -1;
   function setEngineOut(i) {                         // battle damage: the dead F100's plume + glow go out
     if (i === engineOut) return;
@@ -260,10 +272,10 @@ export function createVFX(THREE, env) {
     coreMat.uniforms.uDiam.value = coreLen / ((isF22 ? 0.92 : 1.05) * (1 - 0.22 * ab) * (1 - 0.08 * Math.min(1.5, s.mach || 0)));
     coreMat.uniforms.uRad.value = 0.30 * (0.85 + 0.15 * t + 0.12 * ab);
     // Dry thrust stays below the 0.92 bloom threshold; burner level drives the HDR glare.
-    coreMat.uniforms.uInt.value = ((((isF22 ? 0.12 : 0.2) + (isF22 ? 0.24 : 0.32) * t) * (1 - ab) + 1.25 * ab) * pulse) * engSpool;
+    coreMat.uniforms.uInt.value = ((((isF22 ? 0.20 : 0.2) + (isF22 ? 0.34 : 0.32) * t) * (1 - ab) + 1.25 * ab) * pulse) * engSpool;
     outerMat.uniforms.uLen.value = (2.0 + 4.6 * t + 6.8 * ab) * (1 + 0.04 * Math.sin(now * 23)) * engSpool;
     outerMat.uniforms.uRad.value = 0.48 * (0.9 + 0.22 * ab);
-    outerMat.uniforms.uInt.value = (((isF22 ? 0.08 : 0.12) + (isF22 ? 0.22 : 0.3) * t + 1.15 * ab) * pulse) * engSpool;
+    outerMat.uniforms.uInt.value = (((isF22 ? 0.16 : 0.12) + (isF22 ? 0.30 : 0.3) * t + 1.15 * ab) * pulse) * engSpool;
     coreMat.uniforms.uTime.value = outerMat.uniforms.uTime.value = now;
     coreMat.uniforms.uAB.value = outerMat.uniforms.uAB.value = ab;
     // Per-engine thermal heat-soak (heats fast under thrust, cools gradually on idle).
@@ -281,7 +293,7 @@ export function createVFX(THREE, env) {
     const buoy = 1 - smooth(s.speed || 0, 10, 85);
     heatMat.uniforms.uTime.value = now;
     heatMat.uniforms.uBuoy.value = buoy;
-    heatMat.uniforms.uStr.value = Math.max(0.22 + 0.32 * t + 0.46 * ab, maxSoak * 0.28) * engSpool;
+    heatMat.uniforms.uStr.value = (Math.max(0.22 + 0.32 * t + 0.46 * ab, maxSoak * 0.28) + (isF22 ? 0.12 : 0)) * engSpool;
     const heatLen = 4.5 + 5.5 * t + 7.5 * ab;
     const heatRad = 0.95 + 0.35 * ab;
     if (jetOcclGroup) {
