@@ -3,6 +3,11 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.3.1', title: 'VOLUMETRIC CLOUDS, FIBROUS CIRRUS & CLOUD-EXIT RAINBOW', bullets: [
+    'Upgraded volumetric cumulus cliffs with 2-octave multi-scattering, cool slate-indigo undersides, stronger silver linings, taller CLOUD_SEA turrets, and deeper 3D fly-through mist (src/vfx.js).',
+    'Added anisotropic high-altitude fibrous cirrus streaks, cool overcast cloud-core white-out, and a physically positioned 42-degree cloud-breakout rainbow arc (src/atmosphere.js).',
+    'Added typed src/cloud_moisture.js coupling cloud-exit moisture to sunlit canopy raindrop bursts (src/canopyglass.js) and froze hostiles during async startSortie() theatre loads (index.html).'
+  ] },
   { version: 'v1.3.0', title: 'REPO CLEANUP, GITFLOW, LINTER, TYPECHECK & UNIT TESTS', bullets: [
     'Removed duplicate smoke_vendor/ (-60.7k lines) and drifted markdown docs (-1.7k lines); consolidated AI rules into concise AGENTS.md / CLAUDE.md / PLAN.md and hardened .gitignore.',
     'Added locked package-lock.json, ESLint (fixing 2 real ReferenceError bugs in flight.js and combat.js), JSDoc tsc --noEmit type-checking on state contracts, and UTF-8 / HUD hygiene checks.',

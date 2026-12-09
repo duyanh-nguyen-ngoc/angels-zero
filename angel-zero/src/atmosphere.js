@@ -150,6 +150,8 @@ export function createAtmosphere(THREE, env) {
     uMieK: { value: 1 }, uDiscK: { value: 1 }, uDiscSize: { value: 0.9999 },
     uStars: { value: 0 }, uTime: { value: 0 }, uMoon: { value: 0 },
     uWhite: { value: 0 },                                // in-cloud white-out 0..1
+    uRainbow: { value: 0 },                             // cloud-breakout rainbow arc 0..1 (v1.3.1)
+    uCloudMist: { value: new THREE.Color(0x7c92ac) },   // cool slate-blue in-cloud mist tint
     uCamAlt: { value: 0 }                                // camera altitude (m) for stratosphere zenith
   };
   const sky = new THREE.Mesh(new THREE.SphereGeometry(45000, 64, 32), new THREE.ShaderMaterial({
@@ -168,6 +170,7 @@ export function createAtmosphere(THREE, env) {
       uniform vec3 uSun; uniform vec3 uHorizon; uniform vec3 uMid; uniform vec3 uZenith;
       uniform vec3 uSunColor; uniform vec3 uMie; uniform float uMieK; uniform float uDiscK; uniform float uDiscSize;
       uniform float uStars; uniform float uTime; uniform float uMoon; uniform float uWhite; uniform float uCamAlt;
+      uniform float uRainbow; uniform vec3 uCloudMist;
       float hash3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
       float cHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float cNoise(vec2 p) {
@@ -223,17 +226,28 @@ export function createAtmosphere(THREE, env) {
           vec2 cp = d.xz / (d.y + 0.14) * 1.45 + vec2(uTime * 0.0022, -uTime * 0.0010);
           vec2 wq = vec2(cirrusFbm(cp * 0.9), cirrusFbm(cp * 0.9 + vec2(4.2, 1.7)));
           float c1 = cirrusFbm((cp + wq * 0.45) * vec2(0.55, 1.85));
-          float cirrus = smoothstep(0.45, 0.85, c1) * smoothstep(0.03, 0.24, d.y) * smoothstep(0.95, 0.40, d.y)
+          float c2 = cirrusFbm((cp + wq * 0.45) * vec2(0.38, 2.6) + vec2(1.7, 0.4));   // finer wind-sheared filament octave
+          float cirrus = smoothstep(0.45, 0.85, mix(c1, c2, 0.45)) * smoothstep(0.03, 0.24, d.y) * smoothstep(0.95, 0.40, d.y)
             * (1.0 - uStars * 0.85) * 0.28;
           vec3 cirCol = mix(uHorizon * 1.08, uSunColor * 1.35, 0.35 + 0.55 * pow(mup, 4.0) + 0.42 * pow(mup, 10.0));
           col = mix(col, cirCol, cirrus);
+        }
+        // Cloud-breakout rainbow arc around the anti-solar point (primary ~42 deg).
+        {
+          float antiMu = dot(d, -L);
+          float rbT = clamp((antiMu - 0.733) / 0.022, 0.0, 1.0);
+          vec3 rbSpec = mix(vec3(1.0, 0.22, 0.12), vec3(0.35, 0.85, 0.30), smoothstep(0.0, 0.5, rbT));
+          rbSpec = mix(rbSpec, vec3(0.40, 0.45, 1.0), smoothstep(0.5, 1.0, rbT));
+          float rbBand = smoothstep(0.730, 0.740, antiMu) * smoothstep(0.758, 0.748, antiMu);
+          col += rbSpec * rbBand * uRainbow * (1.0 - uStars) * (1.0 - uWhite * 0.85) * 0.34
+            * smoothstep(-0.02, 0.06, d.y) * step(0.03, L.y);
         }
         // Luminous horizon atmospheric band where the cloud sea meets the sky.
         float hGlow = exp(-abs(d.y) * 14.0) * (0.14 + 0.14 * pow(mup, 3.0)) * (1.0 - uStars * 0.85);
         col += mix(uHorizon, uSunColor, 0.35) * hGlow;
         // Below the horizon: pure horizon haze (the ocean fog fades into it).
         col = mix(col, uHorizon, smoothstep(0.015, -0.06, d.y));
-        col = mix(col, uHorizon, uWhite);
+        col = mix(col, mix(uHorizon, uCloudMist, 0.55), uWhite);
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -494,6 +508,8 @@ export function createAtmosphere(THREE, env) {
 
   return {
     sky, corona, fogColor, update, bind, applyTimeOfDay, blendTo, randomize, setWeather,
+    /** @param {number} k rainbow intensity 0..1 (clamped, zero-allocation) */
+    setRainbow(k) { skyUniforms.uRainbow.value = Math.max(0, Math.min(1, k || 0)); },
     get active() { return active; },
     get current() { return cur; },
     get settled() { return blend >= 1; },
