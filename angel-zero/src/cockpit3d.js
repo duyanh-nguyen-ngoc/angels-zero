@@ -12,7 +12,7 @@
 
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createHeadLook } from './headlook.js?v=e613ab26';
-import { disposeObject3D } from './mem.js?v=92c831b6';
+import { disposeObject3D } from './mem.js?v=7e7000b7';
 
 export function createCockpit3D(THREE, env) {
   const { scene, camera, renderer, sunLight, sunDir, envTex, state: S, combat: C } = env;

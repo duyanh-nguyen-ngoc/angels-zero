@@ -16,7 +16,7 @@
 // surface (no floating / buried props; audit() measures it). Candidate tables and static
 // meshes are built once per map (memoised); update() streams instances with zero allocation.
 
-import { disposeObject3D } from './mem.js?v=92c831b6';
+import { disposeObject3D } from './mem.js?v=7e7000b7';
 
 const CH = 1000;                       // streaming chunk (m)
 const TAU = Math.PI * 2;
