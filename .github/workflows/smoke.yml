@@ -2,12 +2,35 @@ name: Smoke Test & Deploy
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
-    branches: [main]
+    branches: [main, develop]
 
 jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - name: Install locked devDependencies
+        run: npm ci
+      - name: Run ESLint
+        run: npm run lint
+      - name: Run JSDoc TypeCheck
+        run: npm run typecheck
+      - name: Run static hygiene checks
+        run: npm run hygiene
+      - name: Run fast unit tests
+        run: npm run test:unit
+      - name: Verify content-hash version stamps
+        run: node angel-zero/scripts/stamp_versions.mjs --check
+
   smoke:
+    needs: checks
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -15,16 +38,15 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
-      - name: Install Playwright and esbuild
+          cache: 'npm'
+      - name: Install locked devDependencies & Chromium
         run: |
-          npm install --no-save --no-package-lock playwright esbuild
+          npm ci
           npx playwright install chromium --with-deps
-      - name: Verify content-hash version stamps
-        run: node angel-zero/scripts/stamp_versions.mjs --check
       - name: Build production dist (bundled)
         run: node angel-zero/scripts/build_dist.mjs
       - name: Run headless smoke tests on bundled dist
-        run: node angel-zero/scripts/smoke_test.mjs
+        run: npm run test:smoke
         env:
           SMOKE_ROOT: ${{ github.workspace }}/angel-zero/dist
 
@@ -39,11 +61,12 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
+          cache: 'npm'
       - name: Build production dist (bundled)
         run: |
-          npm install --no-save --no-package-lock esbuild
-          node scripts/build_dist.mjs
-        working-directory: angel-zero
+          npm ci
+          node angel-zero/scripts/build_dist.mjs
+        working-directory: .
       - name: Deploy to Cloudflare Pages
         run: npx wrangler@4.164.0 pages deploy dist --project-name=angels-zero --branch=main
         working-directory: angel-zero

@@ -23,7 +23,7 @@
 <link rel="modulepreload" href="./src/ace_bfm.js?v=62f3462e" />
 <link rel="modulepreload" href="./src/ambient.js?v=32db901e" />
 <link rel="modulepreload" href="./src/atmosphere.js?v=ce1c5894" />
-<link rel="modulepreload" href="./src/audio.js?v=d1339cff" />
+<link rel="modulepreload" href="./src/audio.js?v=bc5f42de" />
 <link rel="modulepreload" href="./src/blastfx.js?v=82413e46" />
 <link rel="modulepreload" href="./src/canopy.js?v=8fd027fb" />
 <link rel="modulepreload" href="./src/canopyglass.js?v=9fa91873" />
@@ -35,7 +35,7 @@
 <link rel="modulepreload" href="./src/drones.js?v=5887898c" />
 <link rel="modulepreload" href="./src/eject.js?v=956f2679" />
 <link rel="modulepreload" href="./src/erosion.js?v=710646bd" />
-<link rel="modulepreload" href="./src/flight.js?v=06340f2b" />
+<link rel="modulepreload" href="./src/flight.js?v=60ece1a8" />
 <link rel="modulepreload" href="./src/freeflight.js?v=93488a16" />
 <link rel="modulepreload" href="./src/freelook.js?v=cc9a66c2" />
 <link rel="modulepreload" href="./src/gear.js?v=6decdf2b" />
@@ -56,14 +56,14 @@
 <link rel="modulepreload" href="./src/noise.js?v=6d065a5a" />
 <link rel="modulepreload" href="./src/nvg.js?v=2cfdb807" />
 <link rel="modulepreload" href="./src/ocean.js?v=abe9f30b" />
-<link rel="modulepreload" href="./src/patchnotes.js?v=4daa2e4d" />
+<link rel="modulepreload" href="./src/patchnotes.js?v=de45da8e" />
 <link rel="modulepreload" href="./src/profile.js?v=fc9070fe" />
 <link rel="modulepreload" href="./src/profile_sync.js?v=d5d280e9" />
 <link rel="modulepreload" href="./src/radio.js?v=8d5eff09" />
 <link rel="modulepreload" href="./src/radioQueue.js?v=26851b63" />
 <link rel="modulepreload" href="./src/radioScript.js?v=2f05327f" />
 <link rel="modulepreload" href="./src/replay_share.js?v=1efdbd93" />
-<link rel="modulepreload" href="./src/state.js?v=cb1ed3d5" />
+<link rel="modulepreload" href="./src/state.js?v=9c4db3a9" />
 <link rel="modulepreload" href="./src/stormfx.js?v=48357d51" />
 <link rel="modulepreload" href="./src/surfaces.js?v=da09a941" />
 <link rel="modulepreload" href="./src/telemetry.js?v=5a0b684b" />
@@ -489,10 +489,10 @@ import { createStormFX } from './src/stormfx.js?v=48357d51';
 import { createWetDeck } from './src/wetdeck.js?v=085746d7';
 import { createBlastFX } from './src/blastfx.js?v=82413e46';
 import { createHUD } from './src/hud.js?v=b0323bb6';
-import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=4ba75a94';
-import { createGameState } from './src/state.js?v=cb1ed3d5';
+import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=b45270d4';
+import { createGameState } from './src/state.js?v=9c4db3a9';
 import { createEjection } from './src/eject.js?v=956f2679';
-import { createAudio } from './src/audio.js?v=d1339cff';
+import { createAudio } from './src/audio.js?v=bc5f42de';
 import { createYouTubeMusic } from './src/ytmusic.js?v=4f50a174';
 import { createRadio } from './src/radio.js?v=8d5eff09';
 import { createProfile, createCampaign, LIVERIES, liveryById, BW_KEY } from './src/profile.js?v=fc9070fe';
@@ -514,7 +514,7 @@ import { createSocialUI } from './src/ui_social.js';
 import { createRadioUI } from './src/ui_radio.js';
 import { DIFFICULTY_PRESETS, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from './src/difficulty.js?v=99f3cb09';
 import { SPW, SQUADRON, MODES, ROLES, ROLE_LABELS, LOADOUTS, LOADOUT_ORDER, loadLoadout, saveLoadout, loadSPW, saveSPW, loadLivery, saveLivery, loadMode, saveMode, loadRoles, saveRoles } from './src/loadout.js?v=7ca34302';
-import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=4daa2e4d';
+import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=de45da8e';
 import { RADIO_LINES, RADIO_BY_EVENT, RADIO_SPEAKERS, RADIO_HERO, RADIO_EVENTS } from './src/radioScript.js?v=2f05327f';
 import { createTelemetry, EV, EV_MAX } from './src/telemetry.js?v=5a0b684b';
 import { createRadioQueue } from './src/radioQueue.js?v=26851b63';
@@ -527,7 +527,7 @@ import { collectPilotSnapshot, applyPilotSnapshot, exportPilotCode, importPilotC
 import { createInputExt } from './src/input_ext.js?v=26ef7592';
 import { createOcean } from './src/ocean.js?v=abe9f30b';
 import { createWingmenFlight } from './src/wingmen.js?v=5fdcf826';
-import { createFlightPhysics } from './src/flight.js?v=06340f2b';
+import { createFlightPhysics } from './src/flight.js?v=60ece1a8';
 import { createGForce } from './src/gforce.js?v=c7f53b6d';
 import { detectHardwareTier } from './src/hw_profile.js?v=391074c7';
 import { disposeObject3D } from './src/mem.js?v=7e7000b7';
@@ -3105,6 +3105,7 @@ addEventListener('keydown', e => { if (replay.on && e.key === 'Escape') { e.prev
 function debriefToBriefing() {
   if (appMode !== 'DEBRIEF') return;
   radioReset();
+  audio.clearSortieBuffers();                              // v1.2.68: release per-sortie radio PCM on return to Standby
   clearFlightInput();
   stopDebriefMap();
   debriefEl.hidden = true;
@@ -6863,7 +6864,7 @@ if (DEBUG) {
     get model() { return model; }, get ready() { return modelReady; }, get bootMs() { return bootMs; }, get buildTag() { return AC.name; },
     get missionId() { return missionId; }, get mission() { return mission(); }, cycleMission, loadMissionScene, startSortie, launchSortie,
     setMission: id => { if (!MISSIONS[id]) return false; flightMode = 'FLY'; combat.health = 100; resetAircraft(); missionId = id; return startSortie(); },
-    toMenu: () => { appMode = 'MENU'; showMenu('title'); },
+    toMenu: () => { appMode = 'MENU'; audio.clearSortieBuffers(); showMenu('title'); },
     get surfaces() { return surfaces; }, get stormFx() { return stormFx; }, get wetDeck() { return wetDeck; }, get weatherSys() { return weather; }, get atmo() { return atmosphere; }, get nvgSys() { return nvg; },
     get aircraft() { return AC.id; }, get aircraftStats() { return AC; }, get gearPts() { return GEAR_PTS; },
     get reactive() { return { ...audio.reactive, log: RX_LOG ? RX_LOG.slice(-30) : [] }; }, rxFire, sayText, rxTelemetry,
@@ -7007,6 +7008,7 @@ function sbAction(k, dir) {
       const ids = Object.keys(AIRCRAFT), next = ids[(ids.indexOf(AC.id) + d + ids.length) % ids.length];
       try { localStorage.setItem(AIRCRAFT_KEY, next); } catch (e) { /* storage unavailable: stays on this airframe */ break; }
       disposeCockpit();                                      // v1.2.67: free the rig GPU before the airframe reload
+      audio.clearSortieBuffers();                            // v1.2.68: release sortie radio PCM on aircraft change
       document.getElementById('sbAircraftVal').textContent = AIRCRAFT[next].name + '  // LOADING…';
       const u = new URL(location.href); u.searchParams.delete('aircraft');   // a debug override must not pin the old jet
       location.replace(u.toString());

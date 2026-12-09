@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true,
+    "strict": false,
+    "skipLibCheck": true
+  },
+  "include": [
+    "angel-zero/src/**/*.js",
+    "angel-zero/tests/**/*.mjs"
+  ],
+  "exclude": [
+    "angel-zero/dist",
+    "angel-zero/vendor",
+    "node_modules"
+  ]
+}
