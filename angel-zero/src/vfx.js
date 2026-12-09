@@ -1942,7 +1942,7 @@ export function createVFX(THREE, env) {
       uCap: { value: 8 },
       uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) },
       uTop: { value: new THREE.Color(0xffffff) }, uBelly: { value: new THREE.Color(0x6e89a8) }, uGain: { value: 1 }, uFlash: { value: 0 },
-      uCamFwd: { value: new THREE.Vector3(0, 0, -1) }, uFrame: { value: 0 }
+      uCamFwd: { value: new THREE.Vector3(0, 0, -1) }, uFrame: { value: 0 }, uCloudSteps: { value: 32 }
     }]),
     vertexShader: `
       #include <common>
@@ -1963,7 +1963,7 @@ export function createVFX(THREE, env) {
       #include <logdepthbuf_pars_fragment>
       ${DECK_GLSL}
       uniform vec3 uSun; uniform vec3 uSunCol; uniform vec3 uTop; uniform vec3 uBelly; uniform float uGain; uniform float uFlash;
-      uniform vec3 uCamFwd; uniform float uFrame; uniform float uCap;
+      uniform vec3 uCamFwd; uniform float uFrame; uniform float uCap; uniform int uCloudSteps;
       varying vec3 vWorld;
       float hg(float c, float g) { float g2 = g * g; return (1.0 - g2) / (12.566 * pow(1.0 + g2 - 2.0 * g * c, 1.5)); }
       void main() {
@@ -1983,9 +1983,13 @@ export function createVFX(THREE, env) {
         // for every pixel (no per-pixel stepL scaling): without a TAA resolve, scaling
         // the step by the dither changed each pixel's integrated optical depth and
         // coated the sky in stipple / diagonal hatching.
-        const int STEPS = 32;
+        // v1.2.66: step count is a bounded uniform (uCloudSteps, set from the
+        // hardware tier / gfx level). The loop still runs to STEPS_MAX with an
+        // early break, so the march cost scales with the tier, not the shader.
+        const int STEPS_MAX = 32;
+        int steps = clamp(uCloudSteps, 1, STEPS_MAX);
         const float GROW = 1.08;
-        float stepL = len * (GROW - 1.0) / (pow(GROW, float(STEPS)) - 1.0);
+        float stepL = len * (GROW - 1.0) / (pow(GROW, float(steps)) - 1.0);
         // Static ray-start offset from a SMOOTH direction-space noise (not a per-pixel hash):
         // neighbouring pixels get nearly the same offset, so there is no stipple / hatching,
         // while step-index bands are warped into soft organic shapes instead of straight lines.
@@ -1997,7 +2001,8 @@ export function createVFX(THREE, env) {
         float cosT = dot(rd, uSun);
         float phase = mix(hg(cosT, 0.72), hg(cosT, -0.32), 0.34) * 3.8;     // forward silver rim + soft back lobe
         vec3 sunL = uSun.y > -0.05 ? uSun : vec3(0.0, 1.0, 0.0);
-        for (int i = 0; i < STEPS; i++) {
+        for (int i = 0; i < STEPS_MAX; i++) {
+          if (i >= steps) break;
           vec3 p = ro + rd * t;
           gLod = clamp(log2(max(t, 1.0) / 2500.0), 0.0, 3.0);           // coarser noise mips with distance (no aliasing)
           float near = smoothstep(${NEAR0.toFixed(1)}, ${NEAR1.toFixed(1)}, t);
@@ -2784,6 +2789,9 @@ export function createVFX(THREE, env) {
     setWind(x, z) { windDriven = true; windOff.set(x, 0, z); deckMat.uniforms.uWind.value.copy(windOff); },
     get windOffset() { return windOff; },
     setCloudQuality(high) { vaporMax = high ? VAPOR_N : 8; },
+    // v1.2.66: raymarched deck step budget (hardware tier / gfx level), 4..32.
+    setCloudSteps(n) { deckMat.uniforms.uCloudSteps.value = Math.max(4, Math.min(32, Math.floor(n) || 32)); },
+    get cloudSteps() { return deckMat.uniforms.uCloudSteps.value; },
     get carveActiveCount() { let n = 0; for (let i = 0; i < CARVE_N; i++) if (carveMeta[i].x > 0.01) n++; return n; },
     setMistBoost(k) { mistBoost = Math.max(0, Math.min(1, k)); },
     makeRibbon(opts) { return new Ribbon(opts); },

@@ -274,9 +274,22 @@ export function createNVG(THREE, renderer, post) {
     }
     bloom.setSize(Math.max(1, Math.floor(size.x * 0.25)), Math.max(1, Math.floor(size.y * 0.25)));    // composer.addPass set it full-res
   }
+  // v1.2.66 lazy NVG pipeline targets: sceneRT / bloomRT / gRT allocate ONLY
+  // on first activation (active = true or first NVG render — the GPU warm-up
+  // counts as activation). Daytime composer + skyRT/rayRT above stay eager
+  // and independent; nothing here touches them.
   const mk = (w, h) => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: true, samples: 0 });
-  const sceneRT = mk(size.x, size.y);
-  const bloomRT = new THREE.WebGLRenderTarget(Math.max(1, size.x >> 2), Math.max(1, size.y >> 2), { type: THREE.HalfFloatType, depthBuffer: false });
+  let sceneRT = null, bloomRT = null, gRT = null;
+  function ensureNvgTargets() {
+    if (sceneRT) return sceneRT;
+    sceneRT = mk(size.x, size.y);
+    bloomRT = new THREE.WebGLRenderTarget(Math.max(1, size.x >> 2), Math.max(1, size.y >> 2), { type: THREE.HalfFloatType, depthBuffer: false });
+    gRT = new THREE.WebGLRenderTarget(Math.max(1, size.x), Math.max(1, size.y), { type: THREE.HalfFloatType, depthBuffer: false });
+    brightMat.uniforms.tScene.value = sceneRT.texture;
+    compMat.uniforms.tScene.value = sceneRT.texture;
+    compMat.uniforms.tBloom.value = bloomRT.texture;
+    return sceneRT;
+  }
 
   const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
@@ -290,7 +303,6 @@ export function createNVG(THREE, renderer, post) {
   // NVG-path hop (gMat). No logdepthbuf chunks: this is a full-screen quad.
   const gMat = new THREE.ShaderMaterial({ uniforms: GForceShader.uniforms(), vertexShader: GForceShader.vertexShader,
     fragmentShader: GForceShader.fragmentShader, depthTest: false, depthWrite: false });
-  const gRT = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
   const gState = { active: false };
   function setG(o) {
     const u = gMat.uniforms, pu = gPass && gPass.uniforms;
@@ -308,7 +320,7 @@ export function createNVG(THREE, renderer, post) {
     if (gPass) gPass.enabled = gState.active;
   }
   const brightMat = new THREE.ShaderMaterial({
-    uniforms: { tScene: { value: sceneRT.texture }, uTexel: { value: new THREE.Vector2(1 / size.x, 1 / size.y) }, uKnee: { value: 1.25 } },
+    uniforms: { tScene: { value: null }, uTexel: { value: new THREE.Vector2(1 / size.x, 1 / size.y) }, uKnee: { value: 1.25 } },
     vertexShader: VERT,
     fragmentShader: `
       uniform sampler2D tScene; uniform vec2 uTexel; uniform float uKnee; varying vec2 vUv;
@@ -328,7 +340,7 @@ export function createNVG(THREE, renderer, post) {
 
   const compMat = new THREE.ShaderMaterial({
     uniforms: {
-      tScene: { value: sceneRT.texture }, tBloom: { value: bloomRT.texture },
+      tScene: { value: null }, tBloom: { value: null },
       uTexel: { value: new THREE.Vector2(1 / size.x, 1 / size.y) }, uAspect: { value: size.x / size.y },
       uTime: { value: 0 }, uGain: { value: 2.1 }, uCockpit: { value: 0 }
     },
@@ -384,9 +396,9 @@ export function createNVG(THREE, renderer, post) {
   let active = false;
   function setSize() {
     renderer.getDrawingBufferSize(size);
-    sceneRT.setSize(size.x, size.y);
+    if (sceneRT) sceneRT.setSize(size.x, size.y);
     distortRT.setSize(Math.max(1, size.x >> 1), Math.max(1, size.y >> 1));
-    bloomRT.setSize(Math.max(1, size.x >> 2), Math.max(1, size.y >> 2));
+    if (bloomRT) bloomRT.setSize(Math.max(1, size.x >> 2), Math.max(1, size.y >> 2));
     brightMat.uniforms.uTexel.value.set(1 / size.x, 1 / size.y);
     compMat.uniforms.uTexel.value.set(1 / size.x, 1 / size.y);
     compMat.uniforms.uAspect.value = size.x / size.y;
@@ -398,7 +410,7 @@ export function createNVG(THREE, renderer, post) {
     const aspect = size.x / Math.max(1, size.y);
     gMat.uniforms.uAspect.value = aspect;
     if (gPass) gPass.uniforms.uAspect.value = aspect;
-    gRT.setSize(size.x, size.y);
+    if (gRT) gRT.setSize(size.x, size.y);
     skyRT.setSize(halfW(), halfH()); rayRT.setSize(halfW(), halfH());
   }
   // Renders the frame: through the HDR bloom composer in normal vision, through the tubes with NVG.
@@ -428,6 +440,7 @@ export function createNVG(THREE, renderer, post) {
       composer.render();
       return;
     }
+    ensureNvgTargets();
     const prev = renderer.getRenderTarget();
     renderer.setRenderTarget(sceneRT);
     renderer.render(scene, camera);
@@ -451,7 +464,8 @@ export function createNVG(THREE, renderer, post) {
   }
   return {
     render, setSize,
-    target: sceneRT,                                   // pre-allocated HDR target (shader warm-up compiles against it)
+    get target() { return sceneRT; },                    // null until first NVG activation (lazy, v1.2.66); shader warm-up compiles against the composer path when null
+    get nvgTargetsLive() { return !!sceneRT; },
     distortScene,
     get bloom() { return bloom; }, get composer() { return composer; },
     setG, get gPass() { return gPass; }, get gActive() { return gState.active; },
@@ -484,6 +498,6 @@ export function createNVG(THREE, renderer, post) {
     get raysOn() { return rayPass.enabled; },
     get gain() { return compMat.uniforms.uGain.value; },
     get active() { return active; },
-    set active(v) { active = !!v; }
+    set active(v) { active = !!v; if (active) ensureNvgTargets(); }
   };
 }

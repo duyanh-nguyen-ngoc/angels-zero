@@ -104,14 +104,18 @@ if (esbuild) {
   const entry = path.join(DIST, '.bundle-entry.mjs');
   fs.writeFileSync(entry, m[2]);
 
+  // v1.2.66 code-splitting: lazy chunks (freeflight / training / cockpit3d /
+  // cockpit_f22 via dynamic import()) land in assets/chunks/; the entry keeps
+  // the cache-busted app.<hash>.js name. metafile locates the entry output.
   const mainOut = await esbuild.build({
-    entryPoints: [entry], bundle: true, write: false, format: 'esm', minify: true,
-    platform: 'browser', target: 'es2022', plugins: [alias], logLevel: 'silent'
+    entryPoints: [entry], bundle: true, format: 'esm', minify: true,
+    platform: 'browser', target: 'es2022', plugins: [alias], logLevel: 'silent',
+    splitting: true, outdir: path.join(DIST, 'assets'), entryNames: 'app.[hash]',
+    chunkNames: 'chunks/[name].[hash]', metafile: true
   });
-  const code = mainOut.outputFiles[0].text;
-  const mainHash = sha8(code);
-  fs.mkdirSync(path.join(DIST, 'assets'), { recursive: true });
-  fs.writeFileSync(path.join(DIST, 'assets', `app.${mainHash}.js`), code);
+  const entryKey = Object.keys(mainOut.metafile.outputs).find(k => mainOut.metafile.outputs[k].entryPoint);
+  if (!entryKey) throw new Error('[DIST] bundle entry not found in metafile');
+  const mainFile = path.basename(entryKey);
   fs.rmSync(entry);
   for (const f of fs.readdirSync(path.join(DIST, 'src'))) {
     if (f !== `terrain_worker.${workerHash}.js`) fs.rmSync(path.join(DIST, 'src', f), { recursive: true, force: true });
@@ -120,10 +124,10 @@ if (esbuild) {
   // Rewrite index.html: drop the inline module + all modulepreload links, keep
   // the importmap (harmless, zero requests) and every other inline UI script.
   let out = html.replace(/(<script type="module">)[\s\S]*?(<\/script>)/,
-    `<script type="module" src="./assets/app.${mainHash}.js"></script>`);
+    `<script type="module" src="./assets/${mainFile}"></script>`);
   out = out.replace(/<!-- MODULEPRELOAD:START -->[\s\S]*?<!-- MODULEPRELOAD:END -->/, '');
   fs.writeFileSync(path.join(DIST, 'index.html'), out);
-  console.log(`[DIST] bundled app.${mainHash}.js + src/terrain_worker.${workerHash}.js`);
+  console.log(`[DIST] bundled ${mainFile} + src/terrain_worker.${workerHash}.js`);
 
   // Bundle editor/app.js into dist/editor/app.<hash>.js and drop raw unbundled editor JS.
   const editorOut = await esbuild.build({

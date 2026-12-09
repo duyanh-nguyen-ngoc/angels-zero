@@ -3,6 +3,12 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.66', title: 'GPU AUTO-TUNE, LAZY NVG TARGETS & CODE-SPLITTING', bullets: [
+    'Frame-1 hardware auto-tuning: the GPU class (software GL, weak mobile, desktop) now sets the initial pixel-ratio cap, cloud raymarch steps, post-processing, reflection scale and anisotropy before the first frame; a saved GRAPHICS preference still wins.',
+    'Cloud deck raymarch steps are now a bounded uniform driven by tier and the AUTO ladder (32/18/12/8), and AUTO level 4 drops the composer chain entirely with a 10 Hz cockpit-canvas cadence.',
+    'NVG half-float render targets allocate lazily on first activation instead of at boot; daytime sky-ray and composer targets are untouched.',
+    'Production bundle is now code-split (esbuild): Free Flight, Training and both cockpit builders load as on-demand chunks, trimming the initial parse for terrain sorties. Texture-quality tuning now runs inside the GLB / terrain / carrier load callbacks instead of on a timer.'
+  ] },
   { version: 'v1.2.65', title: 'MISSION-MATCHED BOOT & LRU=1 TERRAIN EVICTION', bullets: [
     'Boot now loads only the pack your first sortie needs: strait and gorge boots skip the archipelago download entirely, and FREE_FLIGHT boots run on a lightweight analytic stub until a terrain mission starts.',
     'Terrain packs are LRU=1: switching theatres disposes the previous pack\'s GPU textures, decoded heightfields and clutter tables, then streams the new one on demand — Chrome RAM stays flat across map switches instead of accumulating every theatre.',

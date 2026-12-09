@@ -45,6 +45,7 @@
 <link rel="modulepreload" href="./src/gorgesites.js?v=4caeb8d7" />
 <link rel="modulepreload" href="./src/headlook.js?v=e613ab26" />
 <link rel="modulepreload" href="./src/hud.js?v=b0323bb6" />
+<link rel="modulepreload" href="./src/hw_profile.js?v=391074c7" />
 <link rel="modulepreload" href="./src/input_ext.js?v=26ef7592" />
 <link rel="modulepreload" href="./src/leaderboard.js?v=e16399c7" />
 <link rel="modulepreload" href="./src/livery.js?v=0ef56355" />
@@ -53,9 +54,9 @@
 <link rel="modulepreload" href="./src/mem.js?v=92c831b6" />
 <link rel="modulepreload" href="./src/missions.js?v=85df9de9" />
 <link rel="modulepreload" href="./src/noise.js?v=6d065a5a" />
-<link rel="modulepreload" href="./src/nvg.js?v=06217c70" />
+<link rel="modulepreload" href="./src/nvg.js?v=2cfdb807" />
 <link rel="modulepreload" href="./src/ocean.js?v=abe9f30b" />
-<link rel="modulepreload" href="./src/patchnotes.js?v=a136d285" />
+<link rel="modulepreload" href="./src/patchnotes.js?v=ad815cfa" />
 <link rel="modulepreload" href="./src/profile.js?v=fc9070fe" />
 <link rel="modulepreload" href="./src/profile_sync.js?v=d5d280e9" />
 <link rel="modulepreload" href="./src/radio.js?v=8d5eff09" />
@@ -70,7 +71,7 @@
 <link rel="modulepreload" href="./src/training.js?v=09136de6" />
 <link rel="modulepreload" href="./src/ui_radio.js?v=cb2912af" />
 <link rel="modulepreload" href="./src/ui_social.js?v=e5bb9afe" />
-<link rel="modulepreload" href="./src/vfx.js?v=84b47aa5" />
+<link rel="modulepreload" href="./src/vfx.js?v=215a4f1d" />
 <link rel="modulepreload" href="./src/weather.js?v=1c9fbbb2" />
 <link rel="modulepreload" href="./src/wetdeck.js?v=085746d7" />
 <link rel="modulepreload" href="./src/wingmen.js?v=5fdcf826" />
@@ -479,14 +480,12 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // Bump the ?v= build tag on every release so CDN edges never mix module versions.
-import { createVFX } from './src/vfx.js?v=84b47aa5';
+import { createVFX } from './src/vfx.js?v=215a4f1d';
 import { createAmbient } from './src/ambient.js?v=32db901e';
 import { createStormFX } from './src/stormfx.js?v=48357d51';
 import { createWetDeck } from './src/wetdeck.js?v=085746d7';
 import { createBlastFX } from './src/blastfx.js?v=82413e46';
 import { createHUD } from './src/hud.js?v=b0323bb6';
-import { createCockpit3D } from './src/cockpit3d.js?v=1d7af3e1';
-import { createCockpitF22 } from './src/cockpit_f22.js?v=9fe966ad';
 import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=aec76c29';
 import { createGameState } from './src/state.js?v=cb1ed3d5';
 import { createEjection } from './src/eject.js?v=956f2679';
@@ -498,7 +497,7 @@ import { createLivery } from './src/livery.js?v=0ef56355';
 import { createGear, GEAR_H, GEAR_PTS, GEAR_UNITS, setGearPoints } from './src/gear.js?v=6decdf2b';
 import { createAtmosphere, PRESETS } from './src/atmosphere.js?v=ce1c5894';
 import { createCanopyFX } from './src/canopy.js?v=8fd027fb';
-import { createNVG } from './src/nvg.js?v=06217c70';
+import { createNVG } from './src/nvg.js?v=2cfdb807';
 import { createWorld, WORLD, CORE } from './src/world.js?v=bfc47e16';
 import { mulberry32, createNoise2D, fbm } from './src/noise.js?v=6d065a5a';
 import { loadTerrainPack, loadTerrainMeta } from './src/terrainpack.js?v=4fb73a75';
@@ -512,23 +511,43 @@ import { createSocialUI } from './src/ui_social.js';
 import { createRadioUI } from './src/ui_radio.js';
 import { DIFFICULTY_PRESETS, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from './src/difficulty.js?v=99f3cb09';
 import { SPW, SQUADRON, MODES, ROLES, ROLE_LABELS, LOADOUTS, LOADOUT_ORDER, loadLoadout, saveLoadout, loadSPW, saveSPW, loadLivery, saveLivery, loadMode, saveMode, loadRoles, saveRoles } from './src/loadout.js?v=7ca34302';
-import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=a136d285';
+import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=ad815cfa';
 import { RADIO_LINES, RADIO_BY_EVENT, RADIO_SPEAKERS, RADIO_HERO, RADIO_EVENTS } from './src/radioScript.js?v=2f05327f';
 import { createTelemetry, EV, EV_MAX } from './src/telemetry.js?v=5a0b684b';
 import { createRadioQueue } from './src/radioQueue.js?v=26851b63';
 import { MISSIONS, MISSION_ORDER, loadMission, saveMission } from './src/missions.js?v=85df9de9';
 import { MAPS, gorgeCentreX, gorgeHeading, gorgeDist, FT, CEIL_M, GORGE_FLOOR_Y, GORGE_SPAWN_Z, GORGE_GATE_Z, GORGE_ARC_M,
   GORGE_HALF_W, RUNWAY_BBOX, GORGE_SC_X, GORGE_SC_ZA } from './src/maps.js?v=50cb4b9b';
-import { createFreeFlight, FREE_FLIGHT_PRESETS, loadFreeFlightCity, saveFreeFlightCity, geocodePlace, loadCustomPlace, saveCustomPlace } from './src/freeflight.js?v=93488a16';
 import { encodeReplay, decodeReplay, buildReplayUrl, createSortieRecorder, REC_STRIDE, REC_RATE } from './src/replay_share.js?v=1efdbd93';
 import { fetchLeaderboard, submitScore } from './src/leaderboard.js?v=e16399c7';
 import { collectPilotSnapshot, applyPilotSnapshot, exportPilotCode, importPilotCode, generateSyncId, getSyncId, setSyncId, isSyncEnabled, setSyncEnabled, pushCloudProfile, pullCloudProfile, syncNow, setRefreshCallback } from './src/profile_sync.js?v=d5d280e9';
-import { createTraining } from './src/training.js?v=09136de6';
 import { createInputExt } from './src/input_ext.js?v=26ef7592';
 import { createOcean } from './src/ocean.js?v=abe9f30b';
 import { createWingmenFlight } from './src/wingmen.js?v=5fdcf826';
 import { createFlightPhysics } from './src/flight.js?v=06340f2b';
 import { createGForce } from './src/gforce.js?v=c7f53b6d';
+import { detectHardwareTier } from './src/hw_profile.js?v=391074c7';
+
+// v1.2.66 lazy modules (esbuild code-splitting): freeflight / training / the
+// two cockpit builders load via dynamic import() at their point of use, so
+// the initial bundle no longer parses them for a terrain boot. freeFlight is
+// a stub until ensureFreeFlight() resolves (fired post-boot, awaited by the
+// first FREE_FLIGHT sortie); city helpers delegate with TORONTO fallbacks.
+let FF = null, FREE_FLIGHT_PRESETS = {}, freeFlightReady = null;
+let freeFlight = { active: false, currentPreset: null, heightAt: () => 0, start() {}, clearAll() {} };
+function ensureFreeFlight() {
+  if (!freeFlightReady) freeFlightReady = import('./src/freeflight.js?v=93488a16').then(m => {
+    FF = m; FREE_FLIGHT_PRESETS = m.FREE_FLIGHT_PRESETS || {};
+    freeFlight = m.createFreeFlight(THREE, scene, envTex);
+    return freeFlight;
+  });
+  return freeFlightReady;
+}
+function loadFreeFlightCity() { return FF ? FF.loadFreeFlightCity() : 'TORONTO'; }
+function saveFreeFlightCity(id) { if (FF) FF.saveFreeFlightCity(id); }
+async function geocodePlace(q) { await ensureFreeFlight(); return FF.geocodePlace(q); }
+function loadCustomPlace() { return FF ? FF.loadCustomPlace() : null; }
+function saveCustomPlace(h) { if (FF) FF.saveCustomPlace(h); }
 
 const Q = new URLSearchParams(location.search);
 // Persistent pilot record (localStorage `angels_zero_profile`) + live F-15C livery painter (set on GLB load).
@@ -567,7 +586,8 @@ function startPostBootPrefetch() {
   // SFX and the F-22A cockpit are not needed for the first frame: defer them so
   // cold boot stays under the production request budget.
   setTimeout(startAudioPreload, 4000);
-  if (cockpit && cockpit.loadCockpit) cockpit.loadCockpit();
+  loadCockpitWhenReady();                                    // lazy cockpit chunk: import fired at the creation site, GLB fetch starts now
+  ensureFreeFlight();                                        // lazy freeflight chunk: fetch post-boot, create on resolve (not awaited)
   // v1.2.65: no speculative gorge/strait terrain prefetch — packs stream on
   // demand at sortie start (world.prepare awaited in loadMissionScene) and
   // LRU=1 evicts the previous pack, keeping Chrome RAM flat across switches.
@@ -584,7 +604,7 @@ let selectedSPW = DEBUG && Q.has('spw') && SPW[Q.get('spw')] ? Q.get('spw') : lo
 let selectedLivery = DEBUG && Q.has('livery') && SQUADRON[Q.get('livery')] ? Q.get('livery') : loadLivery();
 let selectedMode = DEBUG && Q.has('mode') && MODES.includes(Q.get('mode')) ? Q.get('mode') : loadMode();
 let missionId = DEBUG && Q.has('mission') && MISSIONS[Q.get('mission')] ? Q.get('mission') : loadMission();
-let selectedFfCity = DEBUG && Q.has('city') && FREE_FLIGHT_PRESETS[Q.get('city').toUpperCase()] ? Q.get('city').toUpperCase() : loadFreeFlightCity();
+let selectedFfCity = DEBUG && Q.has('city') ? Q.get('city').toUpperCase() : loadFreeFlightCity();
 const FORCE_SCRAMBLE = DEBUG && Q.get('scramble') === '1', NO_SCRAMBLE = DEBUG && Q.get('scramble') === '0';
 const FORCE_INTRUSION = DEBUG && Q.get('intrusion') === '1', NO_INTRUSION = DEBUG && Q.get('intrusion') === '0';
 if (DEBUG && Q.has('vws')) audioGuardVWS(Q.get('vws'));
@@ -637,7 +657,11 @@ const IS_SW_GPU = /swiftshader|llvmpipe|software|basic render driver|mesa offscr
 const IS_LOW_MEM = (navigator.deviceMemory && navigator.deviceMemory <= 4) ||
   (window.matchMedia && matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches);
 if (DEBUG) console.log('[ANGELS_ZERO] gpu', gpuName || 'unknown', 'software=' + IS_SW_GPU, 'lowMem=' + IS_LOW_MEM);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));  // DPR cap (<=1.5): no over-allocated HDR/composer buffers on 125-150% scaling
+// v1.2.66 Frame-1 auto-tune: classify the hardware BEFORE the first render so
+// the initial pixel ratio / gfx level / cloud steps come from the real GPU.
+const hwTier = detectHardwareTier(renderer, { gpuName });
+if (DEBUG) console.log('[ANGELS_ZERO] hw tier', hwTier.tier, 'dprCap=' + hwTier.dprCap, 'cloudSteps=' + hwTier.cloudSteps, 'post=' + hwTier.postEnabled, 'aniso=' + hwTier.maxAniso);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, hwTier.dprCap));  // tier DPR cap (was a flat 1.25)
 renderer.setSize(innerWidth, innerHeight, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -724,7 +748,7 @@ const [terrainPackBoot, metaGorge, metaStrait] = await Promise.all([
 ]);
 const world = createWorld(THREE, { scene, createNoise2D, fbm, mulberry32, pack: terrainPackBoot, packMode: bootIsTerrainPack ? bootHeightFn : 'ocean', packStub: !bootIsTerrainPack, packTag: TERRAIN_PACK_TAG, metas: { gorge: metaGorge, strait: metaStrait } });
 if (DEBUG) console.log('[ANGELS_ZERO] terrain pack', bootIsTerrainPack ? bootHeightFn : 'ocean(stub)', terrainPackBoot.loadMs, 'ms');
-const freeFlight = createFreeFlight(THREE, scene, envTex);
+// freeFlight is created lazily by ensureFreeFlight() above (v1.2.66).
 if (DEBUG) console.log('[ANGELS_ZERO] world built in', Math.round(performance.now() - _wt0), 'ms; obstacles', world.obstacleCount());
 function terrainHeight(x, z) { return freeFlight.active ? freeFlight.heightAt(x, z) : world.heightAt(x, z); }
 function groundLevel(x, z) { return Math.max(0, terrainHeight(x, z)); }
@@ -764,7 +788,7 @@ function buildDepthTexture(n = DEPTH_N) {
 }
 // A pack that arrives after rebuild() (debug paths that skip startSortie) re-applies itself:
 // drop that mode's depth bytes and re-sync so the ocean never keeps fallback shallows.
-world.onPackReady = mode => { delete depthBufCache[mode]; if (depthTexMode === mode) depthTexMode = ''; syncOceanDepthTexture(); };
+world.onPackReady = mode => { delete depthBufCache[mode]; if (depthTexMode === mode) depthTexMode = ''; syncOceanDepthTexture(); applyTextureQuality(); };
 function syncOceanDepthTexture() {
   const m = world.mode || 'archipelago';
   if (m === depthTexMode) return;
@@ -2582,8 +2606,10 @@ async function startSortie() {
   const oldHint = hintEl ? hintEl.textContent : '';
   if (hintEl) hintEl.textContent = 'LOADING CARRIER…';
   await world.prepare(MAPS[m.mapTag] || MAPS.ARCHIPELAGO);   // lazy terrain pack (memoised)
+  if (m.freeFlight) await ensureFreeFlight();                // lazy chunk (v1.2.66): only a FREE_FLIGHT sortie needs it
+  if (m.training) await ensureTraining();                    // lazy chunk: only the TRAINING sortie
   await loadMissionScene(m);
-  setTimeout(applyTextureQuality, 1500);                     // carrier GLB / mission props: capped anisotropy once
+  applyTextureQuality();                                     // terrain/carrier props just mounted: cap anisotropy now (was setTimeout 1500)
   radioReset(); preloadRadioOnce();
   if (m.launch === 'CATAPULT' || m.launchType === 'CARRIER') await enterCarrierLaunch(m);
   else { resetColdStartFull(); audio.canopyClose(); radioEvent('ON_TAKEOFF'); }
@@ -4201,7 +4227,7 @@ function updateCameraAndVisuals(dt, now) {
   if (appMode === 'MENU') {
     if (menuPreviewCockpit) {
       updateCockpitClip();
-      cockpit.update(dt, now, _cv.eye.copy(EYE).applyQuaternion(rQuat).add(rPos), rQuat);
+      cockpitTick(dt, now, _cv.eye.copy(EYE).applyQuaternion(rQuat).add(rPos), rQuat);
     } else {
       // Title screen: slow cinematic orbit around the jet circling the archipelago (zero per-frame allocs).
       menuT += sbOrbitNudge * dt; sbOrbitNudge *= Math.exp(-dt * 7);
@@ -4218,7 +4244,7 @@ function updateCameraAndVisuals(dt, now) {
   } else if (firstPerson) {
     updateCockpitClip();
     // 3D cockpit rig at the eye point; it owns the camera (head-turn lag, G slump, vibration).
-    cockpit.update(dt, now, _cv.eye.copy(EYE).applyQuaternion(rQuat).add(rPos), rQuat);
+    cockpitTick(dt, now, _cv.eye.copy(EYE).applyQuaternion(rQuat).add(rPos), rQuat);
   } else if (camMode === 'NOSE') {
     // HUD-only nose camera: unobstructed forward view bolted to the nose.
     const fl = freeLook.view;
@@ -4564,7 +4590,7 @@ function updateCameraAndVisuals(dt, now) {
   _glassOpts.gain = 0.15 + 0.85 * Math.min(1, hemiLight.intensity / 1.5);
   _glassOpts.nvg = nvg.active; _glassOpts.visible = firstPerson && flightMode === 'FLY';
   _glassOpts.flash = weather.flash || 0; _glassOpts.cinematic = nvg.cinematic;
-  canopyGlass.update(_glassOpts);
+  if (canopyGlass) canopyGlass.update(_glassOpts);
   if (damageFX) damageFX.update(dt, firstPerson, flightMode === 'FLY' && appMode === 'PLAY');
   if (carrierDeck) carrierDeck.update(dt, simTime);
   if (flightMode === 'FLY' && appMode === 'PLAY' && !combat.dead && (100 - combat.health) >= 35 && Math.abs(state.gLoad || 1) >= 4.5) {
@@ -4728,7 +4754,7 @@ if (DEBUG) window.__frame = (dt = 1 / 60) => {
 };
 if (DEBUG) window.__step = (n = 30) => { for (let i = 0; i < n; i++) { simTime += 1 / 60; stepSim(1 / 60); updateCameraAndVisuals(1 / 60, simTime); if (appMode === 'PLAY') updateAudio(); audio.updateMusic(getMusicCtx(), 1 / 60); syncMusicScenario(); } };
 window.__audioDebug = () => ({ state: audio.state, rms: +audio.rms.toFixed(4), muted: audio.muted, volume: audio.volume, layers: audio.layers,
-  canopyRain: audio.canopyRain, wind: audio.wind, blast: audio.blast, blastFx: blast ? blast.stats : null, shake: +blastShake.toFixed(3), ribbons: vfx.ribbons, canopyGlass: canopyGlass.stats, rainCulled: weather.rainCulled,
+  canopyRain: audio.canopyRain, wind: audio.wind, blast: audio.blast, blastFx: blast ? blast.stats : null, shake: +blastShake.toFixed(3), ribbons: vfx.ribbons, canopyGlass: canopyGlass ? canopyGlass.stats : null, rainCulled: weather.rainCulled,
   music: audio.music, bgm: audio.bgm, slowMo: audio.slowMoDebug, mist: audio.mist, spray: audio.spray, droneHum: audio.droneHum, engine: audio.engine, radio: { ...audio.radio, ...rq.state },
   crtRadio: combat.radio ? { call: combat.radio.call, text: combat.radio.text, age: +combat.radio.age.toFixed(2) } : null,
   gLoad: +state.gLoad.toFixed(2), gStrain: +state.gStrain.toFixed(2), gmix: audio.gmix, audioDbg: audio.dbg, gState: { gloc: state.glocT, pilotK: state.pilotK, wake: state.glocWakeT, gPeak: state.gPeak }, throttle: +state.throttle.toFixed(2), afterburner: +state.afterburner.toFixed(2) });
@@ -4996,26 +5022,30 @@ let autoLookOn = true;
 //         then planar reflections off) and back up when avg < 15 ms, with cooldowns.
 const GFX_KEY = 'angelsZero_gfx', GFX_MODES = ['AUTO', 'HIGH', 'LOW'];
 const GFX_MOBILE = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
-const GFX_DPR_CAP = GFX_MOBILE ? 1.25 : 1.5, GFX_SCALES = [1.0, 0.85, 0.72];
+const GFX_DPR_CAP = hwTier.dprCap, GFX_SCALES = [1.0, 0.85, 0.72];
 const gfx = { mode: 'AUTO', level: 0, ring: new Float32Array(60), idx: 0, n: 0, sum: 0, cool: 0, steps: 0, scale: 1, dpr: 1 };
 let hasSavedGfx = false;
 try { const sv = localStorage.getItem(GFX_KEY); if (GFX_MODES.includes(sv)) { gfx.mode = sv; hasSavedGfx = true; } } catch (e) { /* ignore */ }
 if (DEBUG && Q.has('gfx') && GFX_MODES.includes(String(Q.get('gfx')).toUpperCase())) gfx.mode = String(Q.get('gfx')).toUpperCase();
 // Software GL / low-memory devices default to LOW; ?gfx=HIGH or a saved preference wins.
 if ((IS_SW_GPU || IS_LOW_MEM) && !hasSavedGfx && String(Q.get('gfx') || '').toUpperCase() !== 'HIGH') gfx.mode = 'LOW';
+// v1.2.66: fresh AUTO profiles start at the hardware tier's ladder rung.
+if (gfx.mode === 'AUTO' && !hasSavedGfx && !Q.has('gfx')) gfx.level = hwTier.startLevel;
 if (IS_SW_GPU) { const n = document.getElementById('swGpuNotice'); if (n) n.hidden = false; }
 function applyGfx() {
   const low = gfx.mode === 'LOW', lv = gfx.mode === 'AUTO' ? gfx.level : 0;
   gfx.scale = low ? 1 : GFX_SCALES[Math.min(lv, 2)];
   gfx.dpr = (low ? 1 : Math.min(window.devicePixelRatio || 1, GFX_DPR_CAP)) * gfx.scale;
   if (Math.abs(renderer.getPixelRatio() - gfx.dpr) > 1e-3) { renderer.setPixelRatio(gfx.dpr); renderer.setSize(innerWidth, innerHeight, false); nvg.setSize(); }
-  nvg.setRayQuality(low ? 0 : (lv >= 2 ? 18 : 32));
+  nvg.setRayQuality(low || lv >= 4 || !hwTier.postEnabled ? 0 : (lv >= 2 ? 18 : hwTier.skyRays));
   nvg.setDistortion(!low);
-  nvg.setPostEnabled(!low);                 // LOW bypasses the whole EffectComposer chain
-  oceanReflAllowed = !low && lv < 3;
-  oceanSys.setReflection(oceanReflAllowed, lv >= 1 ? 0.35 : 0.5);
+  nvg.setPostEnabled(!low && lv < 4 && hwTier.postEnabled);   // LOW / tier-0 / level 4: bypass the whole EffectComposer chain
+  oceanReflAllowed = !low && lv < 3 && hwTier.reflectScale > 0;
+  oceanSys.setReflection(oceanReflAllowed, Math.min(lv >= 1 ? 0.35 : 0.5, hwTier.reflectScale));
   oceanSys.setDisplacement(!low);
   vfx.setCloudQuality(!low);
+  vfx.setCloudSteps(low ? 8 : lv >= 4 ? 8 : lv >= 3 ? 12 : lv >= 2 ? 18 : hwTier.cloudSteps);
+  gfx.cockpit10Hz = gfx.mode === 'AUTO' && lv >= 4;           // level 4: 10 Hz cockpit canvas cadence (cockpitTick)
   const b = document.getElementById('gfxBtn');
   if (b) b.textContent = `[ GRAPHICS: ${gfx.mode} ]`;
 }
@@ -5032,17 +5062,30 @@ function gfxTick(realDtSec) {
   if (gfx.n < 60) { gfx.n++; return; }
   if (gfx.cool > 0) { gfx.cool--; return; }
   const avg = gfx.sum / 60;
-  if (avg > 26 && gfx.level < 3) { gfx.level++; gfx.cool = 120; gfx.steps++; applyGfx(); }
+  if (avg > 26 && gfx.level < 4) { gfx.level++; gfx.cool = 120; gfx.steps++; applyGfx(); }
   else if (avg < 15 && gfx.level > 0) { gfx.level--; gfx.cool = 300; gfx.steps++; applyGfx(); }
 }
 document.getElementById('gfxBtn')?.addEventListener('click', () => setGfxMode(GFX_MODES[(GFX_MODES.indexOf(gfx.mode) + 1) % GFX_MODES.length]));
 applyGfx();
+// Level-4 cockpit cadence (v1.2.66): at AUTO level 4 the cockpit canvas
+// scheduler runs at 10 Hz instead of per frame (accumulator, zero alloc).
+let cockAcc = 0;
+function cockpitTick(dt, now, eye, quat) {
+  if (gfx.cockpit10Hz) {
+    cockAcc += dt;
+    if (cockAcc < 0.1) return;
+    const d = cockAcc; cockAcc = 0;
+    cockpit.update(d, now, eye, quat);
+    return;
+  }
+  cockpit.update(dt, now, eye, quat);
+}
 
 // ---- v1.2.11 hi-res texture sampling (3d-high-resolution-textures) ----
 // Capped anisotropic filtering on every mipmapped scene texture (terrain detail atlas, runway
 // asphalt + markings, carrier deck, liveries, cockpit), data maps forced to NoColorSpace.
 // Runs once per texture (WeakSet), after boot and after each mission scene / carrier mount.
-const MAX_ANISO = Math.min(IS_LOW_MEM ? (gfx.mode === 'LOW' ? 1 : 2) : 8, renderer.capabilities.getMaxAnisotropy());
+const MAX_ANISO = Math.min(IS_LOW_MEM ? (gfx.mode === 'LOW' ? 1 : 2) : 8, hwTier.maxAniso, renderer.capabilities.getMaxAnisotropy());
 const _texSeen = new WeakSet(), TEX_DATA_SLOTS = ['normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'bumpMap', 'displacementMap'];
 const TEX_SLOTS = ['map', 'emissiveMap', ...TEX_DATA_SLOTS];
 const texStats = { textures: 0, aniso: 0, colorFix: 0, estMiB: 0 };
@@ -5069,7 +5112,8 @@ function applyTextureQuality() {
   });
   if (DEBUG) console.log('[ANGELS_ZERO] textures ' + texStats.textures + ' aniso x' + MAX_ANISO + '=' + texStats.aniso + ' colorFix=' + texStats.colorFix + ' estVRAM=' + texStats.estMiB.toFixed(1) + ' MiB gpuTex=' + renderer.info.memory.textures);
 }
-setTimeout(applyTextureQuality, 4000);
+// v1.2.66: no setTimeout — applyTextureQuality() runs inside the GLB-load,
+// terrain-pack-ready and carrier-load callbacks (and after each mission load).
 const DIFF_FORCED = DEBUG && Q.has('difficulty') && DIFFICULTY_PRESETS[Q.get('difficulty').toUpperCase()] ? Q.get('difficulty').toUpperCase() : null;
 const tele = createTelemetry();                             // one fixed buffer set for the whole session
 let ambient = null;                                     // set after combatSys exists; onSmoke closure reads it later
@@ -5149,9 +5193,19 @@ const combatSys = createCombat(THREE, { scene, camera, renderer, state, combat, 
   getLivery: () => livery ? livery.current : null });
 // Guided qualification sortie (6 steps, zero per-frame allocations).
 const wingmenFlight = createWingmenFlight(THREE, { wingmen, state, combat, combatSys, wingphys: DEBUG && Q.has('wingphys') });
-const training = createTraining(THREE, { state, combat, combatSys, rq, audio,
-  getCamMode: () => camMode, onComplete: () => { if (missionId === 'TRAINING') missionComplete('BASE'); } });
-if (DEBUG && Q.has('trainingstep')) training.jump(Number(Q.get('trainingstep')) || 1);
+// v1.2.66 lazy chunk: the training module loads on the first TRAINING sortie
+// (ensureTraining awaited in startSortie); a no-op stub absorbs calls until then.
+let training = { state: { active: false, step: 0, total: 0 }, reset() {}, jump() {}, update() {} };
+let trainingReady = null;
+function ensureTraining() {
+  if (!trainingReady) trainingReady = import('./src/training.js?v=09136de6').then(m => {
+    training = m.createTraining(THREE, { state, combat, combatSys, rq, audio,
+      getCamMode: () => camMode, onComplete: () => { if (missionId === 'TRAINING') missionComplete('BASE'); } });
+    return training;
+  });
+  return trainingReady;
+}
+if (DEBUG && Q.has('trainingstep')) ensureTraining().then(() => training.jump(Number(Q.get('trainingstep')) || 1));
 const inputExt = createInputExt(THREE, {
   keys, mouse, freeLook,
   getAppMode: () => appMode, getFlightMode: () => flightMode,
@@ -5200,7 +5254,7 @@ ambient = createAmbient(THREE, { scene, camera, renderer, state, combat, world, 
   explicitTod: DEBUG && Q.has('tod') });
 combatReady = true;
 // Boot-time carrier load: the 1.9 MB GLB is mounted and ray-cast before any launch path.
-carrierLoadPromise = Promise.resolve(gpuWarm.pending).then(() => combatSys.loadCarrier(combatSys.CARRIER_GLB)).then(() => carrierReady);
+carrierLoadPromise = Promise.resolve(gpuWarm.pending).then(() => combatSys.loadCarrier(combatSys.CARRIER_GLB)).then(() => { applyTextureQuality(); return carrierReady; });
 const carrierDeck = createCarrierDeck(THREE, { state, combat, getCat: () => cat, getWaveoff: () => waveoff });
 if (combat.ally) carrierDeck.mount(combat.ally);
 combatSys.onCarrierMounted(a => {
@@ -5413,14 +5467,38 @@ const cockpitOpts = { scene, camera, renderer, sunLight, sunDir: SUN_DIR, envTex
   missiles, STALL_AOA, debug: DEBUG, getEnemies: () => combatSys.enemies,
   getWingmen: () => wingmen, getStrikeTargets: () => combatSys.strikeTargets,
   isAutoLook: () => autoLookOn, isFreeLookActive: () => freeLook.active || pad.held || pad.k > 0.02, getAimLockK };
-const cockpit = AC.id === 'F22A' ? createCockpitF22(THREE, cockpitOpts) : createCockpit3D(THREE, cockpitOpts);
-cockpit.setFreeLook(freeLook.view);
-if (DEBUG && Q.has('mfdpage')) {
-  const p = ((Number(Q.get('mfdpage')) || 0) % 3 + 3) % 3;
-  mfdPage = p; cockpit.setMfdPage(p);
-  combat.mfdT = performance.now(); combat.mfdLabel = MFD_PAGES[p];
+// v1.2.66 lazy chunk: the cockpit builder for the active airframe loads via
+// dynamic import() (fired here, not awaited); a stub cockpit absorbs every
+// call until the real one lands, then canopy glass binds to the real rig.
+let cockpit = {
+  rig: new THREE.Group(), active: false, head: {}, hotas: {}, headLook: null,
+  setActive() {}, update() {}, setPower() {}, setMfdPage() {}, flash() {},
+  setFreeLook() {}, setNVG() {}, missionClock: () => '', glassOutlineWorld: () => null
+};
+let canopyGlass = null, cockpitReady = null, wantCockpitLoad = false;
+function ensureCockpit() {
+  if (!cockpitReady) cockpitReady = (async () => {
+    const m = AC.id === 'F22A' ? await import('./src/cockpit_f22.js?v=9fe966ad') : await import('./src/cockpit3d.js?v=1d7af3e1');
+    cockpit = AC.id === 'F22A' ? m.createCockpitF22(THREE, cockpitOpts) : m.createCockpit3D(THREE, cockpitOpts);
+    cockpit.setFreeLook(freeLook.view);
+    canopyGlass = createCanopyGlass(THREE, { parent: cockpit.rig, sunDir: SUN_DIR, fogColor: scene.fog.color, distortScene: nvg.distortScene });
+    if (DEBUG && Q.has('noglass')) canopyGlass.glass.visible = false;     // A/B check of the 3D canopy glass
+    if (DEBUG && Q.has('mfdpage')) {
+      const p = ((Number(Q.get('mfdpage')) || 0) % 3 + 3) % 3;
+      mfdPage = p; cockpit.setMfdPage(p);
+      combat.mfdT = performance.now(); combat.mfdLabel = MFD_PAGES[p];
+    }
+    if (wantCockpitLoad && cockpit.loadCockpit) cockpit.loadCockpit();
+    return cockpit;
+  })();
+  return cockpitReady;
 }
-const canopyGlass = createCanopyGlass(THREE, { parent: cockpit.rig, sunDir: SUN_DIR, fogColor: scene.fog.color, distortScene: nvg.distortScene });
+function loadCockpitWhenReady() {
+  wantCockpitLoad = true;
+  ensureCockpit();
+  if (cockpit && cockpit.loadCockpit) cockpit.loadCockpit();
+}
+ensureCockpit();
 // Clickable cockpit controls: one preallocated raycaster; a hit on an MFD screen, gear
 // handle, canopy lever, battery or master-arm zone acts and swallows that click (no gunfire).
 const ckRay = new THREE.Raycaster(), ckNDC = new THREE.Vector2();
@@ -5466,7 +5544,6 @@ addEventListener('pointerdown', e => { if (ckPick(e)) { ckConsumedAt = performan
 addEventListener('mousedown', e => {
   if (ckConsumedAt > 0 && performance.now() - ckConsumedAt < 80) { ckConsumedAt = -1; e.preventDefault(); e.stopPropagation(); }
 }, true);
-if (DEBUG && Q.has('noglass')) canopyGlass.glass.visible = false;     // A/B check of the 3D canopy glass
 audio.setVWSLog(DEBUG);
 if (window.__vwsMode) {
   audio.setVWS(window.__vwsMode === 'speech');
@@ -5830,12 +5907,13 @@ async function onAirframeGltf(gltf) {
   oceanSys.markReflect(jet);
   if (combatSys && combatSys.enemies) for (const e of combatSys.enemies) if (e && e.g) oceanSys.markReflect(e.g);
   modelReady = true;
+  applyTextureQuality();                                     // airframe GLB just landed: cap anisotropy now (v1.2.66, was setTimeout 4000)
   bootMs = Math.round(performance.now() - bootT0);
   setView(appMode === 'PLAY' ? camMode : menuPreviewCockpit);
   finishBoot();
   if (appMode === 'PLAY') {
     warmupGPUSync();             // briefing skipped (?nointro): warm up right now
-    carrierLoadPromise = combatSys.loadCarrier(combatSys.CARRIER_GLB).then(() => { setLoadProgress(92, 'CARRIER', 'DECK READY'); return carrierReady; });
+    carrierLoadPromise = combatSys.loadCarrier(combatSys.CARRIER_GLB).then(() => { setLoadProgress(92, 'CARRIER', 'DECK READY'); applyTextureQuality(); return carrierReady; });
   } else {
     // Briefing up: compile in the background, then finish before LAUNCH unlocks.
     const hint = document.getElementById('menuHint');
@@ -6413,7 +6491,7 @@ async function onAirframeGltf(gltf) {
         gust: +weather.gust.g.toFixed(2), fog: +scene.fog.density.toFixed(6), layers: vfx.cloudLayers, cov: vfx.cloudCoverage,
         canopy: { wet: +canopyFx.wetness.toFixed(2), drops: canopyFx.dropCount, riv: canopyFx.rivuletCount } }),
       'nav', JSON.stringify({ level: +navLevel.toFixed(2), lights: navLights.length, strobe: +navStat.strobe.toFixed(2), beacon: +navStat.beacon.toFixed(2),
-        lit: navLights.filter(n => n.sp.visible).length }), 'look', JSON.stringify(freeLook.stats), 'canopy', JSON.stringify({ glass: canopyGlass.stats, rainCulled: weather.rainCulled,
+        lit: navLights.filter(n => n.sp.visible).length }), 'look', JSON.stringify(freeLook.stats), 'canopy', JSON.stringify({ glass: canopyGlass ? canopyGlass.stats : null, rainCulled: weather.rainCulled,
         nearestRain: +weather.nearestVisible().toFixed(2), audio: audio.canopyRain }), 'fleet', JSON.stringify(combatSys.fleetStats()),
         'mcam', JSON.stringify({ active: mcam.active, k: +mcam.k.toFixed(2) }), 'slowmo', +timeScale.toFixed(2),
         'ambient', JSON.stringify(ambient.stats()),
@@ -6840,7 +6918,7 @@ function syncSBMenu(paused) {
   if (ffRow) {
     ffRow.hidden = !mission().freeFlight;
     const p = FREE_FLIGHT_PRESETS[selectedFfCity] || FREE_FLIGHT_PRESETS.TORONTO;
-    document.getElementById('sbFfCityVal').textContent = p.name;
+    if (p) document.getElementById('sbFfCityVal').textContent = p.name;
     if (ffSearchRow) ffSearchRow.hidden = !mission().freeFlight;
   }
   document.getElementById('sbRoleVal').innerHTML = 'W2 <span class="rolePill' + (selectedRoles.w2 === 'CAP' ? ' on' : '') + '">CAP</span>' +
