@@ -454,6 +454,43 @@ const SCENARIOS = [
     assert(/SHARED REPLAY/.test(s.title), `shared replay title: ${s.title}`);
     assert(s.rank.length > 0, 'shared replay rank empty');
     assert(s.gl === 0, 'WebGL error on shared replay');
+  }],
+  ['Memory-leak guard (map cycling)', async () => {
+    // v1.2.68: settle-compensated GPU memory must stay within +10% of the
+    // settled-Standby baseline after a full theatre tour. The baseline is
+    // taken after a short warm tour (NAVAL/CANYON/AIR) + Standby settle —
+    // the headless equivalent of the production GPU warm-up, which uploads
+    // the carrier, missile/tracer pools and theatre props once at boot.
+    // After that warm-up, any per-switch retention (un-evicted packs, theatre
+    // props kept alive, unparked carrier/pool GPU) shows up as drift.
+    const settle = (frames = 600) => page.evaluate((n) => {
+      const a = window.__az;
+      let t = a.simTime;
+      // stepSim only in PLAY (mirrors the production loop gate); MENU settles
+      // render orbit frames via updateVisuals only.
+      for (let i = 0; i < n; i++) { if (a.appMode === 'PLAY') a.stepSim(1 / 60); t += 1 / 60; a.updateVisuals(1 / 60, t); }
+      a.renderer.render(a.scene, a.camera); a.renderer.render(a.scene, a.camera);
+      return { ...a.renderer.info.memory };
+    }, frames);
+    await page.evaluate(() => window.__az.debriefToBriefing());
+    for (const id of ['NAVAL_BATTLE', 'CANYON_RUN', 'AIR_SUPERIORITY']) {   // warm-up tour (first-use uploads)
+      await switchMission(id);
+      await settle(120);
+    }
+    await page.evaluate(() => window.__az.toMenu());
+    await page.waitForFunction(() => window.__az.appMode === 'MENU', null, { polling: 250, timeout: 60000 });
+    const base = await settle();
+    for (const id of ['AIR_SUPERIORITY', 'NAVAL_BATTLE', 'CANYON_RUN', 'AIR_SUPERIORITY']) {
+      await switchMission(id);
+      await settle();
+    }
+    await page.evaluate(() => window.__az.toMenu());
+    await page.waitForFunction(() => window.__az.appMode === 'MENU', null, { polling: 250, timeout: 60000 });
+    const end = await settle();
+    const limT = Math.ceil(base.textures * 1.10), limG = Math.ceil(base.geometries * 1.10);
+    console.log(`    [memguard] tex ${base.textures}->${end.textures} (lim ${limT}) geo ${base.geometries}->${end.geometries} (lim ${limG})`);
+    assert(end.textures <= limT, `texture drift ${base.textures} -> ${end.textures} (>10% over baseline)`);
+    assert(end.geometries <= limG, `geometry drift ${base.geometries} -> ${end.geometries} (>10% over baseline)`);
   }]
 ];
 

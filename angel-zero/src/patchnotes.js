@@ -3,6 +3,12 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.2.68', title: 'MODULAR THEATRES, SCOPED AUDIO & MEMORY GUARD', bullets: [
+    'Theatres are now lifecycle modules (src/theatres/): switching maps mounts the incoming theatre and unmounts the outgoing one, disposing its prop geometries instead of merely hiding them — GPU memory returns toward baseline instead of accumulating every visited theatre.',
+    'The allied carrier and staged task-force pools park their GPU buffers on sorties that cannot show them (land-based or non-staged missions) and re-upload automatically when a carrier mission launches.',
+    'Sortie-scoped audio: decoded radio clips are released when returning to Standby or changing airframe, so PCM RAM does not grow across a session.',
+    'CI now guards memory: the smoke suite settles GPU texture/geometry counts, tours AIR_SUPERIORITY -> NAVAL_BATTLE -> CANYON_RUN -> back to Standby, and fails if either drifts more than 10% over its baseline.'
+  ] },
   { version: 'v1.2.67', title: 'SCALABLE AIRCRAFT PIPELINE & ZERO-ALLOC COMBAT', bullets: [
     'Aircraft data now lives in assets/aircraft/catalog.json (hero/LOD1 GLBs, cockpit family, sound pack, aero), merged over embedded defaults at boot; unknown or removed saved airframes still land safely on the F-22A.',
     'AI fleet is keyed by aircraft type (Map<aircraftId, …>): distant bandits render on a baked LOD1 mesh — one merged geometry and one material, a single draw call per type — while near or wing-severed bandits keep the full severable hero parts. LOD1 bakes come from scripts/prep_aircraft_lod.py (meshopt-compressed; tris cut roughly in half, meshoptimizer attribute locks floor the F-15 near 19k).',
