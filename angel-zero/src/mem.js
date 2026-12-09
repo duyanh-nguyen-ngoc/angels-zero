@@ -15,28 +15,31 @@ function zeroCanvas(img) {
   }
 }
 
-export function disposeTexture(tex) {
+export function disposeTexture(tex, zero = true) {
   if (!tex || !tex.isTexture) return;
   tex.dispose();
-  zeroCanvas(tex.image);
+  // zero=false for parked-but-remounted objects (carrier/staged pools): the
+  // CPU bitmap must survive so the next render can re-upload it; zeroing a
+  // CanvasTexture that renders again raises texSubImage2D errors forever.
+  if (zero) zeroCanvas(tex.image);
 }
 
 // Dispose every texture referenced by a material (or material array), then
 // the material(s) themselves. Uniform textures on ShaderMaterials are
 // covered too.
-export function disposeMaterialTextures(mat) {
+export function disposeMaterialTextures(mat, zero = true) {
   if (!mat) return;
   const mats = Array.isArray(mat) ? mat : [mat];
   for (const m of mats) {
     if (!m) continue;
     for (const k in m) {
       const v = m[k];
-      if (v && v.isTexture) disposeTexture(v);
+      if (v && v.isTexture) disposeTexture(v, zero);
     }
     if (m.uniforms) {
       for (const k in m.uniforms) {
         const u = m.uniforms[k];
-        if (u && u.value && u.value.isTexture) disposeTexture(u.value);
+        if (u && u.value && u.value.isTexture) disposeTexture(u.value, zero);
       }
     }
     if (m.dispose) m.dispose();
@@ -48,11 +51,12 @@ export function disposeObject3D(root, opts) {
   if (root.isBufferGeometry) { root.dispose(); return; }
   if (!root.traverse) return;
   const killMats = !opts || opts.materials !== false;
+  const zero = !opts || opts.zeroCanvas !== false;
   root.traverse(o => {
     if (o.geometry) o.geometry.dispose();
     // materials:false => shared materials (and their textures) stay alive;
     // only the per-object geometries above are freed.
-    if (killMats && o.material) disposeMaterialTextures(o.material);
+    if (killMats && o.material) disposeMaterialTextures(o.material, zero);
     if (o.isRenderTarget) o.dispose();
   });
 }
