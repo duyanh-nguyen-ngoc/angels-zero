@@ -2624,6 +2624,7 @@ async function startSortie() {
   // across mid-session switches is preserved exactly as before.
   const keepT0 = sortie.active ? sortie.t0 : null;
   sortie.active = false;
+  combatSys.resetMission();                                 // v1.2.68: freeze hostiles while the pack streams in — no deaths mid-load
   audio.init();                                       // headless / replay paths skip launchSortie()
   if (!(DEBUG && Q.has('bgmtrack'))) audio.setAuto(true);
   const hintEl = document.getElementById('menuHint');
