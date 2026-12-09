@@ -1794,7 +1794,7 @@ export function createVFX(THREE, env) {
   // Sea mode: the deck fills the whole band, with feathered sky windows (list set below).
   const deckWin = { k: 0, list: [] };
   let cloudSea = false;
-  const NEAR0 = 40, NEAR1 = 180;
+  const NEAR0 = 30, NEAR1 = 260;
   const sunCol = new THREE.Color(1, 1, 1), _sunScratch = new THREE.Color();
   let sunK = 1;
 
@@ -1869,12 +1869,12 @@ export function createVFX(THREE, env) {
     const s = 0.56 * samp(nR, u, v) + 0.30 * slice3(nG, u * 2.6 + 0.37, v * 2.6 + 0.61, h * 3.8 + deckMorph)
       + 0.14 * (slice3(nG, u * 5.9, v * 5.9, h * 3.4 - deckMorph * 0.7) - 0.5);
     const tRaw = Math.min(1, Math.max(0, 0.65 * samp(nR, u * 1.35 + 0.21, v * 1.35 + 0.73) + 0.35 * samp(nG, u * 2.1, v * 2.1)));
-    const turret = Math.pow(tRaw, 1.85);
-    const lift = deckThr + 0.28 * h * h - 0.24 * turret * ss(0.15, 0.85, h);
+    const turret = Math.pow(tRaw, 1.65);
+    const lift = deckThr + 0.28 * h * h - 0.30 * turret * ss(0.12, 0.88, h);
     const cov = ss(lift, lift + 0.16, s);
     if (cov <= 0) return 0;
     let d = cov * ss(0, 0.16, h) * ss(1.0, 0.78, h);
-    d -= slice3(nB, u * 8.5, v * 8.5, h * 3.6 + deckMorph * 1.1) * 0.24 * (1 - 0.25 * h);
+    d -= slice3(nB, u * 8.5, v * 8.5, h * 3.6 + deckMorph * 1.1) * 0.28 * (1 - 0.18 * h);
     return Math.min(1, Math.max(0, d * 1.75)) * hole;
   }
   // Pseudo-3-D noise: blend two 2-D slices (hashed offsets) by the fractional depth z.
@@ -1917,12 +1917,12 @@ export function createVFX(THREE, env) {
       // boundaries across the slab = no wavy bands on the underside); JS twin matches.
       float s = 0.56 * NOISE(uv).r + 0.30 * slice3(uv * 2.6 + vec2(0.37, 0.61), h * 3.8 + uMorph).g
         + 0.14 * (slice3(uv * 5.9, h * 3.4 - uMorph * 0.7).g - 0.5);
-      float turret = pow(clamp(0.65 * NOISE(uv * 1.35 + vec2(0.21, 0.73)).r + 0.35 * NOISE(uv * 2.1).g, 0.0, 1.0), 1.85);
-      float lift = uThr + 0.28 * h * h - 0.24 * turret * ssf(0.15, 0.85, h);
+      float turret = pow(clamp(0.65 * NOISE(uv * 1.35 + vec2(0.21, 0.73)).r + 0.35 * NOISE(uv * 2.1).g, 0.0, 1.0), 1.65);
+      float lift = uThr + 0.28 * h * h - 0.30 * turret * ssf(0.12, 0.88, h);
       float cov = ssf(lift, lift + 0.16, s);
       if (cov <= 0.0) return 0.0;
       float d = cov * ssf(0.0, 0.16, h) * ssf(1.0, 0.78, h);
-      d -= slice3(uv * 8.5, h * 3.6 + uMorph * 1.1).b * 0.24 * (1.0 - 0.25 * h);
+      d -= slice3(uv * 8.5, h * 3.6 + uMorph * 1.1).b * 0.28 * (1.0 - 0.18 * h);
       for (int i = 0; i < ${CARVE_N}; i++) {
         if (uCarveMeta[i].x > 0.01) {
           float cd = length(p - uCarvePos[i].xyz);
@@ -1999,7 +1999,7 @@ export function createVFX(THREE, env) {
         float T = 1.0, tHit = -1.0;
         vec3 col = vec3(0.0);
         float cosT = dot(rd, uSun);
-        float phase = mix(hg(cosT, 0.72), hg(cosT, -0.32), 0.34) * 3.8;     // forward silver rim + soft back lobe
+        float phase = mix(hg(cosT, 0.76), hg(cosT, -0.30), 0.30) * 4.0;     // forward silver rim + soft back lobe
         vec3 sunL = uSun.y > -0.05 ? uSun : vec3(0.0, 1.0, 0.0);
         for (int i = 0; i < STEPS_MAX; i++) {
           if (i >= steps) break;
@@ -2018,12 +2018,13 @@ export function createVFX(THREE, env) {
               gLod = lodV + 2.4;
               od += deckDensity(p + sunL * 540.0) * 460.0;
               gLod = lodV;
-              float beer = exp(-od * 0.0068);
-              float powder = 1.0 - exp(-od * 0.018);
-              Tl = beer * mix(1.0, 0.45 + 1.15 * powder, 0.55);
+              float beer1 = exp(-od * 0.0072);
+              float beer2 = exp(-od * 0.0019) * 0.32;
+              float powder = 1.0 - exp(-od * 0.022);
+              Tl = max(beer1, beer2) * mix(1.0, 0.42 + 1.18 * powder, 0.58);
             }
             float h = clamp((p.y - y0) / (y1 - y0), 0.0, 1.0);
-            vec3 amb = mix(uBelly * 0.78, uTop * 1.05, smoothstep(0.05, 0.82, h));   // brighter, airier bellies
+            vec3 amb = mix(uBelly * vec3(0.72, 0.78, 0.92), uTop * 1.06, smoothstep(0.06, 0.84, h));   // slate-indigo crevices, creamy tops
             vec3 S = amb * 0.56 + uSunCol * Tl * (0.48 + phase) * 1.08 + vec3(0.75, 0.8, 1.0) * uFlash * 0.6;
             float a = 1.0 - exp(-d * 0.0048 * stepL);                      // Beer-Lambert extinction (softer, less muddy)
             col += T * a * S;
@@ -2130,7 +2131,7 @@ export function createVFX(THREE, env) {
       if (Math.hypot(x - ARENA.x, z - ARENA.z) > ARENA.r) continue;
       const W = 1400 + sr() * 1800;
       const tower = (sea.length % 3) === 0;
-      const H = tower ? 720 + sr() * 520 : Math.min(680, Math.max(380, W / (3 + sr() * 2)));   // ~30% tall cumulus turrets
+      const H = tower ? 880 + sr() * 640 : Math.min(680, Math.max(380, W / (3 + sr() * 2)));   // towering cumulus turrets
       const D = W * (0.5 + sr() * 0.35);
       if (SEA_WINDOWS.some(w => Math.hypot(x - w.x, z - w.z) < w.r + W * 0.5)) continue;
       if (sea.some(b => Math.hypot(b.x - x, b.z - z) < (b.W + W) * 0.28)) continue;   // overlap, but no stacking
@@ -2293,7 +2294,7 @@ export function createVFX(THREE, env) {
         vec3 n = normalize(vec3(vQ * 0.78 + lobeN, sqrt(1.0 - r2) + 0.32));
         float wrap = smoothstep(-0.35, 0.95, dot(n, uSunV));              // crisp sunlit-vs-shadowed lobes
         float bankShade = mix(0.32, 1.08, smoothstep(0.04, 0.86, vH));    // bellies sit in the bank's own shadow
-        vec3 amb = mix(uBelly * 0.68, uTop * 0.96, smoothstep(0.0, 0.88, vH)) * mix(0.68, 1.06, crevice);
+        vec3 amb = mix(uBelly * vec3(0.70, 0.76, 0.90), uTop * 0.96, smoothstep(0.0, 0.88, vH)) * mix(0.60, 1.10, crevice);
         vec3 sun = uSunCol * wrap * bankShade * mix(0.75, 1.12, crevice);
         // Henyey-Greenstein silver lining on thin edges when looking toward the sun.
         float cosT = dot(normalize(vView), uSunV);
@@ -2683,7 +2684,7 @@ export function createVFX(THREE, env) {
       const cam = camera.position, halfB = VAPOR_BOX * 0.5;
       vaporGeo.instanceCount = vaporMax;
       vaporCloudMat.uniforms.uCol.value.copy(cloudMat.uniforms.uTop.value).lerp(cloudMat.uniforms.uBelly.value, 0.35);
-      vaporCloudMat.uniforms.uOp.value = 0.28 * smooth(inCloud, 0.12, 0.45);
+      vaporCloudMat.uniforms.uOp.value = 0.38 * smooth(inCloud, 0.08, 0.42);
       for (let i = 0; i < vaporMax; i++) {
         let x = vaporPts[i * 3], y = vaporPts[i * 3 + 1], z = vaporPts[i * 3 + 2];
         x = ((x - cam.x) % VAPOR_BOX + VAPOR_BOX * 1.5) % VAPOR_BOX - halfB + cam.x;

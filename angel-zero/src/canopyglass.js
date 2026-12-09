@@ -224,10 +224,11 @@ export function createCanopyGlass(THREE, env) {
           vec3 lens = mix(uHor, uSky, 0.32) * (0.95 + 0.35 * (1.0 - dist)) * uGain;
           lens += vec3(0.05, 1.0, 0.42) * hudZone * 0.14 * uHud;
           float rim = smoothstep(0.52, 0.96, dist);
-          vec3 dropC = mix(lens, lens * 0.28, rim);
+          float wetBoost = 1.0 + 0.65 * smoothstep(0.15, 0.6, uRain);   // v1.3.1 sunlit cloud-breakout pop
+          vec3 dropC = mix(lens, lens * mix(0.28, 0.15, smoothstep(0.15, 0.6, uRain)), rim);
           float spark = pow(max(dot(reflect(-V, N), L), 0.0), 28.0) * sunUp;
           float flashGlint = uFlash * 0.85 * (1.0 - rim);
-          dropC += uSunCol * (0.28 * smoothstep(0.45, 0.12, dist) + 1.35 * spark * (1.0 - rim)) + vec3(0.82, 0.90, 1.0) * flashGlint;
+          dropC += uSunCol * (0.28 * smoothstep(0.45, 0.12, dist) + 1.35 * spark * (1.0 - rim)) * wetBoost + vec3(0.82, 0.90, 1.0) * flashGlint;
           float dA = m * (0.42 + 0.32 * rim);
           col = col * (1.0 - dA) + dropC * dA;
           alpha = alpha + dA * (1.0 - alpha);
