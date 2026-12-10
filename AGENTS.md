@@ -26,6 +26,8 @@ Canonical instructions for human & AI contributors working in `d:\tech`. Keep th
    - Never rewrite source files with PowerShell `Get-Content` / `Set-Content` (it corrupts UTF-8 em dashes).
    - Never mention "Ace Combat" anywhere in code, comments, UI, or commit messages.
    - Never commit `docs/context/`, `scratch/`, or `*.log`.
+5. **Incremental `// @ts-check` (opt-in):** `jsconfig.json` keeps `"checkJs": false`. Any contributor modifying an existing `angel-zero/src/*.js` file, or creating a new module there, must enable `// @ts-check` at the top of the file and resolve its type errors (`npm.cmd run typecheck` exits 0) before merging.
+6. **Hygiene Gate (`angel-zero/scripts/hygiene_check.mjs`):** every 3D `THREE.ShaderMaterial` must carry all 4 `logdepthbuf` chunks (only explicitly allow-listed 2D screen-space shaders exempted), and the God-files `angel-zero/index.html` / `angel-zero/src/combat.js` are ratchet-capped via `MAX_LINES` with zero slack — extract a module under `angel-zero/src/` instead of growing them, and lower the cap whenever lines are removed.
 
 ## Verification Before Merging
 ```powershell
