@@ -3,6 +3,12 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.4.0', title: 'MANHATTAN OSM SKYLINE DUEL', bullets: [
+    'Added new Ace Duel mission SKYLINE_DUEL over a pre-baked 118 KB real-OSM Lower & Midtown Manhattan 8x8 km binary city pack (assets/cities/manhattan_osm.bin).',
+    'Rendered the Manhattan skyline in <= 18 draw calls using 4x4 merged skyscraper chunks, procedural 512x512 glass/concrete window atlas, instanced red rooftop beacons, and Hudson/East River ground with clean theatre unmount disposal (src/city_renderer.js, src/theatres/manhattan.js).',
+    'Added zero-allocation 64x64 spatial-hash building collisions (fatal head-on impact vs. shallow wing-scrape deflection), radar/seeker LOS occlusion, missile building impact raycasts (src/city_collider.js), and 3-ray Ace skyscraper weaving (src/urban_ai.js).',
+    'Expanded the fast node:test unit suite to 45 tests including boundary and NaN-invariant coverage for flight.js and world.js.'
+  ] },
   { version: 'v1.3.2', title: 'LAZY PATCH NOTES, 70% SMALLER F-15C LOD1, MODULAR UI/NAVAL & HYGIENE RATCHET', bullets: [
     'Split src/patchnotes.js (-96.7 KB) into an on-demand lazy chunk loaded only when opening Patch Notes, keeping a tiny src/version.js boot constant with automated sync checks.',
     'Re-baked AI LOD1 airframes with 0.04 simplify-error and 256 px WebP textures: f15c_lod1.glb dropped from 1.14 MB to 0.34 MB (-70%) and f22a_lod1.glb from 0.27 MB to 0.11 MB (-59%).',
