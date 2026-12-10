@@ -14,6 +14,7 @@ import { createAceBFM } from './ace_bfm.js?v=62f3462e';
 import { DIFFICULTY_PRESETS } from './difficulty.js?v=99f3cb09';
 import { SPW } from './loadout.js?v=7ca34302';
 import { missionConfig } from './missions.js?v=85df9de9';
+import { createCombatNaval } from './combat_naval.js?v=c42c50ce';
 import { disposeObject3D } from './mem.js?v=7e7000b7';
 import { gorgeCentreX, gorgeSlope, gorgeHeading, gorgeDist, GORGE_GATE_Z, GORGE_GATE_N, GORGE_FLOOR_Y, GORGE_RIM_Y,
   GORGE_CRATER_Z, GORGE_CRATER_R, GORGE_CRATER_WALL_Y, GORGE_FORT, GORGE_ARC_M, GORGE_SPAWN_Z, GORGE_Z0, GORGE_RAMP_W, CEIL_M,
@@ -2792,37 +2793,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     return Math.atan2(Math.sin(a), Math.cos(a));
   }
   // --- staged missions (NAVAL_BATTLE / CANYON_RUN / ACE_DUEL) ---
-  const stagedShips = [];                                  // reusable surface actors, created once
-  function stagedShip(kind, idx) {
-    while (stagedShips.length <= idx) {
-      const t = destroyerShip();
-      Object.assign(t, { staged: true, fleet: true, alive: false, stagePos: new THREE.Vector3(),
-        pos: new THREE.Vector3(), vel: new THREE.Vector3(), fwd: new THREE.Vector3(0, 0, 1),
-        quat: t.g.quaternion, ciwsT: 0, ciwsAcc: 0, flakCD: 0, samCD: 0, secondaries: null, secT: 0,
-        sub: { on: false, hp: SUB_HP, off: new THREE.Vector3(), lastGunT: 0 }, aaOff: false,
-        salvo: { st: 'IDLE', t: FLAG_SALVO_MIN + rand() * (FLAG_SALVO_MAX - FLAG_SALVO_MIN), fire: 0, fireT: 0 } });
-      t.wake = makeWake(t); t.g.add(t.wake); t.g.visible = false;
-      scene.add(t.g); surface.push(t); taskForce.push(t); stagedShips.push(t);
-      if (SUB_TGT[stagedShips.length - 1]) SUB_TGT[stagedShips.length - 1].ship = t;
-    }
-    const t = stagedShips[idx];
-    t.kind = kind; t.label = kind + ' ' + (idx + 1); t.id = 'S' + idx;
-    t.hpMax = t.hp = SHIP_HP[kind] || 3;
-    t.g.scale.setScalar(SHIP_SCALE[kind] || 1);
-    t.samMount = kind === 'CG' || kind === 'CV_FLAG';
-    if (kind === 'CV_FLAG') missionUpdate('flagship');
-    const o = SUB_OFF[kind];
-    t.sub.on = !!o; t.sub.hp = SUB_HP; t.aaOff = false;
-    if (o) t.sub.off.set(o[0], o[1], o[2]);
-    t.salvo.st = 'IDLE'; t.salvo.t = FLAG_SALVO_MIN + rand() * (FLAG_SALVO_MAX - FLAG_SALVO_MIN);
-    t.salvo.fire = 0; t.salvo.fireT = 0;
-    return t;
-  }
-  const stagedMission = () => !!(C.mcfg && C.mcfg.stages && C.mcfg.stages.length && C.mode !== 'FURBALL');
   function gunsOnly() { return !!(C.mcfg && C.mcfg.gunsOnly); }
-  function clearStagedShips() {
-    for (const t of stagedShips) { t.alive = false; t.g.visible = false; }
-  }
   function spawnStage(i) {
     const st = C.mcfg.stages && C.mcfg.stages[i];
     if (!st) return;
@@ -4614,29 +4585,6 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     for (const [x, z] of [[-11, -2], [11, -4]]) { const s = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.0, 5.2), olive); s.position.set(x, 1.8, z); g.add(s); }
     return { g, spin: dish, mats, r: 18, kind: 'SAM SITE', hp: 50 };
   }
-  function buildDestroyer() {
-    const g = new THREE.Group();
-    const hullM = surfMat(0x5d666e, 0.7, 0.35), deckM = surfMat(0x3e4449, 0.85, 0.2), supM = surfMat(0x7b848b, 0.65, 0.3), darkM = surfMat(0x24282b, 0.6, 0.5);
-    const mats = [hullM, deckM, supM, darkM];
-    const L = 142, B = 16;
-    const sh = new THREE.Shape();
-    // Top-view outline, pointed bow at shape +y (-> world -Z after the -90 deg X rotation).
-    sh.moveTo(0, L / 2); sh.quadraticCurveTo(B * 0.55, L * 0.18, B / 2, -L * 0.1); sh.lineTo(B / 2 - 0.6, -L / 2); sh.lineTo(-B / 2 + 0.6, -L / 2);
-    sh.lineTo(-B / 2, -L * 0.1); sh.quadraticCurveTo(-B * 0.55, L * 0.18, 0, L / 2);
-    const hull = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 9, bevelEnabled: false }), hullM);
-    hull.rotation.x = -Math.PI / 2; hull.position.y = -5; g.add(hull);                     // shape y -> world -z, extrusion -> up
-    const deck = new THREE.Mesh(new THREE.ShapeGeometry(sh), deckM); deck.rotation.x = -Math.PI / 2; deck.position.y = 4.05; g.add(deck);
-    const box = (w, h, d, x, y, z, m = supM) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); g.add(b); return b; };
-    box(11, 7, 22, 0, 7.5, -12); box(8, 5, 12, 0, 13.5, -14); box(9, 6, 26, 0, 7, 22);               // bridge + aft superstructure
-    const funnel = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.8, 8, 12), darkM); funnel.position.set(0, 12, 6); g.add(funnel);
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.7, 18, 8), darkM); mast.position.set(0, 24, -12); g.add(mast);
-    const spin = new THREE.Group(); spin.position.set(0, 31, -12); g.add(spin);
-    spin.add(new THREE.Mesh(new THREE.BoxGeometry(7, 1.2, 0.5), darkM));
-    const turret = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.8, 2.6, 14), supM); turret.position.set(0, 5.6, -44); g.add(turret);
-    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 7, 8), darkM); barrel.rotation.x = Math.PI / 2 - 0.15; barrel.position.set(0, 6.2, -48); g.add(barrel);
-    box(5, 1.6, 7, 0, 4.9, -30, darkM);                                                                // VLS cells
-    return { g, spin, mats, r: 46, kind: 'DESTROYER', hp: 100, ship: true };
-  }
   // Jammer bunker geometry is built ONCE and shared by all four sites. Materials are
   // per-site (destroySurface darkens t.mats on death), so one kill cannot black out the rest.
   const STRIKE_GEO = {
@@ -4803,8 +4751,8 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
       t.smokeClaimed = true;
       if (env.onSmoke) env.onSmoke(t.pos, 1);
     }
-    if (t.fleet) fleetProvoked = true;
-    if (t.fleet && !fleetHitSaid && n >= 20) { fleetHitSaid = true; if (env.onRadio) env.onRadio('FLEET_HIT'); }
+    if (t.fleet) naval.fleetState.provoked = true;
+    if (t.fleet && !naval.fleetState.hitSaid && n >= 20) { naval.fleetState.hitSaid = true; if (env.onRadio) env.onRadio('FLEET_HIT'); }
     if (t.hp <= 0) destroySurface(t);
   }
   function updateSurface(dt) {
@@ -4926,22 +4874,28 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
   // and a list / settle when sunk. Defences (no fire while the player is in the
   // low-alt / base safe zone, or terrain-masked): CIWS tracer streams < 2.4 km, AAA
   // flak bursts < 4.8 km, shipborne SAMs < 7.5 km (max 2 in the air).
-  const taskForce = [];
-  const lockList = [];
-  const FLEET_SPEED = 13, FLEET_A = 3500, FLEET_B = 1000, WAKE_L = 760;
-  const SLOTS = [{ kind: 'CVN', along: 0, lat: 0 }, { kind: 'DDG', along: 950, lat: 0 }, { kind: 'DDG', along: -700, lat: -760 }, { kind: 'DDG', along: -700, lat: 760 }];
+const lockList = [];
   const SAM_Q = { turn: SAM_G * D2R, fov: 110 * D2R, N: 3.5, noise: 0.12, tag: 'SAM' };
   const SAM_BRUTAL_Q = { turn: SAM_BRUTAL_G * D2R, fov: 120 * D2R, N: 4.0, noise: 0.08, tag: 'SAM' };
-  let fleetTh = 0, fleetClock = 0, fleetSpotted = false, fleetHitSaid = false;
-  const _fu = new THREE.Vector3(), _fn = new THREE.Vector3(), _fp = new THREE.Vector3(), _ft = new THREE.Vector3(), _flat = new THREE.Vector3();
   const _da = new THREE.Vector3(), _db = new THREE.Vector3(), _dv = new THREE.Vector3();
-  const occluded = (a, b) => !!(env.isTerrainOccluded && env.isTerrainOccluded(a, b));
-
-  function fleetCenter(out) {
-    const L = env.fleetLane;
-    return L ? out.copy(L.a).add(L.b).multiplyScalar(0.5) : out.set(-6000, 0, 3000);
-  }
-  function fleetAlive() { return taskForce.some(t => t.alive); }
+  const _fp = new THREE.Vector3(), _ft = new THREE.Vector3();
+  // Naval fleet/carrier/wake/CIWS extracted to src/combat_naval.js (v1.3.2 Wave 3B);
+  // destructured back so every call site and export below stays identical.
+  const naval = createCombatNaval({
+    THREE, C, S, scene, env,
+    getSurface: () => surface, getDiff: () => DIFF, getSubTgt: () => SUB_TGT,
+    surfMat, rand, fire, spo, enemyTracers, missionUpdate, applyShipWaves,
+    SHIP_HP, SHIP_SCALE, SUB_HP, SUB_OFF, FLAG_SALVO_MIN, FLAG_SALVO_MAX, CAT_JBD_UP,
+    CAT_BOW, CAT_WAIST, CAT_JBD_DZ, CARRIER_LEN, CARRIER_DECK_Y, DECK_HALF_W, DECK_HALF_L,
+    mergeGeometries, disposeObject3D,
+  });
+  const { taskForce, stagedShips, fleetCenter, fleetAlive, stagedMission, fleetWeaponsFree,
+    occluded, mountWorld, stagedShip,
+    clearStagedShips, spawnFleet, placeFleet, updateShipCiws, buildAlliedCarrier,
+    mountJbd, updateJbd, allyCollision, placeCarrier, updateAlly,
+    placeAllyLights, fastBounds, parkCarrierGpu, parkStagedGpu,
+    fillWakeShips, forEachShipRoot,
+    _allyScratch, _lpLocal, _allyInvQ, _allyBox, _allySize, _allyCenter, _ray, _rayDown, _rayOrigin, _fbBox } = naval;
   // Every enemy the radar / seekers may track: bandits + live task-force ships + drones.
   function lockables() {
     lockList.length = 0;
@@ -4952,77 +4906,6 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     return lockList;
   }
 
-  // Merge every static mesh of a ship group into one mesh per material (keeps `keep` subtrees live).
-  function mergeStatic(g, keep = []) {
-    g.updateMatrixWorld(true);
-    const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), byMat = new Map(), drop = [], m4 = new THREE.Matrix4();
-    g.traverse(o => {
-      if (!o.isMesh) return;
-      for (let p = o; p && p !== g; p = p.parent) if (keep.includes(p)) return;
-      const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-      geo.applyMatrix4(m4.multiplyMatrices(inv, o.matrixWorld));
-      for (const k of Object.keys(geo.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') geo.deleteAttribute(k);
-      if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
-      geo.clearGroups();
-      if (!byMat.has(o.material)) byMat.set(o.material, []);
-      byMat.get(o.material).push(geo);
-      drop.push(o);
-    });
-    for (const o of drop) o.parent.remove(o);
-    for (const [m, list] of byMat) g.add(new THREE.Mesh(mergeGeometries(list), m));
-  }
-
-  function buildCarrier() {
-    const g = new THREE.Group();
-    const hullM = surfMat(0x59626a, 0.72, 0.3), deckM = surfMat(0x2c3034, 0.92, 0.08), supM = surfMat(0x737c84, 0.65, 0.3),
-      darkM = surfMat(0x1d2124, 0.6, 0.5), lineM = surfMat(0xe6e4da, 0.8, 0.05), yelM = surfMat(0xd2ac36, 0.7, 0.1), jetM = surfMat(0x6a7178, 0.55, 0.45);
-    const mats = [hullM, deckM, supM, darkM, lineM, yelM, jetM];
-    const L = 300, B = 40, DECK = 16;
-    const sh = new THREE.Shape();                               // top outline: flared bow (+y -> world -Z), square transom
-    sh.moveTo(0, L / 2); sh.quadraticCurveTo(B * 0.5, L * 0.32, B / 2, L * 0.05); sh.lineTo(B / 2, -L / 2); sh.lineTo(-B / 2, -L / 2);
-    sh.lineTo(-B / 2, L * 0.05); sh.quadraticCurveTo(-B * 0.5, L * 0.32, 0, L / 2);
-    const hull = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: DECK + 8, bevelEnabled: false }), hullM);
-    hull.rotation.x = -Math.PI / 2; hull.position.y = -8; g.add(hull);
-    const box = (w, h, d, x, y, z, m, ry = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.rotation.y = ry; g.add(b); return b; };
-    // Flight deck: main deck + 9 deg angled landing deck sponson to port.
-    box(64, 1.4, 318, 3, DECK + 0.7, -4, deckM);
-    box(34, 1.4, 205, -27, DECK + 0.7, 30, deckM, 0.157);
-    // Deck markings: angled-deck centreline + edge lines, bow catapult tracks, foul lines.
-    for (let k = 0; k < 14; k++) box(1.2, 0.2, 7, -27 + Math.sin(0.157) * (-80 + k * 14), DECK + 1.5, 30 + Math.cos(0.157) * (-80 + k * 14), lineM, 0.157);
-    for (const s of [-1, 1]) box(0.8, 0.2, 200, -27 + s * 16 * Math.cos(0.157), DECK + 1.5, 30 - s * 16 * Math.sin(0.157), lineM, 0.157);
-    for (const x of [-8, 8]) box(0.7, 0.2, 90, x, DECK + 1.5, -110, darkM);
-    box(60, 0.2, 0.8, 3, DECK + 1.5, -60, yelM); box(0.8, 0.2, 260, 18, DECK + 1.5, 0, yelM);
-    // Deck-edge elevators.
-    box(18, 1.0, 22, 32, DECK + 0.4, -20, darkM); box(18, 1.0, 22, 32, DECK + 0.4, 50, darkM); box(18, 1.0, 22, -36, DECK + 0.4, 95, darkM);
-    // Island superstructure (starboard) + mast; the radar stays live (turns).
-    box(11, 20, 40, 27, DECK + 10, 40, supM); box(9, 9, 26, 27, DECK + 24.5, 42, supM); box(9.2, 2.2, 10, 27, DECK + 21, 26, darkM);
-    for (const z of [32, 52]) box(0.6, 6, 8, 21.5, DECK + 24, z, darkM);
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.9, 16, 8), darkM); mast.position.set(27, DECK + 37, 44); g.add(mast);
-    const spin = new THREE.Group(); spin.position.set(27, DECK + 46, 44); g.add(spin);
-    spin.add(new THREE.Mesh(new THREE.BoxGeometry(9, 1.4, 0.6), darkM));
-    // Parked strike fighters (fuselage + wing + fins).
-    for (let k = 0; k < 7; k++) {
-      const x = 22 - (k % 2) * 9, z = 95 + k * 13;
-      box(2.6, 2.0, 16, x, DECK + 2.4, z, jetM, -0.5); box(11, 0.4, 5, x, DECK + 2.2, z + 1.5, jetM, -0.5); box(0.4, 2.6, 3.4, x, DECK + 4.2, z + 6, jetM, -0.5);
-    }
-    // CIWS domes on sponsons at the four corners + Sea Sparrow launcher boxes.
-    const ciws = [], sams = [];
-    for (const [x, z] of [[-31, -128], [31, -128], [-31, 132], [31, 132]]) {
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.4, 3, 12), supM); base.position.set(x, DECK + 1.5, z); g.add(base);
-      const dome = new THREE.Mesh(new THREE.SphereGeometry(1.8, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), lineM); dome.position.set(x, DECK + 3, z); g.add(dome);
-      ciws.push(new THREE.Vector3(x, DECK + 4, z));
-    }
-    for (const [x, z] of [[-30, -100], [30, 118]]) { box(4, 3, 6, x, DECK + 2, z, supM); sams.push(new THREE.Vector3(x, DECK + 5, z)); }
-    mergeStatic(g, [spin]);
-    return { g, spin, mats, r: 150, kind: 'CARRIER', type: 'CVN', hp: 420, ship: true, fleet: true, len: L, beam: B, aimH: DECK, sinkMax: 26,
-      ciws, sams, smokeAt: new THREE.Vector3(27, DECK + 30, 42) };
-  }
-  function destroyerShip() {
-    const t = buildDestroyer();
-    mergeStatic(t.g, [t.spin]);
-    return Object.assign(t, { type: 'DDG', hp: 170, fleet: true, len: 142, beam: 16, aimH: 6, sinkMax: 14,
-      ciws: [new THREE.Vector3(0, 14, 30)], sams: [new THREE.Vector3(0, 7, -30)], smokeAt: new THREE.Vector3(0, 16, 6) });
-  }
   // Friendly CVN: same carrier geometry, but never a surface target / emitter.
   // Procedural ship is the default; the detailed GLB swaps in asynchronously later.
   const RETURN_Z = 8000, RETURN_CD = 25;
@@ -5065,85 +4948,6 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     }
   }
   let lastReturn = -1e9, prevReturnZ = S.position.z;
-  const _allyScratch = new THREE.Vector3(), _lpLocal = new THREE.Vector3(), _allyInvQ = new THREE.Quaternion();
-  const _allyBox = new THREE.Box3(), _allySize = new THREE.Vector3(), _allyCenter = new THREE.Vector3();
-  const _ray = new THREE.Raycaster(), _rayDown = new THREE.Vector3(0, -1, 0), _rayOrigin = new THREE.Vector3();
-  const _fbBox = new THREE.Box3();
-  function fastBounds(obj, out) {
-    out.makeEmpty();
-    obj.traverse(o => {
-      if (!o.isMesh || !o.geometry || !o.geometry.boundingBox) return;
-      _fbBox.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
-      out.union(_fbBox);
-    });
-    return out;
-  }
-  const _deckLightGeo = new THREE.SphereGeometry(0.65, 6, 4);
-  const _deckLightMat = new THREE.MeshBasicMaterial({ color: 0xfff0b0, toneMapped: false, fog: false });
-  const deckLightMesh = new THREE.InstancedMesh(_deckLightGeo, _deckLightMat, 32);
-  deckLightMesh.renderOrder = 6; deckLightMesh.frustumCulled = false;
-  const _dlM = new THREE.Matrix4(), _dlP = new THREE.Vector3(), _dlQ = new THREE.Quaternion(), _dlS = new THREE.Vector3(1, 1, 1);
-  function placeAllyLights(g, scale, localDeckY) {
-    const n = Math.min(16, Math.floor((CARRIER_LEN - 20) / 30));
-    for (let i = 0; i < n * 2; i++) {
-      const sp = i % 2 ? 1 : -1, zi = (Math.floor(i / 2) - (n - 1) / 2) * 30;
-      _dlP.set(sp * (DECK_HALF_W - 1) / scale, localDeckY + 0.3 / scale, zi / scale);
-      deckLightMesh.setMatrixAt(i, _dlM.compose(_dlP, _dlQ, _dlS));
-    }
-    deckLightMesh.count = n * 2;
-    deckLightMesh.instanceMatrix.needsUpdate = true;
-    g.add(deckLightMesh);
-  }
-  function buildAlliedCarrier() {
-    const t = buildCarrier();
-    mergeStatic(t.g, [t.spin]);
-    t.g.name = 'CVN-ALLY';
-    const R = env.runway || { x: 900, z1: 1600 };
-    const startZ = R.z1 + 3000;
-    t.g.position.set(R.x, 0, startZ);
-    t.g.rotation.y = 0;                                   // bow / forward = local -Z = north
-    scene.add(t.g);
-    const pos = t.g.position, fwd = new THREE.Vector3(0, 0, -1), vel = new THREE.Vector3(0, 0, -4.1);
-    placeAllyLights(t.g, 1, t.aimH);
-    C.ally = { g: t.g, root: t.g, fwd, pos, vel, deckY: t.aimH, len: t.len, beam: t.beam,
-      spin: t.spin, startZ, ciws: t.ciws, sams: t.sams, glb: false, island: null, yaw0: 0, deckLocalY: t.aimH,
-      deckYLocal: { bow0: t.aimH, bow1: t.aimH, waist0: t.aimH, jbd: t.aimH, trap: t.aimH } };
-    C.ally.glbMounted = false;                             // visibility has a single writer: stepAlly
-    const cp = C.missionCarrier;
-    if (cp) { pos.set(cp.pos[0], cp.pos[1], cp.pos[2]); C.ally.startZ = cp.pos[2]; }
-    // Jet blast deflectors: one hinged plate per bow track, built once and never disposed.
-    const jbdGeo = new THREE.BoxGeometry(11, 0.25, 4.5);
-    jbdGeo.translate(0, 0, 2.25);                       // pivot on the deck-hinge edge
-    const jbdMat = new THREE.MeshStandardMaterial({ color: 0x4a4d51, roughness: 0.9, metalness: 0.15 });
-    C.ally.jbd = [];
-    for (const trk of [CAT_BOW[0], CAT_BOW[1], CAT_WAIST[0]]) {
-      const j = new THREE.Mesh(jbdGeo, jbdMat);
-      j.position.set(trk.x, C.ally.deckY - pos.y, trk.z + CAT_JBD_DZ);
-      j.rotation.x = 0;
-      t.g.add(j); C.ally.jbd.push(j);
-    }
-    mountJbd(C.ally);
-    return C.ally;
-  }
-  // The GLB swap replaces the carrier group; re-parent the shared JBD plates to it.
-  function mountJbd(a) {
-    if (!a || !a.jbd) return;
-    const sc = a.g.scale.x || 1, inv = 1 / sc;
-    const trks = [CAT_BOW[0], CAT_BOW[1], CAT_WAIST[0]];
-    const deck = (a.deckYLocal && a.deckYLocal.jbd) || (a.deckY - a.pos.y);
-    for (let i = 0; i < a.jbd.length; i++) {
-      const j = a.jbd[i], trk = trks[i];
-      j.visible = true; j.scale.setScalar(inv);
-      j.position.set(trk.x * inv, deck * inv, (trk.z + CAT_JBD_DZ) * inv);
-      a.g.add(j);
-    }
-  }
-  // Damped JBD fold. `up` raises the plate during the catapult hold / stroke.
-  function updateJbd(a, up, dt) {
-    if (!a || !a.jbd) return;
-    const target = up ? CAT_JBD_UP : 0;
-    for (const j of a.jbd) j.rotation.x += (target - j.rotation.x) * Math.min(1, dt * 4);
-  }
   // Return Line: twenty-one cyan pylons every kilometre across the southern edge.
   // Always in the scene so gpuWarm compiles the material, opacity pulses in update().
   const returnGeo = new THREE.CylinderGeometry(3, 3, 650, 8, 1, true);
@@ -5294,20 +5098,6 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
   }
   // Two local-space hitboxes. No volume above the deck except the island, so the
   // landing lane over the angled deck and centreline stays clear.
-  function allyCollision() {
-    const a = C.ally;
-    if (!a || C.carrierVisible === false) return false;
-    _lpLocal.copy(S.position).sub(a.pos).applyQuaternion(_allyInvQ.copy(a.root.quaternion).invert());
-    const y = _lpLocal.y;
-    // Gear down / a live carrier state machine means this is a deck surface, not a wall.
-    const onDeck = carrierActive() || S.gear >= 0.9 ||
-      (Math.abs(_lpLocal.x) < 22 && Math.abs(y - CARRIER_DECK_Y) < 5.5 && S.velocity.length() * 1.94384 < 175);
-    if (Math.abs(_lpLocal.x) <= DECK_HALF_W && Math.abs(_lpLocal.z) <= DECK_HALF_L && y < CARRIER_DECK_Y - 2 && !onDeck) return true;
-    const i = a.island;
-    if (i && y >= CARRIER_DECK_Y && y <= i.y1 && _lpLocal.x >= i.x0 && _lpLocal.x <= i.x1 && _lpLocal.z >= i.z0 && _lpLocal.z <= i.z1) return true;
-    return false;
-  }
-  const carrierActive = () => !!(env.isCarrierActive && env.isCarrierActive());
   // Approach gates: one instanced frame mesh, always in scene so gpuWarm compiles it.
   const gateGeo = mergeGeometries([
     new THREE.BoxGeometry(60, 1.5, 1.5).translate(0, 15, 0),
@@ -5355,162 +5145,9 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     gateMat.opacity += (target - gateMat.opacity) * Math.min(1, dt * 3);
   }
   // Anchor the persistent carrier root to a mission's map definition before CATAPULT_HOLD.
-  function placeCarrier(def) {
-    const a = C.ally;
-    if (!a || !def) return null;
-    const root = a.root || a.g;
-    const hdg = def.hdg || 0;
-    root.position.set(def.pos[0], 0, def.pos[2]);          // root pinned to sea level; ignore def.pos[1]
-    root.rotation.y = hdg;                                  // GLB keeps its own fitting orientation
-    if (!a.cullDone) { root.traverse(o => { o.frustumCulled = false; }); a.cullDone = true; } // one-time, GLB root only
-    a.startZ = def.pos[2];
-    a.fwd.set(-Math.sin(hdg), 0, -Math.cos(hdg));
-    a.vel.copy(a.fwd).multiplyScalar(def.spd || 4.1);
-    root.updateMatrixWorld(true);
-    return root;
-  }
-  function updateAlly(dt) {
-    const a = C.ally;
-    if (!a) return;
-    const step = 4.1 * dt;
-    a.pos.addScaledVector(a.fwd, step);
-    const yaw0 = a.yaw0 || 0;
-    // Never flip the ship 180 deg under a jet on the catapult, the wire or an autoland approach.
-    if (C.allyHold) { a.vel.copy(a.fwd).multiplyScalar(4.1); if (a.spin) a.spin.rotation.z += dt * 0.6; return; }
-    if (a.fwd.z < 0 && a.pos.z < a.startZ - 3000) {
-      a.fwd.set(0, 0, 1); a.root.rotation.y = yaw0 + Math.PI;
-    } else if (a.fwd.z > 0 && a.pos.z > a.startZ) {
-      a.fwd.set(0, 0, -1); a.root.rotation.y = yaw0;
-    }
-    a.vel.copy(a.fwd).multiplyScalar(4.1);
-    if (a.spin) a.spin.rotation.z += dt * 0.6;
-  }
-
-  // Wake: Kelvin arms (19.5 deg), bow crest, hull-side foam and a widening turbulent
-  // stern wake whose foam texture is fixed to the water (scrolls with ship speed).
-  const wakeGeoCache = new Map();
-  function makeWake(t) {
-    const W = 2 * (t.beam * 0.6 + 0.354 * WAKE_L + 12), key = t.len + 'x' + t.beam;
-    if (!wakeGeoCache.has(key)) {
-      const geo = new THREE.PlaneGeometry(W, WAKE_L, 1, 1); geo.rotateX(-Math.PI / 2); geo.translate(0, 0, -t.len / 2 + WAKE_L / 2);
-      wakeGeoCache.set(key, geo);
-    }
-    const mat = new THREE.ShaderMaterial({
-      uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uTime: { value: 0 }, uSpeed: { value: FLEET_SPEED }, uLen: { value: t.len },
-        uBeam: { value: t.beam }, uWL: { value: WAKE_L }, uW: { value: W }, uFade: { value: 1 }, uLight: { value: 1 } },
-      vertexShader: `${LOG_V}#include <fog_pars_vertex>
-        varying vec2 vUv;
-        void main() { vUv = uv; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition;
-          #include <logdepthbuf_vertex>
-          #include <fog_vertex>
-        }`,
-      fragmentShader: `${LOG_F}#include <fog_pars_fragment>
-        uniform float uTime, uSpeed, uLen, uBeam, uWL, uW, uFade, uLight;
-        varying vec2 vUv;
-        float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-        float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-          return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y); }
-        void main() {
-          #include <logdepthbuf_fragment>
-          float d = (1.0 - vUv.y) * uWL, x = (vUv.x - 0.5) * uW, ax = abs(x);
-          vec2 q = vec2(x * 0.09, (d - uTime * uSpeed) * 0.05);
-          float n = vn(q * 3.0) * 0.6 + vn(q * 7.3 + 4.1) * 0.4;
-          float arm = uBeam * 0.45 + d * 0.354, armW = 1.5 + d * 0.03;
-          float ka = (ax - arm) / armW, ba = ax / (uBeam * 0.7);
-          float kelvin = exp(-ka * ka) * exp(-d / 380.0) * smoothstep(0.0, 8.0, d);
-          float bow = exp(-ba * ba) * exp(-d / 18.0);
-          float sd = d - uLen, sternW = uBeam * 0.55 + max(sd, 0.0) * 0.045;
-          float sa = ax / sternW, la = (ax - uBeam * 0.55) / 3.0;
-          float stern = smoothstep(-10.0, 15.0, sd) * exp(-sa * sa) * exp(-max(sd, 0.0) / 520.0);
-          float side = (1.0 - smoothstep(0.0, uLen, d)) * exp(-la * la) * 0.6;
-          float foam = (kelvin * (0.55 + 0.6 * n) + bow * 0.9 + stern * (0.45 + 0.75 * n) + side * n) * uFade;
-          float a = clamp(foam, 0.0, 0.92) * (1.0 - smoothstep(uWL * 0.8, uWL, d));
-          if (a < 0.01) discard;
-          gl_FragColor = vec4(vec3(0.9, 0.94, 0.96) * uLight, a);
-          #include <fog_fragment>
-        }`,
-      transparent: true, depthWrite: false, fog: true
-    });
-    const m = new THREE.Mesh(wakeGeoCache.get(key), mat);
-    m.position.y = 0.6; m.renderOrder = 2; m.frustumCulled = false;
-    return m;
-  }
-
   // Legacy task force (AIR_SUPERIORITY / FURBALL). Staged ships (NAVAL_BATTLE) are pooled
   // in stagedShips and must survive here: removing them from the scene left the stage-0
   // DDGs invisible-but-targetable whenever init() ran after configureMission().
-  // v1.2.68 GPU parking: release the GPU buffers of pooled statics the
-  // current mission cannot show (allied carrier on land-based sorties, the
-  // staged task-force pool on non-staged ones). CPU objects stay intact —
-  // three re-uploads on the next render that shows them again. Called from
-  // configureMission only when the mission has no carrier / no stages.
-  // zeroCanvas:false — these remount, so CPU bitmaps must survive for
-  // re-upload (zeroing a live CanvasTexture breaks texSubImage2D forever).
-  function parkCarrierGpu() {
-    const root = C.ally && (C.ally.root || C.ally.g);
-    if (root) disposeObject3D(root, { zeroCanvas: false });
-  }
-  function parkStagedGpu() {
-    for (const t of stagedShips) if (t.g) disposeObject3D(t.g, { zeroCanvas: false });
-  }
-  function disposeShip(t) {
-    t.g.traverse(o => {
-      if (o.geometry && o !== t.wake) o.geometry.dispose();      // wake geometry is shared (wakeGeoCache)
-      if (o.material) { if (Array.isArray(o.material)) for (const m of o.material) m.dispose(); else o.material.dispose(); }
-    });
-  }
-  function spawnFleet() {
-    for (let k = taskForce.length - 1; k >= 0; k--) {
-      const t = taskForce[k];
-      if (t.staged) continue;
-      scene.remove(t.g); disposeShip(t);
-      const i = surface.indexOf(t); if (i >= 0) surface.splice(i, 1);
-      taskForce.splice(k, 1);
-    }
-    if (C.mcfg && C.mcfg.noShips) return;
-    if (stagedMission()) return;                                   // staged missions bring their own ships
-    let d = 0;
-    SLOTS.forEach((sl, i) => {
-      const t = sl.kind === 'CVN' ? buildCarrier() : destroyerShip();
-      Object.assign(t, { slot: sl, alive: true, burn: 0, sink: 0, label: sl.kind === 'CVN' ? 'CVN 1' : 'DDG ' + (++d), id: sl.kind === 'CVN' ? 'CV1' : 'D' + d,
-        pos: new THREE.Vector3(), vel: new THREE.Vector3(), fwd: new THREE.Vector3(0, 0, -1), quat: t.g.quaternion, cloud: 0, hpMax: t.hp,
-        ciwsT: rand() * 2, ciwsAcc: 0, flakCD: 1 + rand() * 2, samCD: 10 + rand() * 8, secondaries: null, secT: 0 });
-      t.wake = makeWake(t); t.g.add(t.wake);
-      scene.add(t.g); taskForce.push(t); surface.push(t);
-    });
-    fleetSpotted = false; fleetHitSaid = false; fleetProvoked = false;
-    placeFleet(0);
-  }
-  // Racetrack (ellipse) along the patrol lane; ships hold their formation slot
-  // relative to the guide's heading.
-  function placeFleet(dt) {
-    const L = env.fleetLane; if (!L) return;
-    fleetCenter(_fp);
-    _fu.copy(L.b).sub(L.a).setY(0).normalize(); _fn.set(-_fu.z, 0, _fu.x);
-    const sp = Math.hypot(FLEET_A * Math.sin(fleetTh), FLEET_B * Math.cos(fleetTh));
-    fleetTh += FLEET_SPEED * dt / Math.max(sp, 1);
-    const c = Math.cos(fleetTh), s = Math.sin(fleetTh);
-    _ft.copy(_fu).multiplyScalar(-FLEET_A * s).addScaledVector(_fn, FLEET_B * c).normalize();       // heading
-    _flat.set(-_ft.z, 0, _ft.x);
-    for (const t of taskForce) {
-      if (!t.alive) continue;
-      if (t.staged && t.stagePos) {
-        t.g.position.copy(t.stagePos); t.g.rotation.set(0, Math.PI, 0);
-        applyShipWaves(t, t.stagePos.x, t.stagePos.z, 0, 1);
-        t.pos.set(t.stagePos.x, t.aimH, t.stagePos.z);
-        t.vel.set(0, 0, 8); t.fwd.set(0, 0, 1);
-        continue;
-      }
-      const x = _fp.x + _fu.x * FLEET_A * c + _fn.x * FLEET_B * s + _ft.x * t.slot.along + _flat.x * t.slot.lat;
-      const z = _fp.z + _fu.z * FLEET_A * c + _fn.z * FLEET_B * s + _ft.z * t.slot.along + _flat.z * t.slot.lat;
-      t.g.position.set(x, 0, z);
-      t.g.rotation.set(0, Math.atan2(-_ft.x, -_ft.z), 0);
-      applyShipWaves(t, x, z, _ft.x, _ft.z);
-      t.pos.set(x, t.aimH, z); t.vel.copy(_ft).multiplyScalar(FLEET_SPEED); t.fwd.copy(_ft);
-    }
-  }
-  const mountWorld = (t, local, out) => out.copy(local).applyQuaternion(t.g.quaternion).add(t.g.position);
-
   // Flak burst: black smoke puff + flash; lethal inside ~30 m.
   function flakBurst(p) {
     for (let k = 0; k < 2; k++) {
@@ -5549,19 +5186,17 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
   const hostileFireOk = () => playerActiveNow && !C.dead && !C.playerSafe;
   // Weapons-tight outside PHASE 2: the task force only opens fire once it is the
   // mission target, once attacked / locked by the player, or when overflown < 3 km.
-  let fleetProvoked = false;
-  const fleetWeaponsFree = dist => C.phase === 2 || fleetProvoked || dist < 3000;
 
   function updateFleet(dt) {
     if (C.mcfg && C.mcfg.noShips) return;                   // ACE_DUEL: no surface ships exist at all
-    fleetClock += dt;
+    naval.fleetState.clock += dt;
     placeFleet(dt);
     const fc = scene.fog ? scene.fog.color : null;
     const light = fc ? clamp(0.35 + 1.4 * (0.2126 * fc.r + 0.7152 * fc.g + 0.0722 * fc.b), 0.18, 1) : 1;
     const fire_ok = hostileFireOk();
     for (const t of taskForce) {
       const u = t.wake.material.uniforms;
-      u.uTime.value = fleetClock; u.uLight.value = light;
+      u.uTime.value = naval.fleetState.clock; u.uLight.value = light;
       u.uFade.value += ((t.alive ? 1 : 0) - u.uFade.value) * Math.min(1, dt * 0.4);
       if (t.spin) t.spin.rotation.y += dt * (t.alive ? 1.2 : 0);
       if (!t.alive) {
@@ -5589,27 +5224,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
       if (!fire_ok) continue;
       const dist = t.pos.distanceTo(S.position);
       if (dist > 7600 || !fleetWeaponsFree(dist)) continue;
-      // CIWS: 1.1 s bursts from the mount nearest the player, 1.6 s pauses.
-      t.ciwsT -= dt;
-      if (t.ciwsT <= -1.6) t.ciwsT = 1.1;
-      if (dist < 2400 && t.ciwsT > 0) {
-        let best = null, bd = Infinity;
-        for (const c of t.ciws) { mountWorld(t, c, _db); const dd = _db.distanceToSquared(S.position); if (dd < bd) { bd = dd; best = c; } }
-        mountWorld(t, best, _db);
-        if (!occluded(_db, S.position)) {
-          t.ciwsAcc += dt * 16;
-          while (t.ciwsAcc >= 1) {
-            t.ciwsAcc -= 1;
-            const tof = Math.sqrt(bd) / 1100;
-            _dv.copy(S.position).addScaledVector(S.velocity, tof).sub(_db).normalize();
-            const sp = DIFF.ciwsSpread;
-            _dv.x += (rand() - 0.5) * sp; _dv.y += (rand() - 0.5) * sp; _dv.z += (rand() - 0.5) * sp;
-            enemyTracers.add(_db, _dv.normalize().multiplyScalar(1100), 2.4, DIFF.ciwsDmg);
-          }
-          if (rand() < dt * 20) fire.spawn(spo(_db.x, _db.y, _db.z, 0, 0, 0, 0.06, 3, 5, 1, 0.8, 0.4, 0.9, 0));
-          C.missileWarning = Math.max(C.missileWarning, 0.3);
-        }
-      }
+      updateShipCiws(t, dt, dist);
       // AAA flak bursts around the predicted position.
       if (t.aaOff) { t.flakCD = 1; t.aaCD = AA_CD; t.aaLeft = 0; }
       else t.flakCD -= dt;
@@ -5650,10 +5265,10 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
       }
     }
     // Locking a ship with the seeker provokes the whole group.
-    if (C.seekerArmed && C.designated && C.designated.fleet) fleetProvoked = true;
+    if (C.seekerArmed && C.designated && C.designated.fleet) naval.fleetState.provoked = true;
     // First contact with the strike group.
-    if (playerActiveNow && !fleetSpotted && fleetAlive()) {
-      for (const t of taskForce) if (t.alive && t.pos.distanceTo(S.position) < 12000) { fleetSpotted = true; if (env.onRadio) env.onRadio('FLEET_SPOTTED'); break; }
+    if (playerActiveNow && !naval.fleetState.spotted && fleetAlive()) {
+      for (const t of taskForce) if (t.alive && t.pos.distanceTo(S.position) < 12000) { naval.fleetState.spotted = true; if (env.onRadio) env.onRadio('FLEET_SPOTTED'); break; }
     }
   }
 
@@ -6366,32 +5981,6 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     drainingBuf = false;
   }
 
-  // Ocean Kelvin wakes: write moving vessels (allied carrier + live surface ships) into
-  // preallocated Vector4 arrays A (x, z, fwd.x, fwd.z) / B (length, speed, 1, 0). Zero allocation.
-  function wakeSlot(A, B, n, pos, fwd, vel, len) {
-    const sp = Math.hypot(vel.x, vel.z);
-    if (sp < 0.5) return n;
-    const fl = Math.hypot(fwd.x, fwd.z) || 1;
-    A[n].set(pos.x, pos.z, fwd.x / fl, fwd.z / fl); B[n].set(len, sp, 1, 0);
-    return n + 1;
-  }
-  function fillWakeShips(A, B, max) {
-    let n = 0;
-    const a = C.ally;
-    if (a && a.g && a.g.visible && a.pos && a.vel && a.fwd) n = wakeSlot(A, B, n, a.pos, a.fwd, a.vel, a.len || 330);
-    for (let i = 0; i < surface.length && n < max; i++) {
-      const t = surface[i];
-      if (!t || !t.ship || !t.alive || !t.pos || !t.vel || !t.fwd || (t.g && !t.g.visible)) continue;
-      n = wakeSlot(A, B, n, t.pos, t.fwd, t.vel, t.len || 140);
-    }
-    return n;
-  }
-
-  function forEachShipRoot(fn) {
-    if (C.ally && C.ally.g) fn(C.ally.g);
-    for (let i = 0; i < surface.length; i++) { const t = surface[i]; if (t && t.ship && t.g) fn(t.g); }
-  }
-
   return {
     fillWakeShips, forEachShipRoot,
     init, replaceFleet, setFleetLod1,
@@ -6737,7 +6326,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
         dmgTrails: env.dmgTrails && env.dmgTrails.stats ? env.dmgTrails.stats : { active: 0, peak: 0 },
         eng: { L: C.engL, R: C.engR, side: C.engSide, fireT: +C.fireT.toFixed(1), relightT: +C.relightT.toFixed(2), used: C.relightUsed, result: C.relightResult, p: +(C.relightP || 0).toFixed(2), armed: C.fireArmed },
         zone: { sector: C.sector ? C.sector.code : null, terrainBreaks: C.terrainBreaks || 0, baseHits: C.baseHits || 0, baseKills: C.baseKills || 0,
-          shots: C.mslLog.slice(-4).map(x => x.tag + ':' + x.result).join(' '), sams: missiles.filter(m => m.active && m.sam).length, provoked: fleetProvoked,
+          shots: C.mslLog.slice(-4).map(x => x.tag + ':' + x.result).join(' '), sams: missiles.filter(m => m.active && m.sam).length, provoked: naval.fleetState.provoked,
           fleet: taskForce.map(t => t.id + (t.alive ? ':' + Math.round(100 * t.hp / t.hpMax) : 'x')).join(' '), bombers: enemies.filter(e => e.bomber).map(e => e.label.slice(-1) + (e.alive ? (e.bombed ? 'B' : 'I') : 'x')).join('') },
         lock: { next: C.nextTarget?.label || null, tgt: C.designated?.label || null, state: C.lockState, prog: +C.lockProgress.toFixed(2), off: +((C.seekerOff || 0) / D2R).toFixed(1), nm: +((C.targetRange || 0) / NM).toFixed(2) },
         esm: { on: !!C.esmOn, in: !!C.inESM, t: +C.esmT.toFixed(1) },
