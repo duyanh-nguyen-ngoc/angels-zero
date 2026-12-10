@@ -136,8 +136,12 @@ const preloadLines = ['<!-- MODULEPRELOAD:START -->'];
 // Only preload modules free of bare 'three' specifiers; cached modulepreload links on
 // reload can evaluate before <script type="importmap"> and throw on bare specifiers.
 preloadLines.push('<link rel="modulepreload" href="./vendor/three/build/three.module.min.js" />');
+// Lazy chunks stay out of the preload block: terrain worker + patchnotes
+// (99 KB, dynamic-imported on modal open since v1.3.2). freeflight/training/
+// cockpit modules already skip via the bare-'three' rule below.
+const LAZY_PRELOAD_SKIP = new Set(['src/terrain_worker.js', 'src/patchnotes.js']);
 for (const f of srcFiles) {
-  if (f === 'src/terrain_worker.js') continue;
+  if (LAZY_PRELOAD_SKIP.has(f)) continue;
   if (/\bfrom\s+['"]three(?:\/|['"])/.test(working.get(f))) continue;
   preloadLines.push(`<link rel="modulepreload" href="./${f}?v=${srcHashes[f]}" />`);
 }

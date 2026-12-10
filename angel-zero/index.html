@@ -59,7 +59,6 @@
 <link rel="modulepreload" href="./src/noise.js?v=6d065a5a" />
 <link rel="modulepreload" href="./src/nvg.js?v=2cfdb807" />
 <link rel="modulepreload" href="./src/ocean.js?v=abe9f30b" />
-<link rel="modulepreload" href="./src/patchnotes.js?v=e262a9f2" />
 <link rel="modulepreload" href="./src/profile.js?v=fc9070fe" />
 <link rel="modulepreload" href="./src/profile_sync.js?v=d5d280e9" />
 <link rel="modulepreload" href="./src/radio.js?v=8d5eff09" />
@@ -77,6 +76,7 @@
 <link rel="modulepreload" href="./src/training.js?v=09136de6" />
 <link rel="modulepreload" href="./src/ui_radio.js?v=cb2912af" />
 <link rel="modulepreload" href="./src/ui_social.js?v=e5bb9afe" />
+<link rel="modulepreload" href="./src/version.js?v=053494ab" />
 <link rel="modulepreload" href="./src/vfx.js?v=e75862cc" />
 <link rel="modulepreload" href="./src/weather.js?v=1c9fbbb2" />
 <link rel="modulepreload" href="./src/wetdeck.js?v=085746d7" />
@@ -518,7 +518,7 @@ import { createSocialUI } from './src/ui_social.js';
 import { createRadioUI } from './src/ui_radio.js';
 import { DIFFICULTY_PRESETS, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from './src/difficulty.js?v=99f3cb09';
 import { SPW, SQUADRON, MODES, ROLES, ROLE_LABELS, LOADOUTS, LOADOUT_ORDER, loadLoadout, saveLoadout, loadSPW, saveSPW, loadLivery, saveLivery, loadMode, saveMode, loadRoles, saveRoles } from './src/loadout.js?v=7ca34302';
-import { PATCH_NOTES, renderPatchNotes } from './src/patchnotes.js?v=e262a9f2';
+import { BUILD_VERSION } from './src/version.js?v=053494ab';
 import { RADIO_LINES, RADIO_BY_EVENT, RADIO_SPEAKERS, RADIO_HERO, RADIO_EVENTS } from './src/radioScript.js?v=2f05327f';
 import { createTelemetry, EV, EV_MAX } from './src/telemetry.js?v=5a0b684b';
 import { createRadioQueue } from './src/radioQueue.js?v=26851b63';
@@ -3623,13 +3623,25 @@ document.addEventListener('fullscreenchange', () => {
 const patchButton = document.getElementById('patchButton');
 const patchOverlay = document.getElementById('patchOverlay');
 const patchBody = document.getElementById('patchBody');
-const BUILD_VERSION = PATCH_NOTES[0].version;
-renderPatchNotes(document.getElementById('patchList'));
 patchButton.textContent = '[ PATCH NOTES ' + BUILD_VERSION + ' ]';
 document.getElementById('buildChip').textContent = BUILD_VERSION;
+// Lazy patch notes (v1.3.2): the ~99 KB module loads on first modal open only.
+let patchNotesLoaded = false, patchNotesPromise = null;
+async function ensurePatchNotes() {
+  if (patchNotesLoaded) return;
+  if (!patchNotesPromise) patchNotesPromise = (async () => {
+    const list = document.getElementById('patchList');
+    if (list && !list.children.length) list.innerHTML = '<div style="opacity:.6;padding:12px">[ LOADING PATCH NOTES... ]</div>';
+    const { renderPatchNotes } = await import('./src/patchnotes.js');
+    renderPatchNotes(list);
+    patchNotesLoaded = true;
+  })().catch(() => { patchNotesPromise = null; });
+  await patchNotesPromise;
+}
 function setPatchOpen(open) {
   patchOverlay.classList.toggle('open', open);
   uiModal = open || ctrlOpen; if (open) keys.fire = false;
+  if (open) ensurePatchNotes();
 }
 if (DEBUG && Q.has('patchopen')) setPatchOpen(true);                // screenshot hook: open the modal at boot
 for (const el of [patchButton, patchOverlay]) el.addEventListener('mousedown', e => e.stopPropagation());
