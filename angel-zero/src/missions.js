@@ -1,7 +1,7 @@
 // ANGELS ZERO — mission registry. One block + one MISSION_ORDER entry adds a mission.
 // Each mission supplies its spawn, waves, targets, map tag and soundtrack scenario.
 
-import { CEIL_M, GORGE_FORT, GORGE_X0, GORGE_Z0 } from './maps.js?v=50cb4b9b';
+import { CEIL_M, GORGE_FORT, GORGE_X0, GORGE_Z0 } from './maps.js?v=8ad9a2e5';
 
 export const MISSION_KEY = 'angelsZero_mission';
 
@@ -56,6 +56,17 @@ export const MISSIONS = {
     ilsOnRtbOnly: true, gunsOnly: true, noShips: true,
     stages: [{ label: 'CRIMSON-1', ace: ['CRIMSON-1'], bandits: 0, clear: 'ACE' }]
   },
+  SKYLINE_DUEL: {
+    id: 'SKYLINE_DUEL', title: 'SKYLINE DUEL',
+    brief: 'Guns and missiles between the towers. Beat CRIMSON-1 in the Manhattan canyons, then recover on the Hudson carrier.',
+    mapTag: 'MANHATTAN', launch: 'AIRBORNE', rtbType: 'CARRIER', bgmScenario: '08_crimson_duel', wxOverride: false,
+    spawn: { pos: [-950, 260, 2600], hdg: 0.15, spd: 215, onDeck: false },
+    waves: [],
+    targets: [],
+    weapons: { gun: true, msl: true, spw: false }, enemyMsl: true, wingmen: 'NONE', ceiling: null, gatesPath: null,
+    ilsOnRtbOnly: true, noShips: true,
+    stages: [{ label: 'ACE // MANHATTAN', ace: ['CRIMSON-1'], bandits: 0, clear: 'ACE' }]
+  },
   FURBALL: {
     id: 'FURBALL', title: 'FURBALL',
     brief: 'Endless instant-action dogfight. No RTB — fly until you eject or end the sortie.',
@@ -83,7 +94,7 @@ export const MISSIONS = {
   }
 };
 
-export const MISSION_ORDER = ['AIR_SUPERIORITY', 'NAVAL_BATTLE', 'CANYON_RUN', 'ACE_DUEL', 'FURBALL', 'FREE_FLIGHT', 'TRAINING'];
+export const MISSION_ORDER = ['AIR_SUPERIORITY', 'NAVAL_BATTLE', 'CANYON_RUN', 'ACE_DUEL', 'SKYLINE_DUEL', 'FURBALL', 'FREE_FLIGHT', 'TRAINING'];
 
 // Normalised per-sortie configuration. Missions without the new fields (AIR_SUPERIORITY
 // and FURBALL) get defaults that reproduce their existing behaviour exactly.

@@ -242,7 +242,7 @@ async function assertMission(id) {
   assert(s.mode === 'FLY', `flightMode ${s.mode}`);
   assert(s.app === 'PLAY', `appMode ${s.app}`);
   assert(finite(s.y) && finite(s.speed), `non-finite physics y=${s.y} speed=${s.speed}`);
-  if (id === 'ACE_DUEL') assert(s.alive === 1, `ACE_DUEL alive=${s.alive}`);
+  if (id === 'ACE_DUEL' || id === 'SKYLINE_DUEL') assert(s.alive === 1, `${id} alive=${s.alive} (Ace only)`);
   if (id === 'FREE_FLIGHT') assert(s.alive === 0, `FREE_FLIGHT alive=${s.alive}`);
   // Terrain v2: baked pack active for the theatre, 8-level clipmap, grounded clutter, RWY pad.
   const THEATRE = { AIR_SUPERIORITY: 'archipelago', FURBALL: 'archipelago', NAVAL_BATTLE: 'strait', CANYON_RUN: 'gorge' }[id];
@@ -327,6 +327,20 @@ const SCENARIOS = [
       gl: window.__az.renderer.getContext().getError() }));
     assert(s.ok, 'non-finite enemy state');
     assert(s.gl === 0, 'WebGL error');
+  }],
+
+  ['Mission SKYLINE_DUEL', async () => {
+    await switchMission('SKYLINE_DUEL'); await assertMission('SKYLINE_DUEL');
+    const c = await page.evaluate(() => { const w = window.__az.world;
+      return { stats: w.cityStats, towers: w.cityCollider ? w.cityCollider.stats.towerCount : 0,
+        roof: w.cityCollider ? w.cityCollider.rooftopAt(0, 0) : -1, collider: !!w.cityCollider }; });
+    assert(c.collider, 'SKYLINE_DUEL cityCollider missing');
+    assert(c.stats.drawCalls > 0 && c.stats.drawCalls <= 20, `city drawCalls=${c.stats.drawCalls} budget <=20`);
+    assert(c.stats.chunkCount <= 16, `city chunkCount=${c.stats.chunkCount} budget <=16`);
+    assert(c.towers >= 5000, `city towers=${c.towers} expected real OSM pack`);
+    console.log(`    [city] chunks=${c.stats.chunkCount} draws=${c.stats.drawCalls} beacons=${c.stats.beaconCount} tris=${c.stats.tris} towers=${c.towers} roof(0,0)=${c.roof}`);
+    const f = await p95FrameMs();
+    console.log(`    [frame] SKYLINE_DUEL ${f.n} frames: p95=${f.p95} ms avg=${f.avg} ms max=${f.max} ms`);
   }],
 
   ['Mission FURBALL', async () => { await switchMission('FURBALL'); await assertMission('FURBALL'); }],
@@ -473,14 +487,14 @@ const SCENARIOS = [
       return { ...a.renderer.info.memory };
     }, frames);
     await page.evaluate(() => window.__az.debriefToBriefing());
-    for (const id of ['NAVAL_BATTLE', 'CANYON_RUN', 'AIR_SUPERIORITY']) {   // warm-up tour (first-use uploads)
+    for (const id of ['NAVAL_BATTLE', 'CANYON_RUN', 'SKYLINE_DUEL', 'AIR_SUPERIORITY']) {   // warm-up tour (first-use uploads incl. the OSM city)
       await switchMission(id);
       await settle(120);
     }
     await page.evaluate(() => window.__az.toMenu());
     await page.waitForFunction(() => window.__az.appMode === 'MENU', null, { polling: 250, timeout: 60000 });
     const base = await settle();
-    for (const id of ['AIR_SUPERIORITY', 'NAVAL_BATTLE', 'CANYON_RUN', 'AIR_SUPERIORITY']) {
+    for (const id of ['AIR_SUPERIORITY', 'NAVAL_BATTLE', 'CANYON_RUN', 'SKYLINE_DUEL', 'AIR_SUPERIORITY']) {
       await switchMission(id);
       await settle();
     }

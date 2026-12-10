@@ -32,24 +32,27 @@
 // (same Uint16 bilinear + crag + horizon), so crashes, missiles, bombs and props agree with
 // what is on screen (scripts/terrain_parity.mjs checks it).
 
-export { WORLD, RWY, CORE } from './geography.js?v=6e5a7d28';
+export { WORLD, RWY, CORE } from './geography.js?v=86562ef4';
 const FT = 0.3048;
-import { WORLD, RWY, CORE, createGeography } from './geography.js?v=6e5a7d28';
+import { WORLD, RWY, CORE, createGeography } from './geography.js?v=86562ef4';
 
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loadTerrainPack, evictTerrainPack, createSampler } from './terrainpack.js?v=4fb73a75';
-import { createClipmap, CM_VERTEX_PARS, CM_VERTEX_BODY, TERRAIN_HEIGHT_GLSL } from './clipmap.js?v=8fce6f2e';
-import { gorgePropSites } from './gorgesites.js?v=4caeb8d7';
+import { loadTerrainPack, evictTerrainPack, createSampler } from './terrainpack.js?v=ea3a38fc';
+import { createClipmap, CM_VERTEX_PARS, CM_VERTEX_BODY, TERRAIN_HEIGHT_GLSL } from './clipmap.js?v=32d32a74';
+import { gorgePropSites } from './gorgesites.js?v=516134fc';
 import { createClutter } from './clutter.js?v=0d2f114b';
 import { disposeObject3D } from './mem.js?v=7e7000b7';
 import { createArchipelagoTheatre } from './theatres/archipelago.js?v=00dd164b';
 import { createGorgeTheatre } from './theatres/gorge.js?v=592a0818';
 import { createStraitTheatre } from './theatres/strait.js?v=54822bc6';
+import { decodeCityPack } from './city_pack.js?v=64e2ab2f';
+import { createCityCollider } from './city_collider.js?v=287da580';
+import { createManhattanTheatre } from './theatres/manhattan.js?v=5accfa73';
 import { gorgeCentreX, gorgeSlope, gorgeHeading, gorgeDist, GORGE_FLOOR_Y, GORGE_RIM_Y, GORGE_CRATER_R,
   GORGE_CRATER_WALL_Y, GORGE_CRATER_Z, GORGE_GATE_Z, GORGE_GATE_N, GORGE_FORT, CEIL_M,
   GORGE_BBOX, GORGE_HALF_W, GORGE_RAMP_W, SEA_FLOOR_Y, RUNWAY_BBOX,
   GORGE_SC_X, GORGE_SC_ZA, GORGE_SC_ZB, GORGE_SC_HALF_W, GORGE_SC_RAMP_W, GORGE_SC_FLOOR_Y,
-  GORGE_SC_ARCH_Z, GORGE_SC_ARCH_Y0, GORGE_SC_ARCH_Y1, GORGE_SC_ARCH_W, GORGE_SC_ARCH_D } from './maps.js?v=50cb4b9b';
+  GORGE_SC_ARCH_Z, GORGE_SC_ARCH_Y0, GORGE_SC_ARCH_Y1, GORGE_SC_ARCH_W, GORGE_SC_ARCH_D } from './maps.js?v=8ad9a2e5';
 
 export function createWorld(THREE, env) {
   const { scene, createNoise2D, fbm } = env;
@@ -644,9 +647,29 @@ export function createWorld(THREE, env) {
     if (prevMode && prevMode !== pk.map) unloadPack(prevMode);   // LRU = 1: evict the previous pack
     return pk;
   }
+  // Manhattan OSM city pack (SKYLINE_DUEL): lazily fetched/decoded once,
+  // collider + merged theatre built from it, exposed as world.cityCollider /
+  // world.cityStats. The CPU pack stays resident (typed arrays, ~0.5 MB);
+  // the GPU skyline is disposed deterministically on every theatre unmount.
+  let cityPack = null, cityCollider = null, cityTheatre = null, cityPromise = null;
+  async function loadCity() {
+    if (cityPack) return cityPack;
+    if (!cityPromise) {
+      cityPromise = (async () => {
+        const res = await fetch('assets/cities/manhattan_osm.bin');
+        if (!res.ok) throw new Error('manhattan_osm.bin fetch failed: HTTP ' + res.status);
+        cityPack = decodeCityPack(await res.arrayBuffer());
+        cityCollider = createCityCollider(cityPack);
+        cityTheatre = createManhattanTheatre(THREE, { scene, pack: cityPack, mergeGeometries });
+        return cityPack;
+      })();
+    }
+    try { return await cityPromise; } catch (e) { cityPromise = null; throw e; }
+  }
   // Lazy per-mission pack fetch (memoised); call before rebuild() for a seamless switch.
   async function prepare(def) {
     const mode = def ? def.heightFn : 'archipelago';
+    if (mode === 'manhattan') { await loadCity(); return; }
     if (mode === 'ocean' || packs[mode] || !G.heightFns[mode]) return;
     packs[mode] = await loadTerrainPack(mode, PACK_BASE, PACK_TAG);
   }
@@ -1651,6 +1674,7 @@ export function createWorld(THREE, env) {
   }
   const FLEET_LANE = { a: new THREE.Vector3(-8200, 0, 800), b: new THREE.Vector3(-2600, 0, 5000) };
   function isTerrainOccluded(a, b, steps = 10, margin = 4) {
+    if (cityCollider && !cityCollider.losClear(a.x, a.y, a.z, b.x, b.y, b.z)) return true;   // Manhattan towers mask LOS
     for (let i = 1; i < steps; i++) {
       const t = i / steps;
       if (heightAt(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t) > a.y + (b.y - a.y) * t + margin) return true;
@@ -1696,7 +1720,7 @@ export function createWorld(THREE, env) {
     const mode = def ? def.heightFn : 'archipelago';
     currentMode = mode;
     FARM_U.uMapMode.value = mode === 'gorge' ? 1 : mode === 'strait' ? 2 : 0;
-    oceanMode = mode === 'ocean';
+    oceanMode = mode === 'ocean' || mode === 'manhattan';   // city ground plane replaces the terrain mesh
     wantMode = mode;
     if (!oceanMode) applyPack(mode);
     boxes.length = 0; cyls.length = 0;
@@ -1810,9 +1834,10 @@ export function createWorld(THREE, env) {
     strait: createStraitTheatre(THREE, { props, meshes: [...envProps.strait, ...lmObjs.lmStrait], disposeObject3D })
   };
   function setTheatre(mode) {
-    const key = mode === 'gorge' ? 'gorge' : mode === 'strait' ? 'strait' : mode === 'ocean' ? null : 'archipelago';
+    const key = mode === 'gorge' ? 'gorge' : mode === 'strait' ? 'strait' : mode === 'manhattan' ? 'manhattan' : mode === 'ocean' ? null : 'archipelago';
     for (const k in theatres) if (k !== key) theatres[k].unmount();
-    if (key) theatres[key].mount();
+    if (key === 'manhattan') { if (cityTheatre) cityTheatre.mount(); }
+    else { if (cityTheatre) cityTheatre.unmount(); if (key) theatres[key].mount(); }
     for (const o of envProps.gorge) o.visible = key === 'gorge';
     for (const o of envProps.strait) o.visible = key === 'strait';
   }
@@ -1830,6 +1855,8 @@ export function createWorld(THREE, env) {
     terrain, props, heightAt, analyticHeight, straitHeight, gorgeHeight, detailMs, collide, addBox, update, rebuild, envProps,
     prepare, unloadPack, theatres, set onPackReady(fn) { onPackReady = fn; }, clipmap, geography: G, terrainUniforms: TERRAIN_U, clutter,
     get sampler() { return sampler; }, get packs() { return packs; },
+    get cityCollider() { return cityCollider; },
+    get cityStats() { return cityTheatre ? cityTheatre.stats() : { drawCalls: 0, chunkCount: 0, beaconCount: 0, tris: 0, mounted: false }; },
     get terrainStats() {
       const o = { clipmap: clipmap.stats(), active: oceanMode ? 'ocean' : sampler.pack.map, packs: {} };
       for (const k in packs) if (packs[k]) o.packs[k] = { loadMs: packs[k].loadMs || 0, bytes: packs[k].meta.stats.bytes.total, maxH: packs[k].meta.stats.maxH };

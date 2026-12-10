@@ -7,7 +7,7 @@
 // list + F-15C silhouette with per-pylon AIM-9 reload icons (bottom-right),
 // open-corner target brackets, edge pointers, minimal top-left telemetry.
 import { SPW } from './loadout.js?v=7ca34302';
-import { GORGE_SC_X, GORGE_SC_ZA, GORGE_SC_FLOOR_Y } from './maps.js?v=50cb4b9b';
+import { GORGE_SC_X, GORGE_SC_ZA, GORGE_SC_FLOOR_Y } from './maps.js?v=8ad9a2e5';
 
 export function createHUD(THREE, A) {
   const canvas = A.canvas;

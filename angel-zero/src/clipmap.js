@@ -14,8 +14,8 @@
 // the exact twin of terrainpack.js createSampler().heightAt (CPU).
 // 8 draw calls; ~200k visible triangles; zero allocations in update().
 
-import { CRAG_AMP } from './geography.js?v=6e5a7d28';
-import { CRAG_FADE } from './terrainpack.js?v=4fb73a75';
+import { CRAG_AMP } from './geography.js?v=86562ef4';
+import { CRAG_FADE } from './terrainpack.js?v=ea3a38fc';
 
 export const CM_LEVELS = 8, CM_M = 128, CM_SPACING0 = 8;
 

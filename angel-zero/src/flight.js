@@ -10,6 +10,8 @@ export function createFlightPhysics(THREE, env) {
   // rotation of the velocity vector must not register as a G onset / over-G.
   const _gAeroAcc = new THREE.Vector3();
   const _gTickCtx = { active: false, onGround: false, overrideG: 0, aeroAcc: _gAeroAcc, gFelt: 0 };
+  const _cityHit = { hit: false, fatal: false, nx: 0, ny: 0, nz: 0, pen: 0 };
+  let _cityScrapeAt = -99;
   const { state, combat, combatSys, cat, carrier, man, roll, waveoff, autoland, mouse, keys, kbAxis, gforce, weather, world, rq, tele, vfx, audio, AC, AX_X, AX_Y, AX_Z, _dq, _fwd, _up, _right, _vdir, _force, _lift, _side, _aero, _nose, _fw, _ilsRight, _ilsE, _ilsQ, _lp, _qInv, _carrierVel, psmState, updateAutoland, updateWingCat, catTick, updateCarrierOp, updateGround, updateStickAxes, rudderInput, rotateBody, airDensity, storeCounts, aircraftMass, liftCoefficient, onMach1, ilsVisible, toggleGear, sinkFactor, onTouchdown, radioEvent, onSfx, groundLevel, lowestWheelY, touchdownCheck, enterGround, triggerEject, awardManeuver, updateAirbrake, updateThrottle, configDrag, ceilThrustK, shaped, BASE_MASS, WING_AREA, GRAVITY, INERTIA, CL_ALPHA, CL0, CD0, K_INDUCED, CY_BETA, STALL_AOA, ALPHA_LIMIT, ALPHA_MIN, AOA_COUPLE, AOA_COUPLE_PSM, PSM_KT, PSM_PITCH_K, PSM_YAW_K, PSM_DRAG_K, APEX_FY, APEX_KT, APEX_AUTH_MIN, Q_REF, THRUST_DRY, THRUST_AB, ICE_CLOUD_T, ICE_FROST_T, ICE_WARN_T, ICE_BUILD_S, ICE_MELT_S, ICE_AB_MELT_K, ICE_CTRL_LOSS, ICE_DRAG_K, gsys, D2R, TRAP_X, TRAP_DY, TRAP_KT, TRAP_PITCH, SUPER_M, WR_A0, WR_A1, WR_AMP_MIN, WR_AMP_MAX, WR_FREQ, WR_DAMP_STICK, ROLL_RATE, SINGLE_ENGINE_K, GEAR_TRAVEL, BASE_VS_MAX, BASE_LAT_TOL, CENTERLINE_K, AUTOBRAKE_DECEL, GEAR_H, aoaHoldDeg, aoaHoldDur, spdHold, simTime, flightMode, iceCloudUntil, DEBUG, Q, nogloc, kbActive } = env;
 
 function updatePhysics(dt) {
@@ -515,6 +517,16 @@ function updatePhysics(dt) {
       if (td.ok) enterGround(td); else { if (DEBUG) console.log('[ANGELS_ZERO] touchdown rejected:', td.why); triggerEject('crash'); }
     } else if (cat.grace <= 0 && state.radalt <= 0.5) { if (DEBUG) console.log('[ANGELS_ZERO] crash radalt', state.position.toArray().map(v=>v.toFixed(1)).join(','), 'ground', groundLevel(state.position.x, state.position.z).toFixed(1), 'map', world.map && world.map.heightFn); triggerEject('crash'); }
     else if (cat.grace <= 0 && (combatSys.allyCollision() || world.collide(state.position, 3))) { if (DEBUG) console.log('[ANGELS_ZERO] crash collide', state.position.toArray().map(v=>v.toFixed(0)).join(',')); triggerEject('crash'); }   // carrier deck/hull + island, then static obstacles
+    else if (world.cityCollider && cat.grace <= 0 && world.cityCollider.collideSphere(state.position.x, state.position.y, state.position.z, 6, state.velocity.x, state.velocity.y, state.velocity.z, _cityHit)) {
+      if (_cityHit.fatal) triggerEject('crash');
+      else {   // shallow wing scrape: push out along the face normal, deflect, damage on a cooldown
+        state.position.x += _cityHit.nx * _cityHit.pen; state.position.y += _cityHit.ny * _cityHit.pen; state.position.z += _cityHit.nz * _cityHit.pen;
+        const vn = state.velocity.x * _cityHit.nx + state.velocity.y * _cityHit.ny + state.velocity.z * _cityHit.nz;
+        if (vn < 0) { state.velocity.x -= 1.35 * vn * _cityHit.nx; state.velocity.y -= 1.35 * vn * _cityHit.ny; state.velocity.z -= 1.35 * vn * _cityHit.nz; }
+        _vdir.set(_cityHit.nx, _cityHit.ny, _cityHit.nz); vfx.ricochet(state.position, _vdir, false);
+        if (simTime - _cityScrapeAt > 0.7) { _cityScrapeAt = simTime; combatSys.damagePlayer(7); combatSys.say('BUILDING STRIKE — WING SCRAPE', 1.2, '#ffbf3f'); }
+      }
+    }
   }
   // ---- post-stall maneuver detection: accumulators only, no per-frame allocation.
   man.t += dt;
