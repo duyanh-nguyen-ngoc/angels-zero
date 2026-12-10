@@ -1,11 +1,16 @@
 #!/usr/bin/env node
-// ANGELS ZERO — bake the Manhattan OSM city pack (v1.3.2 Wave 2 scaffold, Task 1).
+// ANGELS ZERO — bake the Manhattan OSM city pack + satellite ground texture.
 // Fetches real OpenFreeMap zoom-14 MVT tiles for Lower & Midtown Manhattan
 // (lat 40.700..40.772, lon -74.022..-73.968), extracts building footprints
 // (h >= 12 m), fits an oriented bounding box per tower, computes the
 // 128x128 rooftop ceiling grid, and writes assets/cities/manhattan_osm.bin
 // via src/city_pack.js. The MVT protobuf decoder below mirrors the
 // freeflight.js building-layer pattern verbatim (same tile source).
+// Ground texture: stitches real ESRI World Imagery z=14 tiles over the exact
+// 8x8 km game extent into a 2048x2048 image, alpha-masking the Hudson /
+// East River / Upper Bay (OpenFreeMap `water` polygons) plus a feathered
+// outer border so the animated ocean meets the real coastline seamlessly.
+// JPEG stitching/encoding runs in headless Chromium (playwright, devDep).
 // Pass --synthetic-fallback to generate a deterministic procedural skyline
 // instead (offline dev only; the committed pack is the real OSM bake).
 import fs from 'node:fs';
@@ -15,12 +20,16 @@ import { encodeCityPack, CITY_GRID_N, CITY_HALF_EXTENT } from '../src/city_pack.
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'assets', 'cities', 'manhattan_osm.bin');
+const GROUND_WEBP = path.join(ROOT, 'assets', 'cities', 'manhattan_ground.webp');
+const GROUND_PNG = path.join(ROOT, 'assets', 'cities', 'manhattan_ground.png');
 const TILE_URL = (z, x, y) => `https://tiles.openfreemap.org/planet/20261122_124456_pt/${z}/${x}/${y}.pbf`;
+const ESRI_URL = (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
 const Z = 14;
+const GROUND_PX = 2048;
 const LAT0 = 40.736, LON0 = -73.995;
 const BBOX = { latMin: 40.700, latMax: 40.772, lonMin: -74.022, lonMax: -73.968 };
 const M_PER_LAT = 110574, M_PER_LON = 111320 * Math.cos(LAT0 * Math.PI / 180);
-const MAX_TOWERS = 5500, MIN_H = 12;
+const MAX_TOWERS = 10500, MIN_H = 12;
 
 /* --- tile math (mirrors freeflight.js) --- */
 function latLonToTileF(lat, lon, z) {
@@ -158,9 +167,9 @@ function decodeMvtPolygonRings(geom) {
   return rings;
 }
 
-function decodeBuildingLayer(arrayBuffer) {
+function decodePolygonLayer(arrayBuffer, layerName) {
   const pbf = new PbfReader(arrayBuffer);
-  const buildings = [];
+  const out = [];
   while (pbf.pos < pbf.len) {
     const tag = pbf.readVarint();
     const field = tag >>> 3, wt = tag & 7;
@@ -169,14 +178,14 @@ function decodeBuildingLayer(arrayBuffer) {
       const layerEnd = pbf.pos + layerLen;
       let name = '', extent = 4096;
       const keys = [], values = [], rawFeatures = [];
-      let abortedNonBuilding = false;
+      let abortedLayer = false;
       while (pbf.pos < layerEnd) {
         const lt = pbf.readVarint();
         const lf = lt >>> 3, lwt = lt & 7;
         if (lf === 1 && lwt === 2) {
           const l = pbf.readVarint();
           name = pbf.readString(pbf.pos + l);
-          if (name !== 'building') { pbf.pos = layerEnd; abortedNonBuilding = true; break; }
+          if (name !== layerName) { pbf.pos = layerEnd; abortedLayer = true; break; }
         } else if (lf === 2 && lwt === 2) {
           const l = pbf.readVarint();
           rawFeatures.push(decodeMvtFeature(pbf, pbf.pos + l));
@@ -190,9 +199,14 @@ function decodeBuildingLayer(arrayBuffer) {
           extent = pbf.readVarint() || 4096;
         } else pbf.skip(lwt);
       }
-      if (!abortedNonBuilding && name === 'building') {
+      if (!abortedLayer && name === layerName) {
         for (const rf of rawFeatures) {
           if (rf.type !== 3 || !rf.geom) continue;
+          if (layerName === 'water') {   // generic polygon rings (coastline mask)
+            const rings = decodeMvtPolygonRings(rf.geom);
+            if (rings.length) out.push({ rings, extent });
+            continue;
+          }
           let hide3d = false, height = 12, minHeight = 0;
           if (rf.tags) {
             for (let t = 0; t + 1 < rf.tags.length; t += 2) {
@@ -205,13 +219,13 @@ function decodeBuildingLayer(arrayBuffer) {
           if (hide3d) continue;
           const rings = decodeMvtPolygonRings(rf.geom);
           if (rings.length === 0) continue;
-          buildings.push({ rings, extent, height: Math.max(3, Math.min(680, height)), minHeight: Math.max(0, minHeight) });
+          out.push({ rings, extent, height: Math.max(3, Math.min(680, height)), minHeight: Math.max(0, minHeight) });
         }
-        return buildings;
+        return out;
       }
     } else pbf.skip(wt);
   }
-  return buildings;
+  return out;
 }
 
 /* --- footprint -> oriented bounding box (metres, game axes: x east, z south) --- */
@@ -260,7 +274,7 @@ async function fetchBuildings() {
       const url = TILE_URL(Z, tx, ty);
       const res = await fetch(url);
       if (!res.ok) throw new Error(`tile fetch ${url} -> HTTP ${res.status}`);
-      const buildings = decodeBuildingLayer(await res.arrayBuffer());
+      const buildings = decodePolygonLayer(await res.arrayBuffer(), 'building');
       tiles++;
       for (const b of buildings) {
         if (b.height < MIN_H) continue;
@@ -305,12 +319,18 @@ function syntheticBuildings() {
 }
 
 function bakeManhattan(buildings) {
-  buildings.sort((a, b) => b.h - a.h);
+  // Prioritise the Manhattan Island core (dense Midtown/FiDi wall-to-wall),
+  // then the waterfronts (Brooklyn / Jersey City / Queens); tallest first
+  // within each band so the cap never drops a supertall for a shed.
+  const coreRank = b => (b.cx > -2100 && b.cx < 2100 && b.cz > -3900) ? 0 : 1;
+  buildings.sort((a, b) => coreRank(a) - coreRank(b) || b.h - a.h);
   const kept = buildings.slice(0, MAX_TOWERS);
   const ceilGrid = new Uint16Array(CITY_GRID_N * CITY_GRID_N);
   const cell = (2 * CITY_HALF_EXTENT) / CITY_GRID_N;
   const inputs = kept.map(b => {
-    const style = b.h >= 250 ? 2 : b.h >= 150 ? 1 : 0;
+    // Facade-atlas columns (renderer): 0 glass supertall, 1 silver-steel tower,
+    // 2 sunlit limestone mid-rise, 3 dark bronze/granite low-rise.
+    const style = b.h >= 240 ? 0 : b.h >= 150 ? 1 : b.h >= 55 ? 2 : 3;
     // ceiling coverage: rotated-corner AABB cells
     const c = Math.cos(b.yaw), s = Math.sin(b.yaw);
     let mnx = Infinity, mxx = -Infinity, mnz = Infinity, mxz = -Infinity;
@@ -333,6 +353,145 @@ function bakeManhattan(buildings) {
   return encodeCityPack({ halfExtent: CITY_HALF_EXTENT, gridN: CITY_GRID_N, buildings: inputs, ceilGrid });
 }
 
+/* --- satellite ground: ESRI z=14 stitch + OSM water alpha mask --- */
+// Game-plane extent in lat/lon (the ground plane is exactly [-4000, 4000]^2 m).
+function geoTileRange(z) {
+  const latMax = LAT0 + CITY_HALF_EXTENT / M_PER_LAT, latMin = LAT0 - CITY_HALF_EXTENT / M_PER_LAT;
+  const lonMin = LON0 - CITY_HALF_EXTENT / M_PER_LON, lonMax = LON0 + CITY_HALF_EXTENT / M_PER_LON;
+  const a = latLonToTileF(latMax, lonMin, z), b = latLonToTileF(latMin, lonMax, z);
+  return { x0: Math.floor(a.tx), x1: Math.floor(b.tx), y0: Math.floor(a.ty), y1: Math.floor(b.ty) };
+}
+function metresToPx(x, z) {
+  return [(x + CITY_HALF_EXTENT) / (2 * CITY_HALF_EXTENT) * GROUND_PX,
+          (z + CITY_HALF_EXTENT) / (2 * CITY_HALF_EXTENT) * GROUND_PX];
+}
+function latLonToMetres(lat, lon) {
+  return [(lon - LON0) * M_PER_LON, -(lat - LAT0) * M_PER_LAT];
+}
+
+async function fetchWaterFeaturesPx() {
+  const { x0, x1, y0, y1 } = geoTileRange(Z);
+  const featsPx = [];
+  for (let ty = y0; ty <= y1; ty++) {
+    for (let tx = x0; tx <= x1; tx++) {
+      const res = await fetch(TILE_URL(Z, tx, ty));
+      if (!res.ok) throw new Error(`water tile fetch ${tx},${ty} -> HTTP ${res.status}`);
+      const feats = decodePolygonLayer(await res.arrayBuffer(), 'water');
+      for (const f of feats) {
+        // Keep the whole feature (outer ring + land holes) together: the
+        // browser fills it even-odd so islands inside ocean polygons survive.
+        const rings = [];
+        let inside = false;
+        for (const ring of f.rings) {
+          if (ring.length < 6) continue;
+          const px = [];
+          for (let i = 0; i + 1 < ring.length; i += 2) {
+            const { lat, lon } = tileToLatLon(tx + ring[i] / f.extent, ty + ring[i + 1] / f.extent, Z);
+            const [mx, mz] = latLonToMetres(lat, lon);
+            const [qx, qy] = metresToPx(mx, mz);
+            if (qx >= -8 && qx <= GROUND_PX + 8 && qy >= -8 && qy <= GROUND_PX + 8) inside = true;
+            px.push(Math.round(qx), Math.round(qy));
+          }
+          if (px.length >= 6) rings.push(px);
+        }
+        if (inside && rings.length) featsPx.push(rings);
+      }
+    }
+  }
+  return featsPx;
+}
+
+async function bakeGroundSatellite() {
+  const { x0, x1, y0, y1 } = geoTileRange(Z);
+  const tiles = [];
+  for (let ty = y0; ty <= y1; ty++) {
+    for (let tx = x0; tx <= x1; tx++) {
+      const url = ESRI_URL(Z, tx, ty);
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`ESRI tile fetch ${url} -> HTTP ${res.status}`);
+      const buf = Buffer.from(await res.arrayBuffer());
+      const nwLL = tileToLatLon(tx, ty, Z), seLL = tileToLatLon(tx + 1, ty + 1, Z);
+      const nw = latLonToMetres(nwLL.lat, nwLL.lon), se = latLonToMetres(seLL.lat, seLL.lon);
+      const [px0, py0] = metresToPx(nw[0], nw[1]), [px1, py1] = metresToPx(se[0], se[1]);
+      tiles.push({ url: 'data:image/jpeg;base64,' + buf.toString('base64'), x0: px0, y0: py0, x1: px1, y1: py1 });
+    }
+  }
+  console.log(`[BAKE] fetched ${tiles.length} ESRI tiles`);
+  const water = await fetchWaterFeaturesPx();
+  console.log(`[BAKE] water mask features: ${water.length}`);
+  if (!water.length) throw new Error('no water polygons decoded — coastline mask would be empty');
+
+  let chromium;
+  try { ({ chromium } = await import('playwright')); }
+  catch { throw new Error('playwright is required to stitch/encode the satellite ground (npm i --no-save playwright)'); }
+  const browser = await chromium.launch({ args: ['--no-sandbox'] });
+  let result;
+  try {
+    const page = await browser.newPage();
+    result = await page.evaluate(async ({ tiles, water, px }) => {
+      const cv = document.createElement('canvas'); cv.width = cv.height = px;
+      const ctx = cv.getContext('2d');
+      for (const t of tiles) {
+        const img = new globalThis.Image(); img.src = t.url;
+        await img.decode();
+        ctx.drawImage(img, t.x0, t.y0, t.x1 - t.x0, t.y1 - t.y0);
+      }
+      // Water mask: fill every water ring on a scratch canvas, erase with a soft edge.
+      const mask = document.createElement('canvas'); mask.width = mask.height = px;
+      const mctx = mask.getContext('2d');
+      mctx.fillStyle = '#ffffff';
+      for (const feat of water) {
+        mctx.beginPath();
+        for (const ring of feat) {
+          mctx.moveTo(ring[0], ring[1]);
+          for (let i = 2; i + 1 < ring.length; i += 2) mctx.lineTo(ring[i], ring[i + 1]);
+          mctx.closePath();
+        }
+        mctx.fill('evenodd');   // land holes inside ocean polygons stay opaque
+      }
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.filter = 'blur(2px)';
+      ctx.drawImage(mask, 0, 0);
+      ctx.filter = 'none';
+      // Feathered outer border (400 m) so the plane edge dissolves into the ocean.
+      const F = px * 400 / 8000;
+      const edge = (x0, y0, x1, y1, rx, ry, rw, rh) => {
+        const g = ctx.createLinearGradient(x0, y0, x1, y1);
+        g.addColorStop(0, 'rgba(0,0,0,1)');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(rx, ry, rw, rh);
+      };
+      edge(0, 0, 0, F, 0, 0, px, F);
+      edge(0, px, 0, px - F, 0, px - F, px, F);
+      edge(0, 0, F, 0, 0, 0, F, px);
+      edge(px, 0, px - F, 0, px - F, 0, F, px);
+      ctx.globalCompositeOperation = 'source-over';
+      let blob = await new Promise(r => cv.toBlob(r, 'image/webp', 0.82));
+      let kind = 'webp';
+      if (!blob) { blob = await new Promise(r => cv.toBlob(r, 'image/png')); kind = 'png'; }
+      if (!blob) throw new Error('canvas encode failed');
+      const dataUrl = await new Promise((res, rej) => {
+        const fr = new globalThis.FileReader();
+        fr.onload = () => res(fr.result);
+        fr.onerror = () => rej(new Error('FileReader failed'));
+        fr.readAsDataURL(blob);
+      });
+      return { kind, dataUrl };
+    }, { tiles, water, px: GROUND_PX });
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  const bytes = Buffer.from(result.dataUrl.split(',')[1], 'base64');
+  const outPath = result.kind === 'png' ? GROUND_PNG : GROUND_WEBP;
+  const stalePath = result.kind === 'png' ? GROUND_WEBP : GROUND_PNG;
+  fs.mkdirSync(path.dirname(outPath), { recursive: true });
+  fs.writeFileSync(outPath, bytes);
+  fs.rmSync(stalePath, { force: true });
+  console.log(`[BAKE] wrote ${outPath} — ${bytes.byteLength} bytes (${result.kind}, ${GROUND_PX}x${GROUND_PX})`);
+  return { path: outPath, bytes: bytes.byteLength, kind: result.kind };
+}
+
 async function main() {
   const synthetic = process.argv.includes('--synthetic-fallback');
   let buildings;
@@ -350,6 +509,10 @@ async function main() {
   let maxH = 0;
   for (const b of buildings) if (b.h > maxH) maxH = b.h;
   console.log(`[BAKE] wrote ${OUT} — ${bytes.byteLength} bytes, ${Math.min(buildings.length, MAX_TOWERS)} towers, max height ${Math.round(maxH)} m${synthetic ? ' (SYNTHETIC)' : ''}`);
+  if (!synthetic) {
+    const ground = await bakeGroundSatellite();
+    console.log(`[BAKE] ground ${ground.kind} ${ground.bytes} bytes -> ${ground.path}`);
+  }
 }
 
 main().catch(e => { console.error('[BAKE] FAILED:', e && e.message || e); process.exit(1); });

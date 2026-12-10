@@ -78,7 +78,7 @@
 <link rel="modulepreload" href="./src/ui_debrief_replay.js?v=36e03737" />
 <link rel="modulepreload" href="./src/ui_radio.js?v=cb2912af" />
 <link rel="modulepreload" href="./src/ui_social.js?v=e5bb9afe" />
-<link rel="modulepreload" href="./src/version.js?v=ed8d18b9" />
+<link rel="modulepreload" href="./src/version.js?v=ea69a7ca" />
 <link rel="modulepreload" href="./src/vfx.js?v=53767fbf" />
 <link rel="modulepreload" href="./src/weather.js?v=1c9fbbb2" />
 <link rel="modulepreload" href="./src/wetdeck.js?v=085746d7" />
@@ -507,7 +507,7 @@ import { createGear, GEAR_H, GEAR_PTS, GEAR_UNITS, setGearPoints } from './src/g
 import { createAtmosphere, PRESETS } from './src/atmosphere.js?v=efe437ee';
 import { createCanopyFX } from './src/canopy.js?v=8fd027fb';
 import { createNVG } from './src/nvg.js?v=2cfdb807';
-import { createWorld, WORLD, CORE } from './src/world.js?v=0fc68a58';
+import { createWorld, WORLD, CORE } from './src/world.js?v=b2749387';
 import { mulberry32, createNoise2D, fbm } from './src/noise.js?v=6d065a5a';
 import { loadTerrainPack, loadTerrainMeta } from './src/terrainpack.js?v=ea3a38fc';
 import { createSurfaces } from './src/surfaces.js?v=da09a941';
@@ -521,7 +521,7 @@ import { createDebriefReplay } from './src/ui_debrief_replay.js';
 import { createRadioUI } from './src/ui_radio.js';
 import { DIFFICULTY_PRESETS, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from './src/difficulty.js?v=99f3cb09';
 import { SPW, SQUADRON, MODES, ROLES, ROLE_LABELS, LOADOUTS, LOADOUT_ORDER, loadLoadout, saveLoadout, loadSPW, saveSPW, loadLivery, saveLivery, loadMode, saveMode, loadRoles, saveRoles } from './src/loadout.js?v=7ca34302';
-import { BUILD_VERSION } from './src/version.js?v=ed8d18b9';
+import { BUILD_VERSION } from './src/version.js?v=ea69a7ca';
 import { RADIO_LINES, RADIO_BY_EVENT, RADIO_SPEAKERS, RADIO_HERO, RADIO_EVENTS } from './src/radioScript.js?v=2f05327f';
 import { createTelemetry, EV, EV_MAX } from './src/telemetry.js?v=5a0b684b';
 import { createRadioQueue } from './src/radioQueue.js?v=26851b63';
@@ -1693,7 +1693,7 @@ function loadMissionScene(m) {
   world.rebuild(MAPS[m.mapTag] || MAPS.ARCHIPELAGO);
   syncOceanDepthTexture();
   applyMapProps(MAPS[m.mapTag] || MAPS.ARCHIPELAGO);
-  ocean.visible = !m.freeFlight && m.mapTag !== 'MANHATTAN';   // the city ground plane owns the streets/rivers
+  ocean.visible = !m.freeFlight;   // Manhattan: animated ocean shows through the satellite ground's alpha cutouts
   if (m.freeFlight) {
     if (typeof radioReset === 'function') radioReset(0);
     if (!WX_FORCED) { weather.set('CLOUD_SEA', { instant: true }); vfx.setCloudSea(true); }

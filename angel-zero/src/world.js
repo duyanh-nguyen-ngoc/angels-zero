@@ -47,7 +47,7 @@ import { createGorgeTheatre } from './theatres/gorge.js?v=592a0818';
 import { createStraitTheatre } from './theatres/strait.js?v=54822bc6';
 import { decodeCityPack } from './city_pack.js?v=64e2ab2f';
 import { createCityCollider } from './city_collider.js?v=287da580';
-import { createManhattanTheatre } from './theatres/manhattan.js?v=5accfa73';
+import { createManhattanTheatre } from './theatres/manhattan.js?v=02f8351f';
 import { gorgeCentreX, gorgeSlope, gorgeHeading, gorgeDist, GORGE_FLOOR_Y, GORGE_RIM_Y, GORGE_CRATER_R,
   GORGE_CRATER_WALL_Y, GORGE_CRATER_Z, GORGE_GATE_Z, GORGE_GATE_N, GORGE_FORT, CEIL_M,
   GORGE_BBOX, GORGE_HALF_W, GORGE_RAMP_W, SEA_FLOOR_Y, RUNWAY_BBOX,
@@ -660,7 +660,7 @@ export function createWorld(THREE, env) {
         if (!res.ok) throw new Error('manhattan_osm.bin fetch failed: HTTP ' + res.status);
         cityPack = decodeCityPack(await res.arrayBuffer());
         cityCollider = createCityCollider(cityPack);
-        cityTheatre = createManhattanTheatre(THREE, { scene, pack: cityPack, mergeGeometries });
+        cityTheatre = createManhattanTheatre(THREE, { scene, pack: cityPack, mergeGeometries, groundUrl: 'assets/cities/manhattan_ground.webp' });
         return cityPack;
       })();
     }
