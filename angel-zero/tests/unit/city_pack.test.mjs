@@ -1,11 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { encodeCityPack, decodeCityPack, CITY_GRID_N, CITY_HALF_EXTENT } from '../../src/city_pack.js';
-
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+import { generateHarborCity, HARBOR_HALF_EXTENT } from '../../src/harbor_city_gen.js';
 
 test('encodeCityPack and decodeCityPack round-trip buildings and ceiling grid', () => {
   const ceilGrid = new Uint16Array(CITY_GRID_N * CITY_GRID_N);
@@ -33,26 +29,48 @@ test('decodeCityPack rejects invalid magic header', () => {
   assert.throws(() => decodeCityPack(new Uint8Array(64).buffer), /magic/i);
 });
 
-test('baked manhattan_osm.bin is dense (>= 8000 towers), stays under 350 KB, and contains supertall towers', () => {
-  const binPath = path.join(ROOT, 'assets', 'cities', 'manhattan_osm.bin');
-  const buf = fs.readFileSync(binPath);
-  assert.ok(buf.byteLength > 32 && buf.byteLength < 350 * 1024, `unexpected size ${buf.byteLength}`);
-  const pack = decodeCityPack(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
-  assert.ok(pack.count >= 8000, `expected >= 8000 dense towers, got ${pack.count}`);
-  let maxH = 0;
-  for (let i = 0; i < pack.count; i++) maxH = Math.max(maxH, pack.buildings[i * 8 + 4]);
-  assert.ok(maxH >= 250, `expected Manhattan supertalls >= 250 m, got ${maxH}`);
+test('generateHarborCity is deterministic, in-bounds, dense, and has all 6 archetypes', () => {
+  const a = generateHarborCity();
+  const b = generateHarborCity();
+  assert.equal(a.count, b.count);
+  assert.ok(a.buildings.every((v, i) => v === b.buildings[i]), 'seeded layout must be deterministic');
+  assert.equal(a.halfExtent, HARBOR_HALF_EXTENT);
+  assert.equal(a.halfExtent, 5000);
+  assert.ok(a.count >= 1500, `expected >= 1500 towers, got ${a.count}`);
+  const styles = new Set();
+  for (let i = 0; i < a.count; i++) {
+    const o = i * 8;
+    assert.ok(Math.abs(a.buildings[o]) <= 5000 && Math.abs(a.buildings[o + 1]) <= 5000, 'building out of bounds');
+    styles.add(a.buildings[o + 6]);
+  }
+  for (let s = 0; s <= 5; s++) assert.ok(styles.has(s), `archetype style ${s} missing`);
 });
 
-test('baked satellite ground texture exists under 1 MB with a real alpha mask', () => {
-  const webpPath = path.join(ROOT, 'assets', 'cities', 'manhattan_ground.webp');
-  const pngPath = path.join(ROOT, 'assets', 'cities', 'manhattan_ground.png');
-  const groundPath = fs.existsSync(webpPath) ? webpPath : pngPath;
-  assert.ok(fs.existsSync(groundPath), 'manhattan_ground.webp/.png missing');
-  const buf = fs.readFileSync(groundPath);
-  assert.ok(buf.byteLength > 10 * 1024 && buf.byteLength < 1024 * 1024, `ground size ${buf.byteLength}`);
-  if (groundPath.endsWith('.webp')) {
-    assert.equal(buf.subarray(0, 4).toString('ascii'), 'RIFF');
-    assert.equal(buf.subarray(8, 12).toString('ascii'), 'WEBP');
+test('Twin Skybridge Towers are 550 m with a flyable yMin span over the boulevard', () => {
+  const p = generateHarborCity();
+  const shafts = [];
+  let span = null, decks = 0;
+  for (let i = 0; i < p.count; i++) {
+    const o = i * 8;
+    if (p.buildings[o + 6] === 5 && p.yMin[i] === 0) shafts.push({ x: p.buildings[o], z: p.buildings[o + 1], h: p.buildings[o + 4] });
+    if (p.yMin[i] >= 200) span = { yMin: p.yMin[i], top: p.yMin[i] + p.buildings[o + 4], cz: p.buildings[o + 1] };
+    if (p.yMin[i] === 85) decks++;
+  }
+  assert.equal(shafts.length, 2);
+  assert.ok(shafts.every(s => s.h === 550 && Math.abs(s.x) === 95 && s.z === 1500), JSON.stringify(shafts));
+  assert.ok(span && span.yMin >= 210 && span.top <= 250 && span.cz === 1500, JSON.stringify(span));
+  assert.equal(decks, 2);
+  assert.equal(p.skybridge.towerH, 550);
+  assert.equal(p.bridges.length, 2);
+});
+
+test('120 m boulevard canyons stay clear of ground buildings', () => {
+  const p = generateHarborCity();
+  for (let i = 0; i < p.count; i++) {
+    if (p.yMin[i] > 0 || p.buildings[i * 8 + 6] === 5) continue;
+    const cx = p.buildings[i * 8], cz = p.buildings[i * 8 + 1];
+    const hx = p.buildings[i * 8 + 2], hz = p.buildings[i * 8 + 3];
+    assert.ok(cx - hx >= 55 || cx + hx <= -55, `N-S boulevard intrusion at x=${cx}`);
+    assert.ok(Math.abs(cz - 200) - hz >= 55, `E-W boulevard intrusion at z=${cz}`);
   }
 });
