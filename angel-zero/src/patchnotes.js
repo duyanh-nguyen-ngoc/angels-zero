@@ -3,6 +3,12 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.3.2', title: 'LAZY PATCH NOTES, 70% SMALLER F-15C LOD1, MODULAR UI/NAVAL & HYGIENE RATCHET', bullets: [
+    'Split src/patchnotes.js (-96.7 KB) into an on-demand lazy chunk loaded only when opening Patch Notes, keeping a tiny src/version.js boot constant with automated sync checks.',
+    'Re-baked AI LOD1 airframes with 0.04 simplify-error and 256 px WebP textures: f15c_lod1.glb dropped from 1.14 MB to 0.34 MB (-70%) and f22a_lod1.glb from 0.27 MB to 0.11 MB (-59%).',
+    'Extracted typed ui_debrief_replay.js (416 lines) and combat_naval.js (488 lines), trimming 706 lines out of index.html and src/combat.js.',
+    'Upgraded hygiene_check.mjs to enforce all 4 logdepthbuf chunks on 3D ShaderMaterials (catching & fixing deckMat in vfx.js), lock a zero-slack God-file line ratchet, and enforce opt-in // @ts-check.'
+  ] },
   { version: 'v1.3.1', title: 'VOLUMETRIC CLOUDS, FIBROUS CIRRUS & CLOUD-EXIT RAINBOW', bullets: [
     'Upgraded volumetric cumulus cliffs with 2-octave multi-scattering, cool slate-indigo undersides, stronger silver linings, taller CLOUD_SEA turrets, and deeper 3D fly-through mist (src/vfx.js).',
     'Added anisotropic high-altitude fibrous cirrus streaks, cool overcast cloud-core white-out, and a physically positioned 42-degree cloud-breakout rainbow arc (src/atmosphere.js).',
