@@ -3,6 +3,11 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.4.1', title: 'MANHATTAN SATELLITE COASTLINE & REFLECTIVE GLASS SKYLINE', bullets: [
+    'Replaced the flat grey ground grid with stitched 2048x2048 real ESRI satellite imagery (assets/cities/manhattan_ground.webp) alpha-masked along Hudson/East River water polygons so the animated ocean meets Manhattan\'s real shoreline.',
+    'Re-baked assets/cities/manhattan_osm.bin to 9,092 dense real-OSM Manhattan towers (174 KB) with zero empty downtown gaps.',
+    'Upgraded src/city_renderer.js to a 1024x1024 4-style architectural facade atlas + roughnessMap (reflective blue glass, silver steel, sunlit limestone, bronze/granite), stepped tower setbacks, rooftop penthouses, and spires within <= 20 draw calls.'
+  ] },
   { version: 'v1.4.0', title: 'MANHATTAN OSM SKYLINE DUEL', bullets: [
     'Added new Ace Duel mission SKYLINE_DUEL over a pre-baked 118 KB real-OSM Lower & Midtown Manhattan 8x8 km binary city pack (assets/cities/manhattan_osm.bin).',
     'Rendered the Manhattan skyline in <= 18 draw calls using 4x4 merged skyscraper chunks, procedural 512x512 glass/concrete window atlas, instanced red rooftop beacons, and Hudson/East River ground with clean theatre unmount disposal (src/city_renderer.js, src/theatres/manhattan.js).',
