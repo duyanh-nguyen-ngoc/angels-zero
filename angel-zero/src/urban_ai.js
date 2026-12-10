@@ -17,6 +17,20 @@ const _hitR = { hit: false, t: 1, idx: -1, nx: 0, ny: 0, nz: 0 };
 const RAY_ANG = 22 * Math.PI / 180;
 const ROOF_MARGIN = 35;
 
+// Shared scratch results for combat.js call sites (zero per-frame allocation).
+export const urbanSteerOut = { turnX: 0, climbY: 0, urgent: false };
+export const cityRayOut = { hit: false, t: 1, idx: -1, nx: 0, ny: 0, nz: 0 };
+export const citySphereOut = { hit: false, fatal: false, nx: 0, ny: 0, nz: 0, pen: 0 };
+
+/**
+ * Segment-vs-skyline query over the shared cityRayOut scratch.
+ * @param {any} collider city collider or null
+ * @returns {boolean} true when a tower blocks the segment
+ */
+export function citySegmentBlocked(collider, ax, ay, az, bx, by, bz) {
+  return !!collider && collider.raycastSegment(ax, ay, az, bx, by, bz, cityRayOut);
+}
+
 /**
  * @param {{ raycastSegment: (ax: number, ay: number, az: number, bx: number, by: number, bz: number, out: any) => boolean, rooftopAt: (x: number, z: number) => number }} collider
  * @param {{ x: number, y: number, z: number }} pos
@@ -35,15 +49,15 @@ export function steerUrbanAvoidance(collider, pos, fwd, speed, out) {
   const spd = Number.isFinite(speed) && speed > 0 ? speed : 0;
   const look = Math.max(260, spd * 2.2);
 
-  const cast = (dx, dz, scratch) => {
-    collider.raycastSegment(pos.x, pos.y, pos.z, pos.x + dx * look, pos.y, pos.z + dz * look, scratch);
-    return scratch.hit ? scratch.t : 1;                    // clearance 0..1 (1 = open to lookahead)
-  };
-  const cC = cast(fx, fz, _hitC);
+  // Inlined casts (no closure allocation): clearance = hit t, 1 = open to lookahead.
+  collider.raycastSegment(pos.x, pos.y, pos.z, pos.x + fx * look, pos.y, pos.z + fz * look, _hitC);
+  const cC = _hitC.hit ? _hitC.t : 1;
   const cA = Math.cos(RAY_ANG), sA = Math.sin(RAY_ANG);
   // Jet-right = fwd x up = (-fz, 0, fx); right ray rotates fwd toward it.
-  const cR = cast(fx * cA - fz * sA, fx * sA + fz * cA, _hitR);   // +22 deg toward jet-right
-  const cL = cast(fx * cA + fz * sA, -fx * sA + fz * cA, _hitL);  // -22 deg toward jet-left
+  collider.raycastSegment(pos.x, pos.y, pos.z, pos.x + (fx * cA - fz * sA) * look, pos.y, pos.z + (fx * sA + fz * cA) * look, _hitR);
+  const cR = _hitR.hit ? _hitR.t : 1;
+  collider.raycastSegment(pos.x, pos.y, pos.z, pos.x + (fx * cA + fz * sA) * look, pos.y, pos.z + (-fx * sA + fz * cA) * look, _hitL);
+  const cL = _hitL.hit ? _hitL.t : 1;
   const roof = collider.rooftopAt(pos.x, pos.z);
   const roofGap = pos.y - roof;
 

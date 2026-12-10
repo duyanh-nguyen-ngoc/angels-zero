@@ -60,6 +60,9 @@ for (const forbidden of ['AGENTS.md', 'PLAN.md', 'scripts', 'docs', 'prototype_f
 for (const f of fs.readdirSync(path.join(DIST, 'assets'))) {
   if (/_report\.json$/.test(f) || /\.md$/i.test(f)) throw new Error('[DIST] dev asset leaked: ' + f);
 }
+// SKYLINE_DUEL ships the baked OSM city pack (120 KB < 500 KB budget).
+if (!fs.existsSync(path.join(DIST, 'assets', 'cities', 'manhattan_osm.bin')))
+  throw new Error('[DIST] manhattan_osm.bin missing — SKYLINE_DUEL pack is required at runtime');
 console.log('[DIST] runtime files copied; internal files excluded');
 
 let esbuild = null;

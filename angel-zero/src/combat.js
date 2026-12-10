@@ -13,13 +13,11 @@ import { createDroneSwarm } from './drones.js?v=5887898c';
 import { createAceBFM } from './ace_bfm.js?v=62f3462e';
 import { DIFFICULTY_PRESETS } from './difficulty.js?v=99f3cb09';
 import { SPW } from './loadout.js?v=7ca34302';
-import { missionConfig } from './missions.js?v=85df9de9';
+import { missionConfig } from './missions.js?v=69be706b';
 import { createCombatNaval } from './combat_naval.js?v=c42c50ce';
 import { disposeObject3D } from './mem.js?v=7e7000b7';
-import { gorgeCentreX, gorgeSlope, gorgeHeading, gorgeDist, GORGE_GATE_Z, GORGE_GATE_N, GORGE_FLOOR_Y, GORGE_RIM_Y,
-  GORGE_CRATER_Z, GORGE_CRATER_R, GORGE_CRATER_WALL_Y, GORGE_FORT, GORGE_ARC_M, GORGE_SPAWN_Z, GORGE_Z0, GORGE_RAMP_W, CEIL_M,
-  GORGE_SC_X, GORGE_SC_ZA, GORGE_SC_ZB, GORGE_SC_HALF_W, GORGE_SC_ARCH_Z, GORGE_SC_ARCH_Y0,
-  GORGE_SC_ARCH_W, GORGE_SC_SKIP, GORGE_SC_SAVE_M } from './maps.js?v=50cb4b9b';
+import { steerUrbanAvoidance, urbanSteerOut, citySphereOut, citySegmentBlocked } from './urban_ai.js?v=c0803c21';
+import { gorgeCentreX, gorgeSlope, gorgeHeading, gorgeDist, GORGE_GATE_Z, GORGE_GATE_N, GORGE_FLOOR_Y, GORGE_RIM_Y, GORGE_CRATER_Z, GORGE_CRATER_R, GORGE_CRATER_WALL_Y, GORGE_FORT, GORGE_ARC_M, GORGE_SPAWN_Z, GORGE_Z0, GORGE_RAMP_W, CEIL_M, GORGE_SC_X, GORGE_SC_ZA, GORGE_SC_ZB, GORGE_SC_HALF_W, GORGE_SC_ARCH_Z, GORGE_SC_ARCH_Y0, GORGE_SC_ARCH_W, GORGE_SC_SKIP, GORGE_SC_SAVE_M } from './maps.js?v=8ad9a2e5';
 
 const NM = 1852, FT = 0.3048, G0 = 9.81;
 // Allied CVN model: same 360 m deck as the procedural ship, re-anchored to the GLB.
@@ -46,8 +44,7 @@ const CARRIER_TRAP_DY = 5.5;                             // ray fallback when a 
 // Strike campaign: four jammer bunkers, one-shot-per-sortie, altitude-gated EW field.
 const STRIKE_N = 4, STRIKE_HP_K = 2.2, STRIKE_SPLASH = 110, STRIKE_PTS = 1200, JAM_ALT = 500 * FT, JAM_R = 2800;
 // Staged naval escalation / trench run / guns-only duel.
-const SHIP_HP = { DDG: 3, CG: 5, CV_FLAG: 10 }, SHIP_SCALE = { DDG: 1, CG: 1.25, CV_FLAG: 1.9 };
-const SHIP_SAM_CD = 9;
+const SHIP_HP = { DDG: 3, CG: 5, CV_FLAG: 10 }, SHIP_SCALE = { DDG: 1, CG: 1.25, CV_FLAG: 1.9 }, SHIP_SAM_CD = 9;
 const AMB_SPAWN_D = 6000, AMB_SPAWN_ALT = 2500, AMB_MAX = 3;
 // Linked weak points + flagship VLS telegraph.
 const SUB_HP = 2, SUB_HIT_R = 14, SUB_PTS = 600;
@@ -60,9 +57,7 @@ const CANYON_SAM_MAX = 24, CEIL_ARM_DELAY = 8.0, CEIL_HYST_M = 10;
 const CEIL_WARN_S = 3.5, CEIL_SALVO_MIN = 4, CEIL_SALVO_MAX = 6, CEIL_SALVO_CD = 1.8, CEIL_STAGGER = 0.12;
 const CEIL_SAM_MIN_D = 250, CEIL_MASK_M = CEIL_M - 30;
 const CANYON_GATE_N = GORGE_GATE_N;
-const CLIMB_WALL_T = 10, CLIMB_SALVO_MIN = 4, CLIMB_SALVO_MAX = 5, CLIMB_SALVO_CD = 2.4;
-const SAM_V = 480, SAM_G = 13, SAM_BRUTAL_V = 600, SAM_BRUTAL_G = 20, SAM_LIFE = 14;
-const SAM_SITE_PER_GATE = 2, CRATER_SITE_N = 8;
+const CLIMB_WALL_T = 10, CLIMB_SALVO_MIN = 4, CLIMB_SALVO_MAX = 5, CLIMB_SALVO_CD = 2.4, SAM_V = 480, SAM_G = 13, SAM_BRUTAL_V = 600, SAM_BRUTAL_G = 20, SAM_LIFE = 14, SAM_SITE_PER_GATE = 2, CRATER_SITE_N = 8;
 // One-engine recovery + mid-mission ace intrusion.
 const BW_PTS = 2000, BW_KEY = 'BROKEN_WING';
 const INTR_COMBO = 4, INTR_CUT_S = 1.5, INTR_HP = 160, INTR_DROP_DY = 1800, INTR_BONUS = 1500;
@@ -1600,6 +1595,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     if (e.ace && e.tac !== 'PATROL' && e.tac !== 'RECOVER') { maxG = e.gMax; if (e.tac === 'ENGAGE') useAB = useAB || dist > 900; }   // Ace flies at its 8.5 G limit
     if (desired.lengthSq() < 1e-6) desired.copy(e.fwd);
     desired.normalize();
+    if (e.aceFlight && env.getCityCollider) { const cc = env.getCityCollider(); if (cc) { steerUrbanAvoidance(cc, e.pos, e.fwd, e.speed, urbanSteerOut); if (urbanSteerOut.turnX || urbanSteerOut.climbY) { desired.addScaledVector(right, urbanSteerOut.turnX * 1.5); desired.y += urbanSteerOut.climbY * 0.9; desired.normalize(); if (urbanSteerOut.urgent) maxG = Math.max(maxG, 9); } } }
     // Beam/notch: hold perpendicular to the threat for 2.5 s (radar-only bonus).
     if (e.bfm && e.bfm.notchT > 0) {
       e.bfm.notchT -= dt;
@@ -1773,6 +1769,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
       if (e.fwd.y < 0.12) { e.fwd.y = 0.12; e.fwd.normalize(); e.vel.copy(e.fwd).multiplyScalar(e.speed); }
     }
     ai.minClear = Math.min(ai.minClear, e.pos.y - g0);
+    { const cc = env.getCityCollider ? env.getCityCollider() : null; if (cc && cc.collideSphere(e.pos.x, e.pos.y, e.pos.z, 6, e.vel.x, e.vel.y, e.vel.z, citySphereOut)) { e.pos.x += citySphereOut.nx * citySphereOut.pen; e.pos.y += citySphereOut.ny * citySphereOut.pen; e.pos.z += citySphereOut.nz * citySphereOut.pen; } }
     orient(e);
 
     // Wingtip condensation streaks in hard pulls (static world points -> streaks).
@@ -2478,12 +2475,14 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
   // Forward radar picture, best first (off-boresight angle + small range weight).
   function radarCandidates(half = RADAR_HALF, range = RADAR_RANGE) {
     const fwd = fwdOf(), out = _rcOut, L = lockables();     // pooled result: valid until the next radarCandidates() call
+    const cc = env.getCityCollider ? env.getCityCollider() : null;   // Manhattan towers mask the radar picture
     out.length = 0;
     for (let i = 0; i < L.length && out.length < RC_N; i++) {  // bandits + live task-force ships
       const e = L[i];
       if (!e.alive) continue;
       const to = _rcTo.copy(e.pos).sub(S.position), d = to.length();
       if (d < 1 || d > range) continue;
+      if (cc && !cc.losClear(S.position.x, S.position.y, S.position.z, e.pos.x, e.pos.y, e.pos.z)) continue;
       const err = Math.acos(clamp(to.divideScalar(d).dot(fwd), -1, 1));
       if (err > half) continue;
       const c = _rcPool[out.length];
@@ -2622,7 +2621,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     }
     const to = _lkTo.copy(t.pos).sub(S.position), d = to.length();
     const off = Math.acos(clamp(to.divideScalar(Math.max(d, 1e-3)).dot(_dlzAxis), -1, 1));
-    const obscured = (t.cloud || 0) > CLOUD_T;
+    const obscured = (t.cloud || 0) > CLOUD_T || citySegmentBlocked(env.getCityCollider ? env.getCityCollider() : null, S.position.x, S.position.y, S.position.z, t.pos.x, t.pos.y, t.pos.z);
     const wasObscured = C.targetObscured;
     C.targetObscured = obscured; C.seekerOff = off; C.targetRange = d;
     // Dynamic launch zone: tail chase shortens the no-escape envelope, head-on extends Rmax.
@@ -3910,7 +3909,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
           if (env.onSfx) env.onSfx('lockdrop', null, 1);
         }
         if (tgt && !m.enemy && !tgt.isPlayer && !tgt.isFlare && tgt.alive) {
-          const tc = (tgt.cloud || 0) > CLOUD_T;
+          const tc = (tgt.cloud || 0) > CLOUD_T || citySegmentBlocked(env.getCityCollider ? env.getCityCollider() : null, pos.x, pos.y, pos.z, tgt.pos.x, tgt.pos.y, tgt.pos.z);
           if (!m.lostTrack) {
             // Target hidden in cloud for ~0.4 s: proportional-navigation lock is lost.
             m.cloudT = tc ? (m.cloudT || 0) + dt : 0;
@@ -4033,7 +4032,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
       pos.addScaledVector(m.vel, dt);
       if (m.enemy && playerActive) checkCloseCall(m, pos);
       if (speed > 1) m.mesh.quaternion.setFromUnitVectors(MSL_NOSE, _mDir.copy(m.vel).normalize());
-      if (m.age > m.life || pos.y < groundLevel(pos.x, pos.z)) {
+      if (m.age > m.life || pos.y < groundLevel(pos.x, pos.z) || citySegmentBlocked(env.getCityCollider ? env.getCityCollider() : null, m.prevPos.x, m.prevPos.y, m.prevPos.z, pos.x, pos.y, pos.z)) {
         if (pos.y < groundLevel(pos.x, pos.z) && terrainHeight(pos.x, pos.z) < 0) splash(pos, 0.5); else explosion(pos, 0.5);
         logShot(m, m.cloudLost ? 'CLOUD' : m.terrainLost ? 'TERRAIN' : m.lostTrack ? 'LOST' : m.target ? 'MISS' : 'DUMB');
         if (m.sam) C.samLive = Math.max(0, C.samLive - 1);

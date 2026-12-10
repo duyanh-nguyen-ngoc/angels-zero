@@ -138,8 +138,11 @@ const preloadLines = ['<!-- MODULEPRELOAD:START -->'];
 preloadLines.push('<link rel="modulepreload" href="./vendor/three/build/three.module.min.js" />');
 // Lazy chunks stay out of the preload block: terrain worker + patchnotes
 // (99 KB, dynamic-imported on modal open since v1.3.2). freeflight/training/
-// cockpit modules already skip via the bare-'three' rule below.
-const LAZY_PRELOAD_SKIP = new Set(['src/terrain_worker.js', 'src/patchnotes.js']);
+// cockpit modules already skip via the bare-'three' rule below. The Manhattan
+// city modules only load for SKYLINE_DUEL sorties (like patchnotes, they stay
+// out of every other boot's preload budget — and the index line ratchet).
+const LAZY_PRELOAD_SKIP = new Set(['src/terrain_worker.js', 'src/patchnotes.js',
+  'src/city_pack.js', 'src/city_collider.js', 'src/city_renderer.js', 'src/theatres/manhattan.js', 'src/urban_ai.js']);
 for (const f of srcFiles) {
   if (LAZY_PRELOAD_SKIP.has(f)) continue;
   if (/\bfrom\s+['"]three(?:\/|['"])/.test(working.get(f))) continue;

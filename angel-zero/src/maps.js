@@ -111,5 +111,11 @@ export const MAPS = {
     carrier: null, fleet: [],
     cloudSea: { base: 1067, top: 1768 }, fogFar: 60000,
     props: { terrain: false, islands: false, runway: false, baseBldg: false, radar: false, foliage: false, gorge: false, strait: false }
+  },
+  MANHATTAN: {
+    heightFn: 'manhattan', islands: [], canyonAmp: 1, runway: false,
+    carrier: { pos: [-3400, 0, 3000], hdg: 0, spd: 4.1 }, fleet: [],
+    cloudSea: null, fogFar: 26000,
+    props: { terrain: false, islands: false, runway: false, baseBldg: false, radar: false, foliage: false, gorge: false, strait: false }
   }
 };
