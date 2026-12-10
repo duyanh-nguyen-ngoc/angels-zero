@@ -13,6 +13,7 @@ import { createCityRenderer } from '../city_renderer.js';
  * @property {any} pack decoded AZC1 pack
  * @property {(geometries: any[]) => any} mergeGeometries
  * @property {(size: number, draw: (ctx: any) => void) => any} [makeCanvasTexture]
+ * @property {string} [groundUrl] satellite ground texture URL
  */
 
 /**

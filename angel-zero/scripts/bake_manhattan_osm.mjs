@@ -432,7 +432,7 @@ async function bakeGroundSatellite() {
       const cv = document.createElement('canvas'); cv.width = cv.height = px;
       const ctx = cv.getContext('2d');
       for (const t of tiles) {
-        const img = new Image(); img.src = t.url;
+        const img = new globalThis.Image(); img.src = t.url;
         await img.decode();
         ctx.drawImage(img, t.x0, t.y0, t.x1 - t.x0, t.y1 - t.y0);
       }
@@ -472,7 +472,7 @@ async function bakeGroundSatellite() {
       if (!blob) { blob = await new Promise(r => cv.toBlob(r, 'image/png')); kind = 'png'; }
       if (!blob) throw new Error('canvas encode failed');
       const dataUrl = await new Promise((res, rej) => {
-        const fr = new FileReader();
+        const fr = new globalThis.FileReader();
         fr.onload = () => res(fr.result);
         fr.onerror = () => rej(new Error('FileReader failed'));
         fr.readAsDataURL(blob);
