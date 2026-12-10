@@ -77,7 +77,13 @@ test('renderer builds <= 16 tower chunks and <= 20 total draw calls with beacons
   assert.ok(s.chunkCount <= 16, `chunkCount ${s.chunkCount} > 16`);
   assert.ok(s.drawCalls <= 20, `drawCalls ${s.drawCalls} > 20`);
   assert.equal(s.beaconCount, 2);                    // 320 m + 190 m towers only
-  assert.ok(s.tris > 0);
+  // 320m: shaft+tier+penthouse+spire; 190m: shaft+tier+penthouse; 80m: shaft => >= 100 tris
+  assert.ok(s.tris >= 100, `setback/spire geometry missing, tris=${s.tris}`);
+  const ground = r.group.children.find(o => o.geometry && o.geometry.type === 'PlaneGeometry');
+  assert.ok(ground, 'satellite ground mesh missing');
+  assert.equal(ground.position.y, 1.2);
+  assert.equal(ground.material.transparent, true);
+  assert.equal(ground.material.alphaTest, 0.08);
   assert.equal(scene.children.length, 1);
   r.dispose();
 });

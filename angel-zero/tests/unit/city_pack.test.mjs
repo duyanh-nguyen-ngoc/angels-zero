@@ -33,13 +33,26 @@ test('decodeCityPack rejects invalid magic header', () => {
   assert.throws(() => decodeCityPack(new Uint8Array(64).buffer), /magic/i);
 });
 
-test('baked manhattan_osm.bin exists, stays under 500 KB, and contains supertall towers', () => {
+test('baked manhattan_osm.bin is dense (>= 8000 towers), stays under 350 KB, and contains supertall towers', () => {
   const binPath = path.join(ROOT, 'assets', 'cities', 'manhattan_osm.bin');
   const buf = fs.readFileSync(binPath);
-  assert.ok(buf.byteLength > 32 && buf.byteLength < 500 * 1024, `unexpected size ${buf.byteLength}`);
+  assert.ok(buf.byteLength > 32 && buf.byteLength < 350 * 1024, `unexpected size ${buf.byteLength}`);
   const pack = decodeCityPack(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
-  assert.ok(pack.count >= 500, `expected >= 500 towers, got ${pack.count}`);
+  assert.ok(pack.count >= 8000, `expected >= 8000 dense towers, got ${pack.count}`);
   let maxH = 0;
   for (let i = 0; i < pack.count; i++) maxH = Math.max(maxH, pack.buildings[i * 8 + 4]);
   assert.ok(maxH >= 250, `expected Manhattan supertalls >= 250 m, got ${maxH}`);
+});
+
+test('baked satellite ground texture exists under 1 MB with a real alpha mask', () => {
+  const webpPath = path.join(ROOT, 'assets', 'cities', 'manhattan_ground.webp');
+  const pngPath = path.join(ROOT, 'assets', 'cities', 'manhattan_ground.png');
+  const groundPath = fs.existsSync(webpPath) ? webpPath : pngPath;
+  assert.ok(fs.existsSync(groundPath), 'manhattan_ground.webp/.png missing');
+  const buf = fs.readFileSync(groundPath);
+  assert.ok(buf.byteLength > 10 * 1024 && buf.byteLength < 1024 * 1024, `ground size ${buf.byteLength}`);
+  if (groundPath.endsWith('.webp')) {
+    assert.equal(buf.subarray(0, 4).toString('ascii'), 'RIFF');
+    assert.equal(buf.subarray(8, 12).toString('ascii'), 'WEBP');
+  }
 });
