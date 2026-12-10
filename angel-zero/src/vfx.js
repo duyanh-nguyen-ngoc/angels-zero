@@ -1967,6 +1967,7 @@ export function createVFX(THREE, env) {
       varying vec3 vWorld;
       float hg(float c, float g) { float g2 = g * g; return (1.0 - g2) / (12.566 * pow(1.0 + g2 - 2.0 * g * c, 1.5)); }
       void main() {
+        #include <logdepthbuf_fragment>
         vec3 ro = cameraPosition, rd = normalize(vWorld - cameraPosition);
         float y0 = uDeckY.x, y1 = uDeckY.x + uDeckY.y;
         float t0, t1;
@@ -2059,7 +2060,6 @@ export function createVFX(THREE, env) {
         // underside with coarse steps and smear into streaks -> dissolve them into the haze.
         else if (ro.y < y0) alpha *= smoothstep(0.008, 0.045, rd.y);
         gl_FragColor = vec4(col, alpha);
-        ${isGL2 ? '#ifdef USE_LOGDEPTHBUF\n          gl_FragDepth = log2(1.0 + max(dist * dot(rd, uCamFwd), 1.0)) * logDepthBufFC * 0.5;\n        #endif' : ''}
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
