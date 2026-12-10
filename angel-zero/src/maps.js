@@ -114,7 +114,7 @@ export const MAPS = {
   },
   MANHATTAN: {
     heightFn: 'manhattan', islands: [], canyonAmp: 1, runway: false,
-    carrier: { pos: [-3400, 0, 3000], hdg: 0, spd: 4.1 }, fleet: [],
+    carrier: { pos: [-3400, 0, 3400], hdg: 0, spd: 4.1 }, fleet: [],   // open bay water SW of the West District
     cloudSea: null, fogFar: 26000,
     props: { terrain: false, islands: false, runway: false, baseBldg: false, radar: false, foliage: false, gorge: false, strait: false }
   }

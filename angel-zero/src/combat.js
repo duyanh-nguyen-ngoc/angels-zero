@@ -13,11 +13,11 @@ import { createDroneSwarm } from './drones.js?v=5887898c';
 import { createAceBFM } from './ace_bfm.js?v=62f3462e';
 import { DIFFICULTY_PRESETS } from './difficulty.js?v=99f3cb09';
 import { SPW } from './loadout.js?v=7ca34302';
-import { missionConfig } from './missions.js?v=69be706b';
+import { missionConfig } from './missions.js?v=a7a81293';
 import { createCombatNaval } from './combat_naval.js?v=c42c50ce';
 import { disposeObject3D } from './mem.js?v=7e7000b7';
 import { steerUrbanAvoidance, urbanSteerOut, citySphereOut, citySegmentBlocked } from './urban_ai.js?v=c0803c21';
-import { gorgeCentreX, gorgeSlope, gorgeHeading, gorgeDist, GORGE_GATE_Z, GORGE_GATE_N, GORGE_FLOOR_Y, GORGE_RIM_Y, GORGE_CRATER_Z, GORGE_CRATER_R, GORGE_CRATER_WALL_Y, GORGE_FORT, GORGE_ARC_M, GORGE_SPAWN_Z, GORGE_Z0, GORGE_RAMP_W, CEIL_M, GORGE_SC_X, GORGE_SC_ZA, GORGE_SC_ZB, GORGE_SC_HALF_W, GORGE_SC_ARCH_Z, GORGE_SC_ARCH_Y0, GORGE_SC_ARCH_W, GORGE_SC_SKIP, GORGE_SC_SAVE_M } from './maps.js?v=8ad9a2e5';
+import { gorgeCentreX, gorgeSlope, gorgeHeading, gorgeDist, GORGE_GATE_Z, GORGE_GATE_N, GORGE_FLOOR_Y, GORGE_RIM_Y, GORGE_CRATER_Z, GORGE_CRATER_R, GORGE_CRATER_WALL_Y, GORGE_FORT, GORGE_ARC_M, GORGE_SPAWN_Z, GORGE_Z0, GORGE_RAMP_W, CEIL_M, GORGE_SC_X, GORGE_SC_ZA, GORGE_SC_ZB, GORGE_SC_HALF_W, GORGE_SC_ARCH_Z, GORGE_SC_ARCH_Y0, GORGE_SC_ARCH_W, GORGE_SC_SKIP, GORGE_SC_SAVE_M } from './maps.js?v=488d6c94';
 
 const NM = 1852, FT = 0.3048, G0 = 9.81;
 // Allied CVN model: same 360 m deck as the procedural ship, re-anchored to the GLB.

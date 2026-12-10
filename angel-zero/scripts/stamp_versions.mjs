@@ -142,7 +142,8 @@ preloadLines.push('<link rel="modulepreload" href="./vendor/three/build/three.mo
 // city modules only load for SKYLINE_DUEL sorties (like patchnotes, they stay
 // out of every other boot's preload budget — and the index line ratchet).
 const LAZY_PRELOAD_SKIP = new Set(['src/terrain_worker.js', 'src/patchnotes.js',
-  'src/city_pack.js', 'src/city_collider.js', 'src/city_renderer.js', 'src/theatres/manhattan.js', 'src/urban_ai.js']);
+  'src/city_pack.js', 'src/city_collider.js', 'src/city_renderer.js', 'src/theatres/manhattan.js', 'src/urban_ai.js',
+  'src/harbor_city_gen.js']);
 for (const f of srcFiles) {
   if (LAZY_PRELOAD_SKIP.has(f)) continue;
   if (/\bfrom\s+['"]three(?:\/|['"])/.test(working.get(f))) continue;

@@ -133,11 +133,10 @@ export function generateHarborCity(seed = 2026) {
   }
   // East & West outer-bay coastal districts.
   const stepD = 118;
-  for (const side of [-1, 1]) {
+  for (const [dx0, dx1] of [[-4900, -2800], [2800, 4900]]) {
     for (let gz = -2300; gz <= 2300; gz += stepD) {
-      for (let gx = 2800 + (side < 0 ? -2100 : 0); gx <= 2800 + (side < 0 ? 0 : 2100); gx += stepD) {
+      for (let gx = dx0; gx <= dx1; gx += stepD) {
         const cx = gx + (rnd() - 0.5) * 44, cz = gz + (rnd() - 0.5) * 44;
-        if (cx < -4920 || cx > 4920) continue;
         if (rnd() < 0.8) place(cx, cz, true);
       }
     }

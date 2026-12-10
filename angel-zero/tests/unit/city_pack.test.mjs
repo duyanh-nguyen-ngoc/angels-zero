@@ -64,6 +64,17 @@ test('Twin Skybridge Towers are 550 m with a flyable yMin span over the boulevar
   assert.equal(p.bridges.length, 2);
 });
 
+test('no ground buildings float over the bay water gaps', () => {
+  const p = generateHarborCity();
+  for (let i = 0; i < p.count; i++) {
+    if (p.yMin[i] > 0) continue;
+    const cx = p.buildings[i * 8], cz = p.buildings[i * 8 + 1];
+    if (cx < -2700 || cx > 2700) continue;   // coastal districts
+    const e = (cx / 1800) ** 2 + (cz / 2600) ** 2;
+    assert.ok(e <= 1.0, `island building over water at ${cx},${cz}`);
+  }
+});
+
 test('120 m boulevard canyons stay clear of ground buildings', () => {
   const p = generateHarborCity();
   for (let i = 0; i < p.count; i++) {
