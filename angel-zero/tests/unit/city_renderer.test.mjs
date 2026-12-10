@@ -23,8 +23,12 @@ function mergeGeometries(geos) {
     out.setAttribute(name, new THREE.BufferAttribute(arr, itemSize));
   }
   for (const g of geos) {
-    const idx = g.index.array;
-    for (let i = 0; i < idx.length; i++) index.push(idx[i] + vOff);
+    if (g.index) {
+      const idx = g.index.array;
+      for (let i = 0; i < idx.length; i++) index.push(idx[i] + vOff);
+    } else {
+      for (let i = 0; i < g.attributes.position.count; i++) index.push(i + vOff);
+    }
     vOff += g.attributes.position.count;
   }
   out.setIndex(index);
@@ -40,7 +44,8 @@ function fakeScene() {
 }
 
 function fakeCtx() {
-  return { fillStyle: '', strokeStyle: '', lineWidth: 1, fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {} };
+  return { fillStyle: '', strokeStyle: '', lineWidth: 1, fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {},
+    closePath() {}, fill() {}, clip() {}, save() {}, restore() {}, clearRect() {} };
 }
 
 function fakeCanvasTexture(THREE_NS) {
@@ -57,16 +62,26 @@ function testPack() {
     halfExtent: CITY_HALF_EXTENT,
     gridN: CITY_GRID_N,
     buildings: [
-      { cx: -3000, cz: -3000, hx: 30, hz: 25, h: 320, yaw: 0.2, style: 2, flags: 1 },
-      { cx: 2800, cz: 2900, hx: 35, hz: 20, h: 190, yaw: -0.15, style: 1, flags: 1 },
-      { cx: 0, cz: 0, hx: 22, hz: 22, h: 80, yaw: 0, style: 0, flags: 0 }
+      { cx: -2000, cz: -2000, hx: 26, hz: 26, h: 210, yaw: 0.1, style: 0, flags: 1 },
+      { cx: 0, cz: -1800, hx: 30, hz: 30, h: 340, yaw: 0, style: 1, flags: 1 },
+      { cx: 1800, cz: -1600, hx: 26, hz: 24, h: 260, yaw: -0.2, style: 2, flags: 1 },
+      { cx: -1600, cz: 800, hx: 28, hz: 22, h: 130, yaw: 0.3, style: 3, flags: 0 },
+      { cx: 1600, cz: 600, hx: 40, hz: 30, h: 85, yaw: 0, style: 4, flags: 0 },
+      { cx: -95, cz: 1500, hx: 38, hz: 38, h: 550, yaw: 0, style: 5, flags: 1 },
+      { cx: 95, cz: 1500, hx: 38, hz: 38, h: 550, yaw: 0, style: 5, flags: 1 },
+      { cx: 0, cz: 1500, hx: 133, hz: 22, h: 30, yaw: 0, style: 5, flags: 2 }
     ],
     ceilGrid
   });
-  return decodeCityPack(bytes.buffer);
+  const pack = decodeCityPack(bytes.buffer);
+  pack.yMin = new Float32Array(pack.count);
+  pack.yMin[7] = 215;
+  pack.bridges = [{ x0: -1720, z0: 480, x1: -2820, z1: 680, deckY: 85 }];
+  pack.skybridge = { x: 0, z: 1500, spanZ: 44, deckY: 215, deckH: 30, towerH: 550 };
+  return pack;
 }
 
-test('renderer builds <= 16 tower chunks and <= 20 total draw calls with beacons on tall towers', () => {
+test('renderer builds <= 16 chunks and <= 22 total draws (6 archetypes + islands + bridges)', () => {
   const scene = fakeScene();
   const r = createCityRenderer(THREE, testPack(), {
     scene, mergeGeometries, makeCanvasTexture: fakeCanvasTexture(THREE)
@@ -75,16 +90,29 @@ test('renderer builds <= 16 tower chunks and <= 20 total draw calls with beacons
   const s = r.stats();
   assert.ok(s.mounted);
   assert.ok(s.chunkCount <= 16, `chunkCount ${s.chunkCount} > 16`);
-  assert.ok(s.drawCalls <= 20, `drawCalls ${s.drawCalls} > 20`);
-  assert.equal(s.beaconCount, 2);                    // 320 m + 190 m towers only
-  // 320m: shaft+tier+penthouse+spire; 190m: shaft+tier+penthouse; 80m: shaft => >= 100 tris
-  assert.ok(s.tris >= 100, `setback/spire geometry missing, tris=${s.tris}`);
-  const ground = r.group.children.find(o => o.geometry && o.geometry.type === 'PlaneGeometry');
-  assert.ok(ground, 'satellite ground mesh missing');
-  assert.equal(ground.position.y, 1.2);
-  assert.equal(ground.material.transparent, true);
-  assert.equal(ground.material.alphaTest, 0.08);
+  assert.ok(s.drawCalls <= 22, `drawCalls ${s.drawCalls} > 22`);
+  assert.equal(s.beaconCount, 5);                    // 210/340/260 m + both 550 m twins
+  assert.ok(s.tris >= 500, `archetype geometry missing, tris=${s.tris}`);
+  const island = r.group.children.find(o => o.material && o.material.map && o.material.map.image && o.material.map.image.width === 2048);
+  assert.ok(island, 'sculpted island mesh with 2048 deck texture missing');
   assert.equal(scene.children.length, 1);
+  r.dispose();
+});
+
+test('updateLighting scales emissiveIntensity day < golden < night without allocating', () => {
+  const scene = fakeScene();
+  const r = createCityRenderer(THREE, testPack(), {
+    scene, mergeGeometries, makeCanvasTexture: fakeCanvasTexture(THREE)
+  });
+  const mat = r.group.children.find(o => o.material && o.material.emissiveMap).material;
+  r.updateLighting(1, 0);
+  const day = mat.emissiveIntensity;
+  r.updateLighting(0.05, 0.5);
+  const golden = mat.emissiveIntensity;
+  r.updateLighting(-0.3, 1);
+  const night = mat.emissiveIntensity;
+  assert.ok(day < golden && golden < night, `day=${day} golden=${golden} night=${night}`);
+  assert.ok(Math.abs(night - 1.45) < 1e-9, `night intensity ${night} != 1.45 cap`);
   r.dispose();
 });
 
@@ -110,7 +138,7 @@ test('manhattan theatre mount/unmount lifecycle disposes the renderer', () => {
   assert.equal(th.id, 'manhattan');
   th.mount();
   assert.ok(th.mounted);
-  assert.ok(th.stats().drawCalls > 0 && th.stats().drawCalls <= 20);
+  assert.ok(th.stats().drawCalls > 0 && th.stats().drawCalls <= 22);
   th.unmount();
   assert.equal(th.mounted, false);
   assert.equal(th.stats().drawCalls, 0);

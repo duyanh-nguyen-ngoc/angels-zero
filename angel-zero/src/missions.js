@@ -1,7 +1,7 @@
 // ANGELS ZERO — mission registry. One block + one MISSION_ORDER entry adds a mission.
 // Each mission supplies its spawn, waves, targets, map tag and soundtrack scenario.
 
-import { CEIL_M, GORGE_FORT, GORGE_X0, GORGE_Z0 } from './maps.js?v=8ad9a2e5';
+import { CEIL_M, GORGE_FORT, GORGE_X0, GORGE_Z0 } from './maps.js?v=488d6c94';
 
 export const MISSION_KEY = 'angelsZero_mission';
 
@@ -57,15 +57,15 @@ export const MISSIONS = {
     stages: [{ label: 'CRIMSON-1', ace: ['CRIMSON-1'], bandits: 0, clear: 'ACE' }]
   },
   SKYLINE_DUEL: {
-    id: 'SKYLINE_DUEL', title: 'SKYLINE DUEL',
-    brief: 'Guns and missiles between the towers. Beat CRIMSON-1 in the Manhattan canyons, then recover on the Hudson carrier.',
+    id: 'SKYLINE_DUEL', title: 'SKYLINE DUEL // HARBOR BAY',
+    brief: 'Guns and missiles between the towers. Beat CRIMSON-1 over Harbor Bay — thread the boulevard canyon under the Twin Skybridge, then recover on the bay carrier.',
     mapTag: 'MANHATTAN', launch: 'AIRBORNE', rtbType: 'CARRIER', bgmScenario: '08_crimson_duel', wxOverride: false,
-    spawn: { pos: [-950, 260, 2600], hdg: 0.15, spd: 215, onDeck: false },
+    spawn: { pos: [0, 300, 4600], hdg: 0, spd: 215, onDeck: false },
     waves: [],
     targets: [],
     weapons: { gun: true, msl: true, spw: false }, enemyMsl: true, wingmen: 'NONE', ceiling: null, gatesPath: null,
     ilsOnRtbOnly: true, noShips: true,
-    stages: [{ label: 'ACE // MANHATTAN', ace: ['CRIMSON-1'], bandits: 0, clear: 'ACE' }]
+    stages: [{ label: 'ACE // HARBOR BAY', ace: ['CRIMSON-1'], bandits: 0, clear: 'ACE' }]
   },
   FURBALL: {
     id: 'FURBALL', title: 'FURBALL',

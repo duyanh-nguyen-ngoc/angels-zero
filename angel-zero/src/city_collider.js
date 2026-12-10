@@ -18,7 +18,7 @@
 const GRID = 64; // spatial hash cells per axis (8 km / 125 m cells)
 
 /**
- * @param {{ halfExtent: number, gridN: number, count: number, buildings: Int16Array, ceilGrid: Uint16Array }} pack
+ * @param {{ halfExtent: number, gridN: number, count: number, buildings: Int16Array, ceilGrid: Uint16Array, yMin?: Float32Array }} pack
  * @returns {CityCollider}
  */
 export function createCityCollider(pack) {
@@ -26,6 +26,7 @@ export function createCityCollider(pack) {
   const cell = (2 * half) / GRID;
   const count = pack.count;
   const B = pack.buildings;
+  const YM = pack.yMin || null;   // per-building elevated-span floor (0/absent = ground)
   const cosY = new Float32Array(count);
   const sinY = new Float32Array(count);
   for (let i = 0; i < count; i++) {
@@ -89,21 +90,22 @@ export function createCityCollider(pack) {
         for (let k = offsets[cellIdx]; k < offsets[cellIdx + 1]; k++) {
           const i = items[k], o = i * 8;
           const bcx = B[o], bcz = B[o + 1], hx = B[o + 2], hz = B[o + 3], h = B[o + 4];
+          const yMin = YM ? YM[i] : 0, top = yMin + h;
           const c = cosY[i], s = sinY[i];
           const dx = x - bcx, dz = z - bcz;
           const lx = c * dx - s * dz, lz = s * dx + c * dz;
           const qx = Math.max(-hx, Math.min(hx, lx));
-          const qy = Math.max(0, Math.min(h, y));
+          const qy = Math.max(yMin, Math.min(top, y));
           const qz = Math.max(-hz, Math.min(hz, lz));
           let ddx = lx - qx, ddy = y - qy, ddz = lz - qz;
           let distSq = ddx * ddx + ddy * ddy + ddz * ddz;
           let nlx = 0, nly = 0, nlz = 0, pen;
           if (distSq < 1e-12) {
             // Centre inside the box: push out along the least-penetration axis.
-            const px = hx - Math.abs(lx), pz = hz - Math.abs(lz), py = Math.min(y, h - y);
+            const px = hx - Math.abs(lx), pz = hz - Math.abs(lz), py = Math.min(y - yMin, top - y);
             if (px <= pz && px <= py) { nlx = lx >= 0 ? 1 : -1; pen = px + r; }
             else if (pz <= py) { nlz = lz >= 0 ? 1 : -1; pen = pz + r; }
-            else { nly = y < h / 2 ? -1 : 1; pen = py + r; }
+            else { nly = y < yMin + h / 2 ? -1 : 1; pen = py + r; }
           } else {
             if (distSq >= r * r) continue;
             const inv = 1 / Math.sqrt(distSq);
@@ -147,6 +149,7 @@ export function createCityCollider(pack) {
           if (seenStamp[i] === seenEpoch) continue;
           seenStamp[i] = seenEpoch;
           const o = i * 8, bcx = B[o], bcz = B[o + 1], hx = B[o + 2], hz = B[o + 3], h = B[o + 4];
+          const yMin = YM ? YM[i] : 0;
           const c = cosY[i], s = sinY[i];
           // segment endpoints in building-local XZ
           const axl = c * (ax - bcx) - s * (az - bcz), azl = s * (ax - bcx) + c * (az - bcz);
@@ -173,7 +176,7 @@ export function createCityCollider(pack) {
           }
           if (tmin >= bestT) continue;
           const yAt = ay + dy * tmin;
-          if (yAt < 0 || yAt > h) continue;
+          if (yAt < yMin || yAt > yMin + h) continue;
           bestT = tmin; bestIdx = i;
           if (axis === 0) { bnx = sign * c; bnz = -sign * s; }
           else if (axis === 1) { bnx = sign * s; bnz = sign * c; }

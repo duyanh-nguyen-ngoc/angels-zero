@@ -1,5 +1,5 @@
 // @ts-check
-// ANGELS ZERO — Manhattan theatre lifecycle (v1.3.2 Task 3).
+// ANGELS ZERO — Harbor Bay theatre lifecycle (SKYLINE_DUEL map theatre).
 // Same mount/unmount contract as src/theatres/archipelago.js, backed by the
 // merged city renderer: mount builds/reuses the skyline group in-scene,
 // unmount detaches it and frees every GPU buffer (deterministic dispose),
@@ -13,7 +13,6 @@ import { createCityRenderer } from '../city_renderer.js';
  * @property {any} pack decoded AZC1 pack
  * @property {(geometries: any[]) => any} mergeGeometries
  * @property {(size: number, draw: (ctx: any) => void) => any} [makeCanvasTexture]
- * @property {string} [groundUrl] satellite ground texture URL
  */
 
 /**
@@ -38,6 +37,9 @@ export function createManhattanTheatre(THREE, env) {
         renderer.dispose();
         renderer = null;
       }
+    },
+    updateLighting(sunY, duskK) {
+      if (renderer) renderer.updateLighting(sunY, duskK);
     },
     stats() {
       return renderer ? renderer.stats() : { drawCalls: 0, chunkCount: 0, beaconCount: 0, tris: 0, mounted: false };
