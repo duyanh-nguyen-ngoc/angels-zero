@@ -21,14 +21,14 @@
 <!-- MODULEPRELOAD:START -->
 <link rel="modulepreload" href="./vendor/three/build/three.module.min.js" />
 <link rel="modulepreload" href="./src/ace_bfm.js?v=62f3462e" />
-<link rel="modulepreload" href="./src/ambient.js?v=bfb779bb" />
+<link rel="modulepreload" href="./src/ambient.js?v=d9b374a4" />
 <link rel="modulepreload" href="./src/atmosphere.js?v=efe437ee" />
-<link rel="modulepreload" href="./src/audio.js?v=3a756202" />
+<link rel="modulepreload" href="./src/audio.js?v=76a019c5" />
 <link rel="modulepreload" href="./src/blastfx.js?v=82413e46" />
 <link rel="modulepreload" href="./src/canopy.js?v=8fd027fb" />
 <link rel="modulepreload" href="./src/canopyglass.js?v=4fd33e76" />
 <link rel="modulepreload" href="./src/carrier_deck.js?v=20b9a0e2" />
-<link rel="modulepreload" href="./src/clipmap.js?v=32d32a74" />
+<link rel="modulepreload" href="./src/clipmap.js?v=bd51d070" />
 <link rel="modulepreload" href="./src/cloud_moisture.js?v=1ea4564d" />
 <link rel="modulepreload" href="./src/clutter.js?v=0d2f114b" />
 <link rel="modulepreload" href="./src/combat_naval.js?v=c42c50ce" />
@@ -41,22 +41,22 @@
 <link rel="modulepreload" href="./src/freeflight.js?v=93488a16" />
 <link rel="modulepreload" href="./src/freelook.js?v=cc9a66c2" />
 <link rel="modulepreload" href="./src/gear.js?v=6decdf2b" />
-<link rel="modulepreload" href="./src/geography.js?v=86562ef4" />
+<link rel="modulepreload" href="./src/geography.js?v=830fb57f" />
 <link rel="modulepreload" href="./src/gforce.js?v=c7f53b6d" />
 <link rel="modulepreload" href="./src/gforceShader.js?v=e062e666" />
-<link rel="modulepreload" href="./src/gorgesites.js?v=516134fc" />
+<link rel="modulepreload" href="./src/gorgesites.js?v=609f41e0" />
 <link rel="modulepreload" href="./src/headlook.js?v=e613ab26" />
-<link rel="modulepreload" href="./src/hud.js?v=5c378d8b" />
+<link rel="modulepreload" href="./src/hud.js?v=e59224e0" />
 <link rel="modulepreload" href="./src/hw_profile.js?v=391074c7" />
 <link rel="modulepreload" href="./src/input_ext.js?v=26ef7592" />
 <link rel="modulepreload" href="./src/input_math.js?v=41309f3b" />
 <link rel="modulepreload" href="./src/leaderboard.js?v=e16399c7" />
 <link rel="modulepreload" href="./src/livery.js?v=0ef56355" />
 <link rel="modulepreload" href="./src/loadout.js?v=7ca34302" />
-<link rel="modulepreload" href="./src/maps.js?v=8ad9a2e5" />
+<link rel="modulepreload" href="./src/maps.js?v=488d6c94" />
 <link rel="modulepreload" href="./src/mem.js?v=7e7000b7" />
 <link rel="modulepreload" href="./src/missile_guidance.js?v=611ef951" />
-<link rel="modulepreload" href="./src/missions.js?v=69be706b" />
+<link rel="modulepreload" href="./src/missions.js?v=a7a81293" />
 <link rel="modulepreload" href="./src/noise.js?v=6d065a5a" />
 <link rel="modulepreload" href="./src/nvg.js?v=2cfdb807" />
 <link rel="modulepreload" href="./src/ocean.js?v=abe9f30b" />
@@ -70,7 +70,7 @@
 <link rel="modulepreload" href="./src/stormfx.js?v=48357d51" />
 <link rel="modulepreload" href="./src/surfaces.js?v=da09a941" />
 <link rel="modulepreload" href="./src/telemetry.js?v=5a0b684b" />
-<link rel="modulepreload" href="./src/terrainpack.js?v=ea3a38fc" />
+<link rel="modulepreload" href="./src/terrainpack.js?v=e92951bc" />
 <link rel="modulepreload" href="./src/theatres/archipelago.js?v=00dd164b" />
 <link rel="modulepreload" href="./src/theatres/gorge.js?v=592a0818" />
 <link rel="modulepreload" href="./src/theatres/strait.js?v=54822bc6" />
@@ -78,7 +78,7 @@
 <link rel="modulepreload" href="./src/ui_debrief_replay.js?v=36e03737" />
 <link rel="modulepreload" href="./src/ui_radio.js?v=cb2912af" />
 <link rel="modulepreload" href="./src/ui_social.js?v=e5bb9afe" />
-<link rel="modulepreload" href="./src/version.js?v=ea69a7ca" />
+<link rel="modulepreload" href="./src/version.js?v=63abe3a4" />
 <link rel="modulepreload" href="./src/vfx.js?v=53767fbf" />
 <link rel="modulepreload" href="./src/weather.js?v=1c9fbbb2" />
 <link rel="modulepreload" href="./src/wetdeck.js?v=085746d7" />
@@ -489,16 +489,16 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // Bump the ?v= build tag on every release so CDN edges never mix module versions.
 import { createVFX } from './src/vfx.js?v=53767fbf';
-import { createAmbient } from './src/ambient.js?v=bfb779bb';
+import { createAmbient } from './src/ambient.js?v=d9b374a4';
 import { createStormFX } from './src/stormfx.js?v=48357d51';
 import { createWetDeck } from './src/wetdeck.js?v=085746d7';
 import { createBlastFX } from './src/blastfx.js?v=82413e46';
-import { createHUD } from './src/hud.js?v=5c378d8b';
-import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=f936c24f';
+import { createHUD } from './src/hud.js?v=e59224e0';
+import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=c3e22ece';
 import { shaped } from './src/input_math.js';
 import { createGameState } from './src/state.js?v=9c4db3a9';
 import { createEjection } from './src/eject.js?v=956f2679';
-import { createAudio } from './src/audio.js?v=3a756202';
+import { createAudio } from './src/audio.js?v=76a019c5';
 import { createYouTubeMusic } from './src/ytmusic.js?v=4f50a174';
 import { createRadio } from './src/radio.js?v=8d5eff09';
 import { createProfile, createCampaign, LIVERIES, liveryById, BW_KEY } from './src/profile.js?v=fc9070fe';
@@ -507,9 +507,9 @@ import { createGear, GEAR_H, GEAR_PTS, GEAR_UNITS, setGearPoints } from './src/g
 import { createAtmosphere, PRESETS } from './src/atmosphere.js?v=efe437ee';
 import { createCanopyFX } from './src/canopy.js?v=8fd027fb';
 import { createNVG } from './src/nvg.js?v=2cfdb807';
-import { createWorld, WORLD, CORE } from './src/world.js?v=b2749387';
+import { createWorld, WORLD, CORE } from './src/world.js?v=9daf9f5e';
 import { mulberry32, createNoise2D, fbm } from './src/noise.js?v=6d065a5a';
-import { loadTerrainPack, loadTerrainMeta } from './src/terrainpack.js?v=ea3a38fc';
+import { loadTerrainPack, loadTerrainMeta } from './src/terrainpack.js?v=e92951bc';
 import { createSurfaces } from './src/surfaces.js?v=da09a941';
 import { createWeather, WEATHER, WEATHER_ORDER } from './src/weather.js?v=1c9fbbb2';
 import { createFreeLook } from './src/freelook.js?v=cc9a66c2';
@@ -521,13 +521,13 @@ import { createDebriefReplay } from './src/ui_debrief_replay.js';
 import { createRadioUI } from './src/ui_radio.js';
 import { DIFFICULTY_PRESETS, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from './src/difficulty.js?v=99f3cb09';
 import { SPW, SQUADRON, MODES, ROLES, ROLE_LABELS, LOADOUTS, LOADOUT_ORDER, loadLoadout, saveLoadout, loadSPW, saveSPW, loadLivery, saveLivery, loadMode, saveMode, loadRoles, saveRoles } from './src/loadout.js?v=7ca34302';
-import { BUILD_VERSION } from './src/version.js?v=ea69a7ca';
+import { BUILD_VERSION } from './src/version.js?v=63abe3a4';
 import { RADIO_LINES, RADIO_BY_EVENT, RADIO_SPEAKERS, RADIO_HERO, RADIO_EVENTS } from './src/radioScript.js?v=2f05327f';
 import { createTelemetry, EV, EV_MAX } from './src/telemetry.js?v=5a0b684b';
 import { createRadioQueue } from './src/radioQueue.js?v=26851b63';
-import { MISSIONS, MISSION_ORDER, loadMission, saveMission } from './src/missions.js?v=69be706b';
+import { MISSIONS, MISSION_ORDER, loadMission, saveMission } from './src/missions.js?v=a7a81293';
 import { MAPS, gorgeCentreX, gorgeHeading, gorgeDist, FT, CEIL_M, GORGE_FLOOR_Y, GORGE_SPAWN_Z, GORGE_GATE_Z, GORGE_ARC_M,
-  GORGE_HALF_W, RUNWAY_BBOX, GORGE_SC_X, GORGE_SC_ZA } from './src/maps.js?v=8ad9a2e5';
+  GORGE_HALF_W, RUNWAY_BBOX, GORGE_SC_X, GORGE_SC_ZA } from './src/maps.js?v=488d6c94';
 import { encodeReplay, decodeReplay, buildReplayUrl, createSortieRecorder, REC_STRIDE, REC_RATE } from './src/replay_share.js?v=1efdbd93';
 import { fetchLeaderboard, submitScore } from './src/leaderboard.js?v=e16399c7';
 import { collectPilotSnapshot, applyPilotSnapshot, exportPilotCode, importPilotCode, generateSyncId, getSyncId, setSyncId, isSyncEnabled, setSyncEnabled, pushCloudProfile, pullCloudProfile, syncNow, setRefreshCallback } from './src/profile_sync.js?v=d5d280e9';

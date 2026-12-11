@@ -28,6 +28,9 @@ export const BLDG_STRIDE = 8; // [cx, cz, hx, hz, h, yawQ, style, flags]
  * @property {number} count
  * @property {Int16Array} buildings
  * @property {Uint16Array} ceilGrid
+ * @property {Float32Array} [yMin] elevated-span floor per building (Harbor Bay)
+ * @property {any} [skybridge]
+ * @property {any} [bridges]
  */
 
 /**

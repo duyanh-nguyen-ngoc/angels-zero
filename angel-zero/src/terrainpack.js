@@ -12,7 +12,7 @@
 //   outside the core       : horizonHeight(x, z, mapId) (GLSL twin in clipmap.js).
 // Zero allocations per query.
 
-import { CORE, horizonHeight, cragNoise, cragGate, CRAG_AMP, MAP_IDS, ss } from './geography.js?v=86562ef4';
+import { CORE, horizonHeight, cragNoise, cragGate, CRAG_AMP, MAP_IDS, ss } from './geography.js?v=830fb57f';
 
 export const CRAG_FADE = [1500, 2500];                     // m from the viewer (CPU == GPU)
 
