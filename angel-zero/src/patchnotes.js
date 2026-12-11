@@ -3,6 +3,11 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.5.0', title: 'HARBOR BAY METROPOLIS // 10x10 KM SKYLINE DUEL', bullets: [
+    'Replaced the Manhattan OSM binary pack (~1 MB retired) with a deterministic 10x10 km Harbor Bay Metropolis (src/harbor_city_gen.js): Central Downtown Island, Central Park, East/West coastal districts, and intersecting 120 m main boulevard canyons.',
+    'Built sculpted 3D seawall islands & piers over the real animated ocean, 6 multi-part skyscraper archetypes (<= 22 draw calls), 550 m Twin Supertall Skybridge Towers (220 m fly-under skybridge), Twin Cable-Stayed Suspension Bridges (85 m clearance), and dynamic Day/Golden/Night emissiveMap window lighting (src/city_renderer.js).',
+    'Added yMin elevated-span floor support to src/city_collider.js so jets weave cleanly underneath the 220 m skybridge and 85 m bridges while maintaining full tower/deck collisions.'
+  ] },
   { version: 'v1.4.1', title: 'MANHATTAN SATELLITE COASTLINE & REFLECTIVE GLASS SKYLINE', bullets: [
     'Replaced the flat grey ground grid with stitched 2048x2048 real ESRI satellite imagery (assets/cities/manhattan_ground.webp) alpha-masked along Hudson/East River water polygons so the animated ocean meets Manhattan\'s real shoreline.',
     'Re-baked assets/cities/manhattan_osm.bin to 9,092 dense real-OSM Manhattan towers (174 KB) with zero empty downtown gaps.',
