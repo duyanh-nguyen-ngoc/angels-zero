@@ -29,6 +29,8 @@ function makeRig() {
 
   const stick = { pitch: 0, roll: 0, yaw: 0 };
   const keys = { shift: false, b: false, ctrl: false, q: false, e: false };
+  // Live host bindings (mirror the index.html getters after Bug #1 fix).
+  const live = { AC, simTime: 1000, flightMode: 'FLY', kbActive: false, iceCloudUntil: -1 };
   const V3 = () => new THREE.Vector3();
   const env = {
     state, combat,
@@ -48,7 +50,7 @@ function makeRig() {
     tele: { event() {}, sample() {}, n: 0, ne: 0, samples: new Float32Array(0), events: new Float32Array(0) },
     vfx: { machPulse() {} },
     audio: { psmPop() {}, masterCaution() {}, gearLock() {} },
-    AC,
+    get AC() { return live.AC; }, set AC(v) { live.AC = v; },
     AX_X: new THREE.Vector3(1, 0, 0), AX_Y: new THREE.Vector3(0, 1, 0), AX_Z: new THREE.Vector3(0, 0, 1),
     _dq: new THREE.Quaternion(),
     _fwd: V3(), _up: V3(), _right: V3(), _vdir: V3(), _force: V3(), _lift: V3(), _side: V3(),
@@ -91,8 +93,12 @@ function makeRig() {
     SUPER_M: 1.05, WR_A0: 20, WR_A1: 24, WR_AMP_MIN: 2, WR_AMP_MAX: 4, WR_FREQ: 0.55, WR_DAMP_STICK: 0.7,
     ROLL_RATE: 2 * Math.PI / 1.15, SINGLE_ENGINE_K: 0.58, GEAR_TRAVEL: 1.6,
     BASE_VS_MAX: 6, BASE_LAT_TOL: 30, CENTERLINE_K: 0.8, AUTOBRAKE_DECEL: 9, GEAR_H: 2.2,
-    aoaHoldDeg: 0, aoaHoldDur: 0, spdHold: 0, simTime: 1000, flightMode: 'FLY',
-    iceCloudUntil: -1, DEBUG: false, Q: new URLSearchParams(), nogloc: false, kbActive: false,
+    aoaHoldDeg: 0, aoaHoldDur: 0, spdHold: 0,
+    get simTime() { return live.simTime; }, set simTime(v) { live.simTime = v; },
+    get flightMode() { return live.flightMode; }, set flightMode(v) { live.flightMode = v; },
+    get iceCloudUntil() { return live.iceCloudUntil; }, set iceCloudUntil(v) { live.iceCloudUntil = v; },
+    DEBUG: false, Q: new URLSearchParams(), nogloc: false,
+    get kbActive() { return live.kbActive; }, set kbActive(v) { live.kbActive = v; },
     // mutable E.* scalars flight.js reads/writes through the env object
     flightFeel: 'ARCADE', iceCaution: false, iceCautionT: 0, iceForcedCloud: false,
     gearAutoLock: false, gearCheckT: 0, wakeRoll: 0, wakeT: 0, prevMach: 0, machArmed: true,
@@ -101,7 +107,7 @@ function makeRig() {
     cruise: { on: false }, isFreeLook: () => false
   };
   const phys = createFlightPhysics(THREE, env);
-  return { env, phys, state, combat, stick, keys };
+  return { env, phys, state, combat, stick, keys, live };
 }
 
 function assertFiniteFlight(state, label) {
@@ -197,4 +203,99 @@ test('near-zero airspeed stays finite with no NaN', () => {
   rig.state.velocity.set(0, 0, -0.5);
   step(rig, 1 / 60, 60);
   assertFiniteFlight(rig.state, 'near-zero speed');
+});
+
+// --- Bug-fix regressions (#1 live bindings, #2 spin damping, #3 cruise bank,
+// --- #4 inverted gammaDot, #5 carrier trap, #6 hammerhead pivot) ---
+
+test('Bug#1: live flightMode/simTime/AC bindings take effect between ticks', () => {
+  const rig = makeRig();
+  const dmg = [];
+  rig.env.combatSys.damagePlayer = n => dmg.push(n);
+  rig.env.vfx.ricochet = () => {};
+  rig.env.world.cityCollider = {
+    collideSphere(x, y, z, r, vx, vy, vz, out) {
+      out.hit = true; out.fatal = false; out.nx = 0; out.ny = 1; out.nz = 0; out.pen = 1;
+      return true;
+    }
+  };
+  rig.combat.playerCloud = 1;
+  rig.live.flightMode = 'EJECT';
+  step(rig, 1 / 60, 30);
+  assert.equal(dmg.length, 0, 'building scrape must not process while EJECT');
+  assert.equal(rig.state.cloudIce, 0, 'icing must not process while EJECT');
+  rig.live.flightMode = 'FLY';
+  step(rig, 1 / 60, 1);
+  assert.equal(dmg.length, 1, 'first scrape should damage once back in FLY');
+  step(rig, 1 / 60, 10);
+  assert.equal(dmg.length, 1, 'scrape cooldown (0.7 s sim) must suppress repeat damage');
+  rig.live.simTime += 0.8;
+  step(rig, 1 / 60, 1);
+  assert.equal(dmg.length, 2, 'advancing live simTime must re-arm the scrape cooldown');
+  rig.live.AC = { ...rig.live.AC, pitchK: 2 };
+  step(rig, 1 / 60, 30);
+  assertFiniteFlight(rig.state, 'AC swap');
+});
+
+test('Bug#2: flat-spin pitch damping is dt-independent (exp(-8*dt))', () => {
+  const spinRig = () => {
+    const rig = makeRig();
+    rig.state.velocity.set(0, 0, -70);            // ~136 kt: spin holds (< 180 kt exit)
+    rig.state.stalled = true;
+    rig.state.spin = 1;
+    rig.state.pitchRate = 1.2;
+    rig.state.throttle = 0.4;
+    return rig;
+  };
+  const a = spinRig(); step(a, 0.25, 1);          // one big step
+  const b = spinRig(); step(b, 1 / 60, 15);       // fifteen small steps, same 0.25 s
+  assert.ok(a.state.pitchRate < 0.6 && b.state.pitchRate < 0.6,
+    `spin damping too weak: big=${a.state.pitchRate} small=${b.state.pitchRate}`);
+  assert.ok(Math.abs(a.state.pitchRate - b.state.pitchRate) < 0.25,
+    `dt-dependent damping: big=${a.state.pitchRate} small=${b.state.pitchRate}`);
+});
+
+test('Bug#3: Cruise-Hold target heading right rolls right (rollRate < 0)', () => {
+  const rig = makeRig();
+  rig.env.cruise = { on: true, alt: 3000, spd: 180, hdg: 30 };
+  rig.state.heading = 0;
+  step(rig, 1 / 60, 60);
+  assert.ok(rig.state.rollRate < -0.05, `expected right-bank command, rollRate=${rig.state.rollRate}`);
+});
+
+test('Bug#4: inverted flight projects gravity onto the lift axis (gammaDot)', () => {
+  const rig = makeRig();
+  rig.state.quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI);   // upside down
+  rig.state.velocity.set(0, 0, 180);                                            // along the (inverted) nose
+  rig.state.stalled = true;
+  step(rig, 1 / 60, 30);
+  assert.ok(rig.state.pitchRate > 0.02,
+    `inverted gravity term should drive positive pitch demand, got ${rig.state.pitchRate}`);
+});
+
+test('Bug#5: carrier trap uses relative speed and live pitch', () => {
+  const rig = makeRig();
+  rig.combat.ally = {
+    pos: new THREE.Vector3(0, 0, 9000), vel: new THREE.Vector3(0, 0, -25),
+    len: 300, deckY: 18, fwd: new THREE.Vector3(0, 0, -1), root: { quaternion: new THREE.Quaternion() }
+  };
+  rig.combat.carrierVisible = true;
+  rig.state.position.set(0, 18, 9070);                       // trap zone (local z=70)
+  rig.state.velocity.set(0, 0, -125);                        // abs 243 kt, rel to carrier 194 kt
+  rig.state.quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, 0), 10 * Math.PI / 180);   // live pitch +10 deg
+  rig.state.pitch = -0.5;                                    // stale pitch would fail the old check
+  rig.state.gear = 1; rig.state.gearDown = true;
+  step(rig, 1 / 60, 1);
+  assert.equal(rig.env.carrier.phase, 'ARREST', 'trap should engage on relative speed + live pitch');
+});
+
+test('Bug#6: hammerhead pivot gravity kick never flips sign past APEX_KT', () => {
+  const rig = makeRig();
+  rig.env.man.hammerT = 0;                                   // pivot engaged
+  rig.state.quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, 0), 80 * Math.PI / 180);   // nose ~vertical
+  rig.state.velocity.set(0, 103, 0);                         // ~200 kt > APEX_KT (145)
+  rig.state.pitchRate = 0;
+  step(rig, 1 / 60, 30);
+  assert.ok(rig.state.pitchRate < -0.25,
+    `pivot should drive strong nose-down rotation, got pitchRate=${rig.state.pitchRate}`);
 });

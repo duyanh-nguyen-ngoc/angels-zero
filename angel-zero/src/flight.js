@@ -12,11 +12,12 @@ export function createFlightPhysics(THREE, env) {
   const _gTickCtx = { active: false, onGround: false, overrideG: 0, aeroAcc: _gAeroAcc, gFelt: 0 };
   const _cityHit = { hit: false, fatal: false, nx: 0, ny: 0, nz: 0, pen: 0 };
   let _cityScrapeAt = -99;
-  const { state, combat, combatSys, cat, carrier, man, roll, waveoff, autoland, mouse, keys, kbAxis, gforce, weather, world, rq, tele, vfx, audio, AC, AX_X, AX_Y, AX_Z, _dq, _fwd, _up, _right, _vdir, _force, _lift, _side, _aero, _nose, _fw, _ilsRight, _ilsE, _ilsQ, _lp, _qInv, _carrierVel, psmState, updateAutoland, updateWingCat, catTick, updateCarrierOp, updateGround, updateStickAxes, rudderInput, rotateBody, airDensity, storeCounts, aircraftMass, liftCoefficient, onMach1, ilsVisible, toggleGear, sinkFactor, onTouchdown, radioEvent, onSfx, groundLevel, lowestWheelY, touchdownCheck, enterGround, triggerEject, awardManeuver, updateAirbrake, updateThrottle, configDrag, ceilThrustK, shaped, BASE_MASS, WING_AREA, GRAVITY, INERTIA, CL_ALPHA, CL0, CD0, K_INDUCED, CY_BETA, STALL_AOA, ALPHA_LIMIT, ALPHA_MIN, AOA_COUPLE, AOA_COUPLE_PSM, PSM_KT, PSM_PITCH_K, PSM_YAW_K, PSM_DRAG_K, APEX_FY, APEX_KT, APEX_AUTH_MIN, Q_REF, THRUST_DRY, THRUST_AB, ICE_CLOUD_T, ICE_FROST_T, ICE_WARN_T, ICE_BUILD_S, ICE_MELT_S, ICE_AB_MELT_K, ICE_CTRL_LOSS, ICE_DRAG_K, gsys, D2R, TRAP_X, TRAP_DY, TRAP_KT, TRAP_PITCH, SUPER_M, WR_A0, WR_A1, WR_AMP_MIN, WR_AMP_MAX, WR_FREQ, WR_DAMP_STICK, ROLL_RATE, SINGLE_ENGINE_K, GEAR_TRAVEL, BASE_VS_MAX, BASE_LAT_TOL, CENTERLINE_K, AUTOBRAKE_DECEL, GEAR_H, aoaHoldDeg, aoaHoldDur, spdHold, simTime, flightMode, iceCloudUntil, DEBUG, Q, nogloc, kbActive } = env;
+  const { state, combat, combatSys, cat, carrier, man, roll, waveoff, autoland, mouse, keys, kbAxis, gforce, weather, world, rq, tele, vfx, audio, AX_X, AX_Y, AX_Z, _dq, _fwd, _up, _right, _vdir, _force, _lift, _side, _aero, _nose, _fw, _ilsRight, _ilsE, _ilsQ, _lp, _qInv, _carrierVel, psmState, updateAutoland, updateWingCat, catTick, updateCarrierOp, updateGround, updateStickAxes, rudderInput, rotateBody, airDensity, storeCounts, aircraftMass, liftCoefficient, onMach1, ilsVisible, toggleGear, sinkFactor, onTouchdown, radioEvent, onSfx, groundLevel, lowestWheelY, touchdownCheck, enterGround, triggerEject, awardManeuver, updateAirbrake, updateThrottle, configDrag, ceilThrustK, shaped, BASE_MASS, WING_AREA, GRAVITY, INERTIA, CL_ALPHA, CL0, CD0, K_INDUCED, CY_BETA, STALL_AOA, ALPHA_LIMIT, ALPHA_MIN, AOA_COUPLE, AOA_COUPLE_PSM, PSM_KT, PSM_PITCH_K, PSM_YAW_K, PSM_DRAG_K, APEX_FY, APEX_KT, APEX_AUTH_MIN, Q_REF, THRUST_DRY, THRUST_AB, ICE_CLOUD_T, ICE_FROST_T, ICE_WARN_T, ICE_BUILD_S, ICE_MELT_S, ICE_AB_MELT_K, ICE_CTRL_LOSS, ICE_DRAG_K, gsys, D2R, TRAP_X, TRAP_DY, TRAP_KT, TRAP_PITCH, SUPER_M, WR_A0, WR_A1, WR_AMP_MIN, WR_AMP_MAX, WR_FREQ, WR_DAMP_STICK, ROLL_RATE, SINGLE_ENGINE_K, GEAR_TRAVEL, BASE_VS_MAX, BASE_LAT_TOL, CENTERLINE_K, AUTOBRAKE_DECEL, GEAR_H, aoaHoldDeg, aoaHoldDur, spdHold, DEBUG, Q, nogloc } = env;
 
 function updatePhysics(dt) {
   const clamp = THREE.MathUtils.clamp, sstep = THREE.MathUtils.smoothstep;
   const arcade = E.flightFeel !== 'SIM';                              // live getter: toggling the preset applies next tick
+  const AC = E.AC, simTime = E.simTime, flightMode = E.flightMode, kbActive = E.kbActive;   // live host bindings (never frozen at boot)
   const q = state.quaternion;
   if (autoland.on) { updateAutoland(dt); return; }
   if (combat.ally) {
@@ -156,7 +157,7 @@ function updatePhysics(dt) {
       const rel = _carrierVel.copy(state.velocity).sub(ally.vel).applyQuaternion(_qInv);
       const vAlong = -rel.z;
       if (inZone && Math.abs(_lp.x) < TRAP_X && Math.abs(state.position.y - ally.deckY) < TRAP_DY &&
-          state.velocity.length() * 1.94384 < TRAP_KT && state.pitch > TRAP_PITCH && state.gear >= 1) {
+          rel.length() * 1.94384 < TRAP_KT && Math.asin(clamp(_fw.y, -1, 1)) > TRAP_PITCH && state.gear >= 1) {
         const wireZ = half - 64, wireZ2 = half - 78, wireZ3 = half - 92;
         let wire = 1, best = Math.abs(_lp.z - wireZ);
         if (Math.abs(_lp.z - wireZ2) < best) { wire = 2; best = Math.abs(_lp.z - wireZ2); }
@@ -273,7 +274,7 @@ function updatePhysics(dt) {
   const clNow = (psmActive || state.spin !== 0) && Math.abs(alpha) > STALL_AOA ? 1.1 * Math.sin(2 * alpha) : liftCoefficient(alpha);
   // Gravity component along the flight path from the *velocity* vector, never the
   // derived Euler pitch — so loops pass through vertical without feeding back.
-  const gammaDot = (qBar * WING_AREA * clNow / mass - GRAVITY * Math.sqrt(Math.max(0, 1 - _vdir.y * _vdir.y))) / speed;
+  const gammaDot = (qBar * WING_AREA * clNow / mass - GRAVITY * _up.y) / speed;   // gravity on the lift axis: 0 knife-edge, -G inverted
   let qCmd;
   if (psmActive) {
     // Free the nose: stick drives pitch directly through the vertical; no alpha
@@ -288,7 +289,8 @@ function updatePhysics(dt) {
     // Lead-compensated AoA: alpha a moment ahead (body pitch rate minus flight-path
     // rate including decoupled AoA velocity coupling) so the limiter brakes cleanly
     // while tracking full nCmd load factor.
-    const gammaDotEff = gammaDot + AOA_COUPLE * alpha;
+    const aoaCoupleNow = arcade ? AOA_COUPLE_ARCADE : AOA_COUPLE;
+    const gammaDotEff = gammaDot + aoaCoupleNow * alpha;
     const alphaPred = alpha + 0.22 * (state.pitchRate - gammaDotEff);
     let aErr = (alphaCmd - alphaPred) * 6.0 * machStiff;
     if (aErr > 0) aErr *= 1 - sstep(alphaPred, (20 + AC.stallAoaAdd) * Math.PI / 180, (26 + AC.stallAoaAdd) * Math.PI / 180);   // CAS taper: F-22 TVC holds higher AoA
@@ -328,9 +330,10 @@ function updatePhysics(dt) {
   if (pivot) {
     // Hammerhead pivot: keep rotating nose-down through the vertical (no FCS
     // recovery spring fighting it), so the nose ends up pointing back at the ground.
-    qCmd -= 1.2 + 0.6 * (1 - kts / APEX_KT);
+    const apexK = Math.max(0, 1 - kts / APEX_KT);   // never flips sign once diving past APEX_KT
+    qCmd -= 1.2 + 0.6 * apexK;
     qDot = (qCmd - state.pitchRate) * pitchGain * kyy * machStiff * hydK * iceK * AC.pitchK;
-    qDot += -0.6 * (1 - kts / APEX_KT);
+    qDot += -0.6 * apexK;
   }
   state.pitchRate = clamp(state.pitchRate + qDot * dt, psmActive ? -3.6 : -1.4 * AC.pitchK, psmActive ? 3.6 : 1.4 * AC.pitchK);
 
@@ -346,7 +349,7 @@ function updatePhysics(dt) {
   if (waveoff.pitchBias > 0) pCmd = clamp(-bank * 2.0, -0.5, 0.5);
   if (E.cruise && E.cruise.on && flightMode === 'FLY' && !state.onGround) {
     const hdgErr = (((E.cruise.hdg - (state.heading || 0)) + 540) % 360) - 180;
-    const wantBank = clamp(hdgErr * 0.8 * D2R, -22 * D2R, 22 * D2R);
+    const wantBank = clamp(-hdgErr * 0.8 * D2R, -22 * D2R, 22 * D2R);   // bank<0 = right wing down: +hdgErr (right) must bank right
     pCmd = clamp((wantBank - bank) * 2.4 - state.rollRate * 0.4, -0.8, 0.8);
   }
   // Stop-damping: with no roll stick and no rudder key the rate converges 1.8x faster,
@@ -399,7 +402,7 @@ function updatePhysics(dt) {
   if (man.spinArm) { state.spin = state.spin || 1; man.spinArm = 0; man.spinT = 0; }
   if (state.spin !== 0) {
     state.yawRate += (state.spin * 2.1 - state.yawRate) * 1.5 * dt;
-    state.pitchRate *= 0.3;
+    state.pitchRate *= Math.exp(-8 * dt);
     state.rollRate += 0.4 * state.spin * dt;
     man.spinT += dt;
     const neutral = Math.abs(pitchIn) < 0.1 && Math.abs(rollIn) < 0.1;
