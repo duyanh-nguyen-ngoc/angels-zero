@@ -3,6 +3,11 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.5.1', title: 'FLIGHT PHYSICS AUDIT: 6 LOGIC BUGS FIXED', bullets: [
+    'Replaced frozen by-value simTime, flightMode, kbActive, iceCloudUntil, and AC bindings in createFlightPhysics with live getters so ejected jets stop running flight checks, building-scrape cooldowns & telemetry timestamps advance properly, and airframe swaps update live physics specs (index.html, src/flight.js).',
+    'Made flat-spin pitchRate damping dt-independent (Math.exp(-8 * dt)), fixed inverted Cruise-Hold bank direction, projected gammaDot gravity onto the body lift axis (_up.y), switched carrier traps to relative deck speed + live pitch, and fixed ARCADE AoA coupling prediction + hammerhead pivot clamping (src/flight.js).',
+    'Added 6 deterministic regression unit tests in tests/unit/flight.test.mjs (56/56 unit tests passing).'
+  ] },
   { version: 'v1.5.0', title: 'HARBOR BAY METROPOLIS // 10x10 KM SKYLINE DUEL', bullets: [
     'Replaced the Manhattan OSM binary pack (~1 MB retired) with a deterministic 10x10 km Harbor Bay Metropolis (src/harbor_city_gen.js): Central Downtown Island, Central Park, East/West coastal districts, and intersecting 120 m main boulevard canyons.',
     'Built sculpted 3D seawall islands & piers over the real animated ocean, 6 multi-part skyscraper archetypes (<= 22 draw calls), 550 m Twin Supertall Skybridge Towers (220 m fly-under skybridge), Twin Cable-Stayed Suspension Bridges (85 m clearance), and dynamic Day/Golden/Night emissiveMap window lighting (src/city_renderer.js).',
