@@ -335,9 +335,9 @@ const SCENARIOS = [
       return { stats: w.cityStats, towers: w.cityCollider ? w.cityCollider.stats.towerCount : 0,
         roof: w.cityCollider ? w.cityCollider.rooftopAt(0, 0) : -1, collider: !!w.cityCollider }; });
     assert(c.collider, 'SKYLINE_DUEL cityCollider missing');
-    assert(c.stats.drawCalls > 0 && c.stats.drawCalls <= 22, `city drawCalls=${c.stats.drawCalls} budget <=22`);
+    assert(c.stats.drawCalls > 0 && c.stats.drawCalls <= 26, `city drawCalls=${c.stats.drawCalls} budget <=26`);
     assert(c.stats.chunkCount <= 16, `city chunkCount=${c.stats.chunkCount} budget <=16`);
-    assert(c.towers >= 1500, `city towers=${c.towers} expected Harbor Bay generator pack`);
+    assert(c.towers >= 4500, `city towers=${c.towers} expected Endless Coastal Metropolis pack`);
     console.log(`    [city] chunks=${c.stats.chunkCount} draws=${c.stats.drawCalls} beacons=${c.stats.beaconCount} tris=${c.stats.tris} towers=${c.towers} roof(0,0)=${c.roof}`);
     const f = await p95FrameMs();
     console.log(`    [frame] SKYLINE_DUEL ${f.n} frames: p95=${f.p95} ms avg=${f.avg} ms max=${f.max} ms`);

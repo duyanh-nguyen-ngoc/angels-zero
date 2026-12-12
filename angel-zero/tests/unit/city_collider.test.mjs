@@ -42,17 +42,39 @@ test('losClear and raycastSegment detect skyscraper occlusion vs open avenue', (
 test('Harbor Bay: flying under the 220 m skybridge is clean, deck and shafts collide', () => {
   const col = createCityCollider(generateHarborCity());
   const out = { hit: false, fatal: false, nx: 0, ny: 0, nz: 0, pen: 0 };
-  // Boulevard centreline under the span (span band y 215..245 at z=1500)
-  assert.equal(col.collideSphere(0, 120, 1500, 6, 0, 0, -200, out), false);
-  assert.equal(col.collideSphere(0, 225, 1500, 6, 0, 0, -200, out), true);
-  // Twin shaft face (x=95 tower, south face z=1462)
-  assert.equal(col.collideSphere(95, 300, 1458, 6, 0, 0, -200, out), true);
+  // Avenue centreline under the span (span band y 215..245 at twin z=900)
+  assert.equal(col.collideSphere(1200, 120, 900, 6, 0, 0, -200, out), false);
+  assert.equal(col.collideSphere(1200, 225, 900, 6, 0, 0, -200, out), true);
+  // Twin shaft face (west tower cx=1105, south face z=862)
+  assert.equal(col.collideSphere(1105, 300, 860, 6, 0, 0, -200, out), true);
   // LOS under the deck vs through the deck band
-  assert.equal(col.losClear(0, 120, 1200, 0, 120, 1800), true);
-  assert.equal(col.losClear(0, 230, 1200, 0, 230, 1800), false);
-  // Bridge deck band (yMin 85) over the west water gap
-  assert.equal(col.losClear(-2270, 120, 580, -2270, 120, 640), true);
-  assert.equal(col.losClear(-2270, 89, 500, -2270, 89, 720), false);
+  assert.equal(col.losClear(1200, 120, 600, 1200, 120, 1200), true);
+  assert.equal(col.losClear(1200, 230, 600, 1200, 230, 1200), false);
+  // Bay causeway deck band (yMin 85) at the west bridge midpoint
+  assert.equal(col.losClear(2900, 120, -1250, 2900, 120, -1000), true);
+  assert.equal(col.losClear(2900, 89, -1250, 2900, 89, -1000), false);
+});
+
+test('Harbor Bay: outer mainland collisions and highway fly-under at yMin 30', () => {
+  const pack = generateHarborCity();
+  const col = createCityCollider(pack);
+  const out = { hit: false, fatal: false, nx: 0, ny: 0, nz: 0, pen: 0 };
+  // Find a real outer-mainland building and probe its centre.
+  let probe = null;
+  for (let i = 0; i < pack.count; i++) {
+    if (pack.yMin[i] > 0) continue;
+    const cx = pack.buildings[i * 8];
+    if (cx < -8500) { probe = { cx, cz: pack.buildings[i * 8 + 1], h: pack.buildings[i * 8 + 4] }; break; }
+  }
+  assert.ok(probe, 'expected a building beyond x=-8500');
+  assert.equal(col.collideSphere(probe.cx, probe.h / 2, probe.cz, 6, 0, 0, -200, out), true);
+  const hit = { hit: false, t: 1, idx: -1, nx: 0, ny: 0, nz: 0 };
+  assert.equal(col.raycastSegment(Math.max(probe.cx - 400, -8990), probe.h / 2, probe.cz, probe.cx + 400, probe.h / 2, probe.cz, hit), true);
+  // Highway deck fly-under at the first segment midpoint.
+  const pts = pack.highwayLoop.points;
+  const mx = (pts[0].x + pts[1].x) / 2, mz = (pts[0].z + pts[1].z) / 2;
+  assert.equal(col.collideSphere(mx, 15, mz, 4, 0, 0, 0, out), false);
+  assert.equal(col.collideSphere(mx, 33, mz, 4, 0, 0, 0, out), true);
 });
 
 test('collideSphere and rooftopAt handle NaN and out-of-bounds safely', () => {
