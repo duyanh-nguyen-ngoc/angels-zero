@@ -58,9 +58,9 @@ export const MISSIONS = {
   },
   SKYLINE_DUEL: {
     id: 'SKYLINE_DUEL', title: 'SKYLINE DUEL // HARBOR BAY',
-    brief: 'Guns and missiles between the towers. Beat CRIMSON-1 over Harbor Bay — thread the boulevard canyon under the Twin Skybridge, then recover on the bay carrier.',
+    brief: 'Guns and missiles between the towers. Beat CRIMSON-1 over the endless coastal metropolis — dive the downtown canyons, thread under the Twin Skybridge, then recover on the bay carrier.',
     mapTag: 'MANHATTAN', launch: 'AIRBORNE', rtbType: 'CARRIER', bgmScenario: '08_crimson_duel', wxOverride: false,
-    spawn: { pos: [0, 300, 4600], hdg: 0, spd: 215, onDeck: false },
+    spawn: { pos: [2900, 300, 900], hdg: Math.PI / 2, spd: 215, onDeck: false },
     waves: [],
     targets: [],
     weapons: { gun: true, msl: true, spw: false }, enemyMsl: true, wingmen: 'NONE', ceiling: null, gatesPath: null,

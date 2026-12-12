@@ -23,7 +23,7 @@
 <link rel="modulepreload" href="./src/ace_bfm.js?v=62f3462e" />
 <link rel="modulepreload" href="./src/ambient.js?v=d9b374a4" />
 <link rel="modulepreload" href="./src/atmosphere.js?v=efe437ee" />
-<link rel="modulepreload" href="./src/audio.js?v=76a019c5" />
+<link rel="modulepreload" href="./src/audio.js?v=e3b1b320" />
 <link rel="modulepreload" href="./src/blastfx.js?v=82413e46" />
 <link rel="modulepreload" href="./src/canopy.js?v=8fd027fb" />
 <link rel="modulepreload" href="./src/canopyglass.js?v=4fd33e76" />
@@ -56,7 +56,7 @@
 <link rel="modulepreload" href="./src/maps.js?v=488d6c94" />
 <link rel="modulepreload" href="./src/mem.js?v=7e7000b7" />
 <link rel="modulepreload" href="./src/missile_guidance.js?v=611ef951" />
-<link rel="modulepreload" href="./src/missions.js?v=a7a81293" />
+<link rel="modulepreload" href="./src/missions.js?v=f178de8e" />
 <link rel="modulepreload" href="./src/noise.js?v=6d065a5a" />
 <link rel="modulepreload" href="./src/nvg.js?v=2cfdb807" />
 <link rel="modulepreload" href="./src/ocean.js?v=abe9f30b" />
@@ -78,7 +78,7 @@
 <link rel="modulepreload" href="./src/ui_debrief_replay.js?v=36e03737" />
 <link rel="modulepreload" href="./src/ui_radio.js?v=cb2912af" />
 <link rel="modulepreload" href="./src/ui_social.js?v=e5bb9afe" />
-<link rel="modulepreload" href="./src/version.js?v=2956aeca" />
+<link rel="modulepreload" href="./src/version.js?v=ebab0961" />
 <link rel="modulepreload" href="./src/vfx.js?v=53767fbf" />
 <link rel="modulepreload" href="./src/weather.js?v=1c9fbbb2" />
 <link rel="modulepreload" href="./src/wetdeck.js?v=085746d7" />
@@ -494,11 +494,11 @@ import { createStormFX } from './src/stormfx.js?v=48357d51';
 import { createWetDeck } from './src/wetdeck.js?v=085746d7';
 import { createBlastFX } from './src/blastfx.js?v=82413e46';
 import { createHUD } from './src/hud.js?v=e59224e0';
-import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=c3e22ece';
+import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=ff3eaa50';
 import { shaped } from './src/input_math.js';
 import { createGameState } from './src/state.js?v=9c4db3a9';
 import { createEjection } from './src/eject.js?v=956f2679';
-import { createAudio } from './src/audio.js?v=76a019c5';
+import { createAudio } from './src/audio.js?v=e3b1b320';
 import { createYouTubeMusic } from './src/ytmusic.js?v=4f50a174';
 import { createRadio } from './src/radio.js?v=8d5eff09';
 import { createProfile, createCampaign, LIVERIES, liveryById, BW_KEY } from './src/profile.js?v=fc9070fe';
@@ -507,7 +507,7 @@ import { createGear, GEAR_H, GEAR_PTS, GEAR_UNITS, setGearPoints } from './src/g
 import { createAtmosphere, PRESETS } from './src/atmosphere.js?v=efe437ee';
 import { createCanopyFX } from './src/canopy.js?v=8fd027fb';
 import { createNVG } from './src/nvg.js?v=2cfdb807';
-import { createWorld, WORLD, CORE } from './src/world.js?v=9daf9f5e';
+import { createWorld, WORLD, CORE } from './src/world.js?v=a5c26629';
 import { mulberry32, createNoise2D, fbm } from './src/noise.js?v=6d065a5a';
 import { loadTerrainPack, loadTerrainMeta } from './src/terrainpack.js?v=e92951bc';
 import { createSurfaces } from './src/surfaces.js?v=da09a941';
@@ -521,11 +521,11 @@ import { createDebriefReplay } from './src/ui_debrief_replay.js';
 import { createRadioUI } from './src/ui_radio.js';
 import { DIFFICULTY_PRESETS, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from './src/difficulty.js?v=99f3cb09';
 import { SPW, SQUADRON, MODES, ROLES, ROLE_LABELS, LOADOUTS, LOADOUT_ORDER, loadLoadout, saveLoadout, loadSPW, saveSPW, loadLivery, saveLivery, loadMode, saveMode, loadRoles, saveRoles } from './src/loadout.js?v=7ca34302';
-import { BUILD_VERSION } from './src/version.js?v=2956aeca';
+import { BUILD_VERSION } from './src/version.js?v=ebab0961';
 import { RADIO_LINES, RADIO_BY_EVENT, RADIO_SPEAKERS, RADIO_HERO, RADIO_EVENTS } from './src/radioScript.js?v=2f05327f';
 import { createTelemetry, EV, EV_MAX } from './src/telemetry.js?v=5a0b684b';
 import { createRadioQueue } from './src/radioQueue.js?v=26851b63';
-import { MISSIONS, MISSION_ORDER, loadMission, saveMission } from './src/missions.js?v=a7a81293';
+import { MISSIONS, MISSION_ORDER, loadMission, saveMission } from './src/missions.js?v=f178de8e';
 import { MAPS, gorgeCentreX, gorgeHeading, gorgeDist, FT, CEIL_M, GORGE_FLOOR_Y, GORGE_SPAWN_Z, GORGE_GATE_Z, GORGE_ARC_M,
   GORGE_HALF_W, RUNWAY_BBOX, GORGE_SC_X, GORGE_SC_ZA } from './src/maps.js?v=488d6c94';
 import { encodeReplay, decodeReplay, buildReplayUrl, createSortieRecorder, REC_STRIDE, REC_RATE } from './src/replay_share.js?v=1efdbd93';

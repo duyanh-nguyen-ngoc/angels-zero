@@ -4,6 +4,7 @@ import * as THREE from '../../vendor/three/build/three.module.min.js';
 import { encodeCityPack, decodeCityPack, CITY_GRID_N, CITY_HALF_EXTENT } from '../../src/city_pack.js';
 import { createCityRenderer } from '../../src/city_renderer.js';
 import { createManhattanTheatre } from '../../src/theatres/manhattan.js';
+import { emitBuildingGeometry } from '../../src/city_building_kit.js';
 
 // Faithful merge for uniform-attribute indexed geometries (the vendored
 // BufferGeometryUtils needs the browser importmap for bare 'three').
@@ -45,7 +46,8 @@ function fakeScene() {
 
 function fakeCtx() {
   return { fillStyle: '', strokeStyle: '', lineWidth: 1, fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {},
-    closePath() {}, fill() {}, clip() {}, save() {}, restore() {}, clearRect() {} };
+    closePath() {}, fill() {}, clip() {}, save() {}, restore() {}, clearRect() {}, arc() {},
+    createRadialGradient() { return { addColorStop() {} }; } };
 }
 
 function fakeCanvasTexture(THREE_NS) {
@@ -67,21 +69,25 @@ function testPack() {
       { cx: 1800, cz: -1600, hx: 26, hz: 24, h: 260, yaw: -0.2, style: 2, flags: 1 },
       { cx: -1600, cz: 800, hx: 28, hz: 22, h: 130, yaw: 0.3, style: 3, flags: 0 },
       { cx: 1600, cz: 600, hx: 40, hz: 30, h: 85, yaw: 0, style: 4, flags: 0 },
-      { cx: -95, cz: 1500, hx: 38, hz: 38, h: 550, yaw: 0, style: 5, flags: 1 },
-      { cx: 95, cz: 1500, hx: 38, hz: 38, h: 550, yaw: 0, style: 5, flags: 1 },
-      { cx: 0, cz: 1500, hx: 133, hz: 22, h: 30, yaw: 0, style: 5, flags: 2 }
+      { cx: 1105, cz: 900, hx: 38, hz: 38, h: 550, yaw: 0, style: 5, flags: 1 },
+      { cx: 1295, cz: 900, hx: 38, hz: 38, h: 550, yaw: 0, style: 5, flags: 1 },
+      { cx: 1200, cz: 900, hx: 133, hz: 22, h: 30, yaw: 0, style: 5, flags: 2 }
     ],
     ceilGrid
   });
   const pack = decodeCityPack(bytes.buffer);
   pack.yMin = new Float32Array(pack.count);
   pack.yMin[7] = 215;
-  pack.bridges = [{ x0: -1720, z0: 480, x1: -2820, z1: 680, deckY: 85 }];
-  pack.skybridge = { x: 0, z: 1500, spanZ: 44, deckY: 215, deckH: 30, towerH: 550 };
+  pack.bridges = [{ x0: 1850, z0: -1300, x1: 3950, z1: -950, deckY: 85 }];
+  pack.skybridge = { x: 1200, z: 900, spanZ: 44, deckY: 215, deckH: 30, towerH: 550 };
+  pack.highwayLoop = { points: [{ x: 1500, z: -3200 }, { x: 900, z: -1800 }, { x: 1100, z: 200 }], deckY: 30 };
+  pack.stadium = { x: 1500, z: -3400, r: 260 };
+  pack.smokePlumes = [{ x: 0, z: 0, h: 200 }, { x: 400, z: 300, h: 260 }];
+  pack.treeClusters = new Float32Array([100, 100, 1, -200, 300, 1.2, 500, -500, 0.8]);
   return pack;
 }
 
-test('renderer builds <= 16 chunks and <= 22 total draws (6 archetypes + islands + bridges)', () => {
+test('renderer builds <= 16 chunks and <= 26 total draws (6 archetypes + islands + landmarks)', () => {
   const scene = fakeScene();
   const r = createCityRenderer(THREE, testPack(), {
     scene, mergeGeometries, makeCanvasTexture: fakeCanvasTexture(THREE)
@@ -90,13 +96,30 @@ test('renderer builds <= 16 chunks and <= 22 total draws (6 archetypes + islands
   const s = r.stats();
   assert.ok(s.mounted);
   assert.ok(s.chunkCount <= 16, `chunkCount ${s.chunkCount} > 16`);
-  assert.ok(s.drawCalls <= 22, `drawCalls ${s.drawCalls} > 22`);
+  assert.ok(s.drawCalls <= 26, `drawCalls ${s.drawCalls} > 26`);
   assert.equal(s.beaconCount, 5);                    // 210/340/260 m + both 550 m twins
-  assert.ok(s.tris >= 500, `archetype geometry missing, tris=${s.tris}`);
+  assert.ok(s.tris >= 500 && s.tris <= 280000, `tris=${s.tris} outside budget`);
   const island = r.group.children.find(o => o.material && o.material.map && o.material.map.image && o.material.map.image.width === 2048);
   assert.ok(island, 'sculpted island mesh with 2048 deck texture missing');
+  const landmarks = r.group.children.find(o => o.name === 'harborLandmarks');
+  assert.ok(landmarks && landmarks.children.length === 5, `landmark layers=${landmarks && landmarks.children.length}`);
   assert.equal(scene.children.length, 1);
   r.dispose();
+});
+
+test('kit variation: same style at different coords yields distinct UV/color attributes', () => {
+  const mk = (cx, cz, idx) => {
+    const list = [], beacons = [];
+    emitBuildingGeometry(THREE, { cx, cz, hx: 28, hz: 22, h: 180, yaw: 0.2, style: 0, idx }, list, beacons);
+    return list[0];
+  };
+  const g1 = mk(-3000, 1000, 3), g2 = mk(2400, -2600, 41);
+  const uv1 = Array.from(g1.attributes.uv.array.slice(0, 24)).join(',');
+  const uv2 = Array.from(g2.attributes.uv.array.slice(0, 24)).join(',');
+  const c1 = Array.from(g1.attributes.color.array.slice(0, 12)).join(',');
+  const c2 = Array.from(g2.attributes.color.array.slice(0, 12)).join(',');
+  assert.ok(uv1 !== uv2, 'UV phase offsets should differ per building');
+  assert.ok(c1 !== c2, 'architectural tint/AO should differ per building');
 });
 
 test('updateLighting scales emissiveIntensity day < golden < night without allocating', () => {
@@ -138,7 +161,7 @@ test('manhattan theatre mount/unmount lifecycle disposes the renderer', () => {
   assert.equal(th.id, 'manhattan');
   th.mount();
   assert.ok(th.mounted);
-  assert.ok(th.stats().drawCalls > 0 && th.stats().drawCalls <= 22);
+  assert.ok(th.stats().drawCalls > 0 && th.stats().drawCalls <= 26);
   th.unmount();
   assert.equal(th.mounted, false);
   assert.equal(th.stats().drawCalls, 0);
