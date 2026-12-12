@@ -45,8 +45,8 @@ import { disposeObject3D } from './mem.js?v=7e7000b7';
 import { createArchipelagoTheatre } from './theatres/archipelago.js?v=00dd164b';
 import { createGorgeTheatre } from './theatres/gorge.js?v=592a0818';
 import { createStraitTheatre } from './theatres/strait.js?v=54822bc6';
-import { generateHarborCity } from './harbor_city_gen.js?v=c50dd644';
-import { createCityCollider } from './city_collider.js?v=00727b01';
+import { generateHarborCity } from './harbor_city_gen.js?v=c02f1877';
+import { createCityCollider } from './city_collider.js?v=cd2db120';
 import { createManhattanTheatre } from './theatres/manhattan.js?v=f23004a5';
 import { gorgeCentreX, gorgeSlope, gorgeHeading, gorgeDist, GORGE_FLOOR_Y, GORGE_RIM_Y, GORGE_CRATER_R,
   GORGE_CRATER_WALL_Y, GORGE_CRATER_Z, GORGE_GATE_Z, GORGE_GATE_N, GORGE_FORT, CEIL_M,
