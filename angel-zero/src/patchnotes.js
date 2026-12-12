@@ -3,6 +3,11 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.5.2', title: 'ENDLESS 18KM COASTAL METROPOLIS // SKYLINE DUEL', bullets: [
+    'Expanded SKYLINE_DUEL from a 10x10 km island to an 18x18 km continuous coastal mainland + eastern barrier islands + navigable bay with 6,231 organically randomized buildings across 4 high-rise canyon clusters, 2 wide 130 m breakout avenues, and dense low-rise sprawl (src/harbor_city_gen.js, src/missions.js).',
+    'Added src/city_building_kit.js with FREE_FLIGHT-style clean extruded footprints (rectangles, L-shapes, T-shapes, U-courtyards, notched blocks, stepped setbacks), 6-column coastal facade atlas, per-building tint/UV phase randomization, and vertical street AO within <= 26 draw calls.',
+    'Added src/city_landmarks.js (curved elevated coastal highway loop, sweeping bay causeway bridges, waterfront circular stadium, instanced dark-green tree clusters, 9-20 km horizon city skirt fading into mist, and rising battle-smoke columns) and scaled src/city_collider.js spatial hash to 96x96 with fly-under highway/bridge clearance.'
+  ] },
   { version: 'v1.5.1', title: 'FLIGHT PHYSICS AUDIT: 6 LOGIC BUGS FIXED', bullets: [
     'Replaced frozen by-value simTime, flightMode, kbActive, iceCloudUntil, and AC bindings in createFlightPhysics with live getters so ejected jets stop running flight checks, building-scrape cooldowns & telemetry timestamps advance properly, and airframe swaps update live physics specs (index.html, src/flight.js).',
     'Made flat-spin pitchRate damping dt-independent (Math.exp(-8 * dt)), fixed inverted Cruise-Hold bank direction, projected gammaDot gravity onto the body lift axis (_up.y), switched carrier traps to relative deck speed + live pitch, and fixed ARCADE AoA coupling prediction + hammerhead pivot clamping (src/flight.js).',
