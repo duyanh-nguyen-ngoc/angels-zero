@@ -3,6 +3,11 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.5.4', title: '3D VOLUMETRIC CLOUDS, 3-CASCADE OCEAN & 3D FREE FLIGHT', bullets: [
+    'Upgraded volumetric clouds to a true 64x64x64 tileable Perlin-Worley 3D volume (THREE.Data3DTexture, zero extra downloads) with chained domain-warped billows, altitude wind shear, surface-only erosion, 3-lobe Henyey-Greenstein phase, and 3-order multiple-scattering lighting (src/cloud_volume.js, src/vfx.js).',
+    'Upgraded ocean rendering across all theatres with a 3-cascade wave spectrum (320 m macro swells + gravity/capillary dispersion), wind-aligned Langmuir foam streaks visible out to 5.5 km, enhanced translucent backlit crest SSS, and calibrated per-theatre water presets (src/ocean_spectrum.js, src/ocean.js, src/world.js).',
+    'Upgraded FREE_FLIGHT with Mapterhorn Terrarium DEM (AWS fallback), 81x81 inner terrain tiles with -30 m crack-free edge skirts, warm-stone/dark-roof building polish, and full 3D OpenFreeMap roads, elevated bridges, glossy water, and instanced trees with 12 km culling (src/freeflight_layers.js, src/freeflight.js).'
+  ] },
   { version: 'v1.5.3', title: '24x24 KM DYNAMIC METROPOLIS // RIVER, PORT & 36 KM HORIZON', bullets: [
     'Expanded SKYLINE_DUEL to a 24x24 km dynamic coastal metropolis (HARBOR_HALF_EXTENT = 12000) with a curving animated river channel through downtown, 4 fly-under bridges (2 bay causeways + 2 river spans), and smooth 2D noise + waterfront/riverfront ridge skyline density eliminating circular cluster drop-offs (src/harbor_city_gen.js, src/city_collider.js GRID = 128).',
     'Replaced the dark checkerboard deck with a realistic aerial urban-fabric ground texture, rebuilt the stadium inland as an open-top seating bowl + recessed green turf pitch, added harbor gantry cranes, expanded instanced dark-green tree canopies, and extended a fog-blended mainland ground apron + silhouette horizon skirt out to 36 km (src/city_renderer.js, src/city_landmarks.js).',
