@@ -50,9 +50,9 @@ const FACADE = [
   { spand: '#9aa0a3', panes: ['#7d8894', '#a7b2ba', '#66727e', '#93a5b1'], roughPane: '#8c8c8c', roughSpand: '#e6e6e6' },
   { spand: '#7e97a1', panes: ['#b9d6de', '#5f7f8f', '#d3e7ee', '#86a8b5'], roughPane: '#383838', roughSpand: '#d9d9d9' },
   { spand: '#454e58', panes: ['#66727f', '#39424c', '#79858f', '#4d5963'], roughPane: '#2e2e2e', roughSpand: '#cccccc' },
-  { spand: '#cbb894', panes: ['#8b98a2', '#6d7a84', '#a3b0b8', '#5d6a72'], roughPane: '#c8c8c8', roughSpand: '#ededed' },
+  { spand: '#d3bd9c', panes: ['#93a2ab', '#77848e', '#aebac2', '#66727e'], roughPane: '#c8c8c8', roughSpand: '#ededed' },
   { spand: '#a9785c', panes: ['#7d8b94', '#5d6a72', '#93a2ab', '#47525a'], roughPane: '#b4b4b4', roughSpand: '#e0e0e0' },
-  { spand: '#d5c3a3', panes: ['#93a2ab', '#71808a', '#aebac2', '#5d6a72'], roughPane: '#bcbcbc', roughSpand: '#e6e6e6' }
+  { spand: '#ddcba9', panes: ['#9db0ba', '#7d8b96', '#bac6ce', '#66727e'], roughPane: '#bcbcbc', roughSpand: '#e6e6e6' }
 ];
 const EMISSIVE_LIT = ['#ffb45c', '#000000', '#000000', '#cfe6ff', '#000000', '#ffd9a0', '#000000'];
 
@@ -67,8 +67,10 @@ export function paintFacadeAtlas(ctx, mode, atlasSize = 1024) {
     const x0 = c * colW, pal = FACADE[c];
     ctx.fillStyle = mode === 2 ? '#000000' : mode === 1 ? pal.roughSpand : pal.spand;
     ctx.fillRect(x0, 0, colW, A);
-    ctx.fillStyle = mode === 2 ? '#000000' : mode === 1 ? '#e0e0e0' : '#3a3d40';
+    ctx.fillStyle = mode === 2 ? '#000000' : mode === 1 ? '#e0e0e0' : '#2b2f34';
     ctx.fillRect(x0, 0, colW, roofH);
+    ctx.fillStyle = mode === 2 ? '#000000' : mode === 1 ? '#b4b4b4' : '#aeb4ba';   // crisp parapet edge trim
+    ctx.fillRect(x0, roofH - 4, colW, 4);
     ctx.fillStyle = mode === 2 ? '#000000' : mode === 1 ? '#c8c8c8' : '#222527';
     ctx.fillRect(x0 + colW * 0.12, roofH * 0.2, colW * 0.27, roofH * 0.55);
     ctx.fillRect(x0 + colW * 0.55, roofH * 0.3, colW * 0.2, roofH * 0.45);
@@ -143,7 +145,7 @@ export function emitBuildingGeometry(THREE, spec, list, beaconPos) {
       } else {
         const along = (face === 0 || face === 1) ? bd : bw;
         uv.setXY(v, u0 + fract(uv.getX(v) * (along / 6) + uOff) * colW, fract(uv.getY(v) * (hh / 3.4) + vOff) * 0.94);
-        ao = 0.66 + 0.38 * clamp01(worldY / Math.max(h, 1));
+        ao = 0.52 + 0.52 * clamp01(worldY / Math.max(h, 1));
       }
       colArr[v * 3] = tint[0] * ao;
       colArr[v * 3 + 1] = tint[1] * ao;
@@ -159,7 +161,7 @@ export function emitBuildingGeometry(THREE, spec, list, beaconPos) {
     for (let v = 0; v < posA.count; v++) {
       const worldY = yBase + posA.getY(v) + hh / 2;
       uv.setXY(v, u0 + fract(uv.getX(v) * (circ / 6) + uOff) * colW, fract(uv.getY(v) * (hh / 3.4) + vOff) * 0.94);
-      const ao = (0.66 + 0.38 * clamp01(worldY / Math.max(h, 1))) * (darkK === undefined ? 1 : darkK);
+      const ao = (0.52 + 0.52 * clamp01(worldY / Math.max(h, 1))) * (darkK === undefined ? 1 : darkK);
       colArr[v * 3] = tint[0] * ao;
       colArr[v * 3 + 1] = tint[1] * ao;
       colArr[v * 3 + 2] = tint[2] * ao;

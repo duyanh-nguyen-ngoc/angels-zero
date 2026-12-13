@@ -180,12 +180,18 @@ export function createCityLandmarks(THREE, pack, env) {
     const cone = (r, h, y, ox, oz) => { const g = new THREE.ConeGeometry(r, h, 5, 1, true); g.translate(ox, y, oz); return g; };
     const trunk = new THREE.CylinderGeometry(1.2, 1.6, 7, 5, 1, true);
     trunk.translate(0, 3.5, 0);
-    const treeParts = [cone(7.5, 19, 13, 0, 0), cone(5, 13, 10, 4.5, 2), trunk];
+    // 2-part trees: brown trunk + multi-lobe lush green crown (vertex colors).
+    const treeParts = [
+      tinted(cone(7.5, 19, 13, 0, 0), 0.16, 0.28, 0.15),
+      tinted(cone(5, 13, 10, 4.5, 2), 0.19, 0.33, 0.18),
+      tinted(cone(4.5, 11, 9, -4, -2), 0.13, 0.23, 0.12),
+      tinted(trunk, 0.42, 0.3, 0.2)
+    ];
     const treeGeo = env.mergeGeometries(treeParts);
     for (const g of treeParts) g.dispose();
     if (treeGeo) {
       const n = Math.floor(pack.treeClusters.length / 3);
-      const trees = new THREE.InstancedMesh(treeGeo, new THREE.MeshStandardMaterial({ color: 0x284326, roughness: 1, metalness: 0 }), n);
+      const trees = new THREE.InstancedMesh(treeGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 }), n);
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), eul = new THREE.Euler();
       const pv = new THREE.Vector3(), sv = new THREE.Vector3();
       for (let i = 0; i < n; i++) {
