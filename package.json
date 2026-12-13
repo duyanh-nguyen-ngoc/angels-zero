@@ -1,6 +1,6 @@
 {
   "name": "angels-zero",
-  "version": "1.5.5",
+  "version": "1.5.6",
   "private": true,
   "type": "module",
   "description": "3D browser combat flight simulator (Three.js r160 WebGL2)",
