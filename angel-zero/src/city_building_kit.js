@@ -200,19 +200,19 @@ export function emitBuildingGeometry(THREE, spec, list, beaconPos) {
     addBox(w * 0.86, h * 0.12, d * 0.86, 0, h * 0.88, 0, 'side');
   } else {   // 0 rectangular slab + subtle roof cap on tall blocks
     addBox(w, h, d, 0, 0, 0, 'side');
-    if (h >= 120) {
+    if (h >= 180) {
       const capH = Math.max(3, h * 0.04);
       addBox(w * 0.88, capH, d * 0.88, 0, h, 0, 'side');
       topY = h + capH;
     }
   }
   // Minimal rooftop plant on tall towers only + slender spire on some supertalls.
-  if (h >= 150 && style !== 5) {
+  if (h >= 240 && style !== 5) {
     const pentH = Math.max(4, h * 0.045);
     addBox(w * 0.34, pentH, d * 0.34, (rnd() - 0.5) * hx * 0.5, topY, (rnd() - 0.5) * hz * 0.5, 'dark');
     topY += pentH;
   }
-  if (h >= 280 && rnd() < 0.35) {
+  if (h >= 280 && rnd() < 0.2) {
     const spH = Math.max(14, Math.min(36, h * 0.1));
     addCyl(0.6, Math.max(2, hx * 0.12), spH, 6, 0, topY, 0, 0.6);
     topY += spH;

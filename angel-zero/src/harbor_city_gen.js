@@ -1,13 +1,12 @@
 // @ts-check
-// ANGELS ZERO — deterministic Endless Coastal Metropolis generator (18x18 km).
-// FREE_FLIGHT-style organic massing: continuous coastal mainland west of a
-// curving shoreline, a navigable bay, eastern barrier island skyline, dense
-// low-rise sprawl wall-to-wall, 4 high-rise canyon clusters, two 130 m
-// breakout avenues, Twin 550 m Skybridge Towers, an elevated coastal highway
-// loop and twin bay causeways. Output is a CityPack-shaped object (Int16
-// buildings + Uint16 ceilGrid) with Float32Array yMin per building (0 = ground
-// building, >0 = elevated span band [yMin, yMin+h] for city_collider.js) plus
-// landmark metadata consumed by city_landmarks.js.
+// ANGELS ZERO — deterministic 24x24 km Dynamic Endless Coastal Metropolis
+// generator (SKYLINE_DUEL). Continuous coastal mainland west of a curving
+// shoreline, an inland river channel slicing downtown into the bay, eastern
+// barrier islands, and one unified urban block grid whose density/height come
+// from a smooth multi-octave value-noise + waterfront/riverfront/avenue ridge
+// field (no circular-blob clusters). Output is a CityPack-shaped object
+// (Int16 buildings + Uint16 ceilGrid) with Float32Array yMin per building
+// (0 = ground, >0 = elevated span band [yMin, yMin+h]) plus landmark metadata.
 
 /**
  * @typedef {Object} HarborBuildingInput
@@ -37,45 +36,96 @@
  * @property {{ x: number, z: number, r: number }} stadium
  * @property {Array<{ x: number, z: number, h: number }>} smokePlumes
  * @property {Float32Array} treeClusters
+ * @property {Array<{ x: number, z: number, yaw: number }>} portCranes
  */
 
-export const HARBOR_HALF_EXTENT = 9000;
+export const HARBOR_HALF_EXTENT = 12000;
 export const HARBOR_GRID_N = 128;
 
 export const HARBOR_LAYOUT = {
-  // Mainland shoreline (land west of this curve), bay, barrier islands east.
   coastBase: 2000,
   barrierX: 4800, barrierRx: 980, barrierRz: 1850, barrierZ: 2100,
   parks: [
     { x0: -3000, x1: -2200, z0: -3100, z1: -2500 },
     { x0: -1150, x1: -450, z0: 3350, z1: 3850 }
   ],
-  // Breakout avenue A1: N-S waterfront boulevard (130 m wide).
   avenue1X: 1200, avenueHalf: 65,
-  // Breakout avenue A2: diagonal arterial.
   avenue2: { x0: -4200, z0: -4200, x1: 1600, z1: 2400 },
+  riverHalfWidth: 210,
   twinX: 1200, twinZ: 900, twinDX: 95, twinH: 550,
   skyDeckY: 215, skyDeckTop: 245,
-  bridgeDeckY: 85, highwayDeckY: 30,
-  stadium: { x: 1500, z: -3400, r: 260 }
+  bridgeDeckY: 85, riverBridgeDeckY: 65, highwayDeckY: 30,
+  stadium: { x: 950, z: -4200, r: 250 }
 };
 
 export function coastlineX(z) {
   return HARBOR_LAYOUT.coastBase + 420 * Math.sin(z * 0.00042) + 260 * Math.sin(z * 0.0013 + 1.7);
 }
 
+/** Centreline of the inland river channel (z as a function of x). */
+export function riverCenterZ(x) {
+  return -600 + 750 * Math.sin(x * 0.00038);
+}
+
 /**
  * @param {number} x
  * @param {number} z
- * @returns {boolean} true when (x, z) is dry land (mainland or barrier island)
+ * @returns {boolean} true when inside the river channel water band
+ */
+export function inRiver(x, z) {
+  return Math.abs(z - riverCenterZ(x)) < HARBOR_LAYOUT.riverHalfWidth;
+}
+
+/**
+ * @param {number} x
+ * @param {number} z
+ * @returns {boolean} true when (x, z) is dry land (mainland/barrier, not bay/river)
  */
 export function isOnLand(x, z) {
   const L = HARBOR_LAYOUT;
-  if (x >= -9000 && x <= coastlineX(z) - 24) return true;
+  if (x >= -12000 && x <= coastlineX(z) - 24) return !inRiver(x, z);
   const ex = (x - L.barrierX) / L.barrierRx;
   if (ex * ex > 1) return false;
   const zn = (z + L.barrierZ) / L.barrierRz, zs = (z - L.barrierZ) / L.barrierRz;
   return ex * ex + zn * zn <= 1 || ex * ex + zs * zs <= 1;
+}
+
+function hash2(ix, iz) {
+  const s = Math.sin(ix * 127.1 + iz * 311.7) * 43758.5453;
+  return s - Math.floor(s);
+}
+function vnoise(x, z) {
+  const ix = Math.floor(x), iz = Math.floor(z), fx = x - ix, fz = z - iz;
+  const sx = fx * fx * (3 - 2 * fx), sz = fz * fz * (3 - 2 * fz);
+  const a = hash2(ix, iz), b = hash2(ix + 1, iz), c = hash2(ix, iz + 1), d = hash2(ix + 1, iz + 1);
+  return a + (b - a) * sx + (c - a) * sz + (a - b - c + d) * sx * sz;
+}
+const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
+
+/**
+ * Smooth urban intensity field: multi-octave value noise plus waterfront,
+ * riverfront and avenue ridges and soft downtown cores. Returns 0..1.
+ * @param {number} x
+ * @param {number} z
+ * @returns {number}
+ */
+export function skylineDensity(x, z) {
+  const L = HARBOR_LAYOUT;
+  const n = vnoise(x * 0.00045, z * 0.00045) * 0.62 + vnoise(x * 0.0016 + 7.3, z * 0.0016 - 2.1) * 0.28 +
+    vnoise(x * 0.005 + 3.7, z * 0.005 + 9.2) * 0.1;
+  const inlandRidge = vnoise(x * 0.00022 + 11.3, z * 0.00022 - 5.1) * 0.3;
+  const coastD = Math.max(0, coastlineX(z) - x);
+  const water = Math.exp(-(coastD * coastD) / (2 * 2300 * 2300));
+  const riverD = Math.max(0, Math.abs(z - riverCenterZ(x)) - 400);
+  const river = Math.exp(-(riverD * riverD) / (2 * 1500 * 1500));
+  const aveD = Math.abs(x - L.avenue1X);
+  const ave = Math.exp(-(aveD * aveD) / (2 * 900 * 900));
+  let d = 0.16 + n * 0.34 + inlandRidge + water * 0.42 + river * 0.22 + ave * 0.16;
+  for (const [gx, gz, gr] of [[-200, 800, 1500], [-1300, -1900, 1350], [500, 2700, 1250]]) {
+    const dd = Math.hypot(x - gx, z - gz) / gr;
+    d += 0.3 * Math.exp(-dd * dd * 1.6);
+  }
+  return clamp01(d);
 }
 
 function mulberry32(seed) {
@@ -106,12 +156,6 @@ export function generateHarborCity(seed = 2026) {
   const L = HARBOR_LAYOUT;
   /** @type {HarborBuildingInput[]} */
   const list = [];
-  const clusters = [
-    { x: -200, z: 800, r: 1500, hMin: 180, hMax: 520 },
-    { x: -1300, z: -1900, r: 1350, hMin: 160, hMax: 440 },
-    { x: 500, z: 2700, r: 1250, hMin: 150, hMax: 380 },
-    { x: L.barrierX, z: -L.barrierZ, r: 0, rx: 800, rz: 1500, hMin: 130, hMax: 320, ellipse: true }
-  ];
   const highwayPts = [
     { x: 1500, z: -3200 }, { x: 900, z: -1800 }, { x: 1100, z: 200 }, { x: 1500, z: 1800 },
     { x: 700, z: 3200 }, { x: -700, z: 3000 }, { x: -1500, z: 1200 }, { x: -1400, z: -1400 }, { x: -600, z: -3000 }
@@ -133,16 +177,7 @@ export function generateHarborCity(seed = 2026) {
   const inPark = (x, z) => {
     for (const p of L.parks) if (x > p.x0 - 20 && x < p.x1 + 20 && z > p.z0 - 20 && z < p.z1 + 20) return true;
     const ex = (x - L.barrierX) / 520, ez = (z - L.barrierZ) / 720;
-    return ex * ex + ez * ez <= 1;   // south barrier island park
-  };
-  const nearCluster = (x, z) => {
-    for (const c of clusters) {
-      if (c.ellipse) {
-        const e = ((x - c.x) / (c.rx * 1.05)) ** 2 + ((z - c.z) / (c.rz * 1.05)) ** 2;
-        if (e <= 1) return c;
-      } else if (Math.hypot(x - c.x, z - c.z) < c.r * 1.02) return c;
-    }
-    return null;
+    return ex * ex + ez * ez <= 1;
   };
 
   function archetype(h) {
@@ -152,10 +187,9 @@ export function generateHarborCity(seed = 2026) {
     return r < 0.45 ? 0 : r < 0.65 ? 1 : r < 0.8 ? 2 : 3;
   }
   function footprint(h) {
-    const ar = 1 + rnd() * 1.6;                       // aspect 1:1 .. 2.6:1
-    const size = h >= 150 ? 34 + rnd() * 26 : h >= 55 ? 28 + rnd() * 20 : 22 + rnd() * 18;
-    const hx = Math.min(62, size / 2 * Math.sqrt(ar)), hz = Math.max(10, size / 2 / Math.sqrt(ar));
-    return { hx, hz };
+    const ar = 1 + rnd() * 1.6;
+    const size = h >= 150 ? 40 + rnd() * 28 : h >= 55 ? 36 + rnd() * 24 : 30 + rnd() * 22;
+    return { hx: Math.min(54, size / 2 * Math.sqrt(ar)), hz: Math.max(13, size / 2 / Math.sqrt(ar)) };
   }
   function yawFor(cx, cz) {
     const a2 = L.avenue2;
@@ -165,61 +199,29 @@ export function generateHarborCity(seed = 2026) {
     return r < 0.55 ? 0 : r < 0.8 ? Math.PI / 2 : (rnd() - 0.5) * 0.08;
   }
 
-  function place(cx, cz, h, forceStyle) {
+  function place(cx, cz, h) {
     if (!isOnLand(cx, cz)) return;
-    const style = forceStyle !== undefined ? forceStyle : archetype(h);
-    const fp = style === 5 ? { hx: 38, hz: 38 } : footprint(h);
-    const b = { cx, cz, hx: fp.hx, hz: fp.hz, h, yaw: style === 5 ? 0 : yawFor(cx, cz), style, flags: h >= 150 ? 1 : 0, yMin: 0 };
-    if (style !== 5) {
-      if (hitsAvenue(b) || inPark(cx, cz) || distHighway(cx, cz) < 34) return;
-      const st = L.stadium;
-      if (Math.hypot(cx - st.x, cz - st.z) < st.r + 90) return;
-    }
+    const style = archetype(h);
+    const fp = footprint(h);
+    const b = { cx, cz, hx: fp.hx, hz: fp.hz, h, yaw: yawFor(cx, cz), style, flags: h >= 150 ? 1 : 0, yMin: 0 };
+    if (Math.abs(cz - riverCenterZ(cx)) < L.riverHalfWidth + Math.max(fp.hx, fp.hz) + 8) return;
+    if (hitsAvenue(b) || inPark(cx, cz) || distHighway(cx, cz) < 34) return;
+    const st = L.stadium;
+    if (Math.hypot(cx - st.x, cz - st.z) < st.r + 90) return;
     list.push(b);
   }
 
-  // 4 high-rise canyon clusters.
-  for (const c of clusters) {
-    const step = c.ellipse ? 92 : 84;
-    const rx = c.ellipse ? c.rx : c.r, rz = c.ellipse ? c.rz : c.r;
-    for (let gz = c.z - rz; gz <= c.z + rz; gz += step) {
-      for (let gx = c.x - rx; gx <= c.x + rx; gx += step) {
-        const cx = gx + (rnd() - 0.5) * 30, cz = gz + (rnd() - 0.5) * 30;
-        const e = ((cx - c.x) / rx) ** 2 + ((cz - c.z) / rz) ** 2;
-        if (e > 1) continue;
-        if (Math.abs(cx - L.twinX) < 260 && Math.abs(cz - L.twinZ) < 260) continue;   // twin plaza
-        if (rnd() > 0.88) continue;
-        const fall = 1 - e * 0.55;
-        const h = c.hMin + (c.hMax - c.hMin) * fall * (0.3 + 0.7 * rnd() ** 1.4);
-        place(cx, cz, h);
-      }
-    }
-  }
-
-  // Continuous mainland sprawl (low/mid-rise infill) + barrier island sprawl.
-  const stepS = 138;
-  for (let gz = -8900; gz <= 8900; gz += stepS) {
-    for (let gx = -8900; gx <= 2600; gx += stepS) {
-      const cx = gx + (rnd() - 0.5) * 84, cz = gz + (rnd() - 0.5) * 84;
+  // Unified urban block grid over the whole mainland + barrier islands.
+  const step = 112;
+  for (let gz = -11900; gz <= 11900; gz += step) {
+    for (let gx = -11900; gx <= 11900; gx += step) {
+      const cx = gx + (rnd() - 0.5) * 68, cz = gz + (rnd() - 0.5) * 68;
       if (!isOnLand(cx, cz)) continue;
-      if (nearCluster(cx, cz)) continue;
-      const coastD = coastlineX(cz) - cx;
-      const pAccept = coastD < 2600 ? 0.48 : 0.4;
-      if (rnd() > pAccept) continue;
-      let h = 12 + rnd() ** 2.4 * 80;
-      if (rnd() < 0.02) h = 90 + rnd() * 60;
+      if (Math.abs(cx - L.twinX) < 260 && Math.abs(cz - L.twinZ) < 260) continue;
+      const d = skylineDensity(cx, cz);
+      if (rnd() > 0.08 + 0.38 * d) continue;
+      const h = Math.max(12, Math.min(520, 12 + d ** 2.4 * 500 * (0.4 + 0.6 * rnd())));
       place(cx, cz, h);
-    }
-  }
-  for (const czC of [-L.barrierZ, L.barrierZ]) {
-    for (let gz = czC - L.barrierRz; gz <= czC + L.barrierRz; gz += 130) {
-      for (let gx = L.barrierX - L.barrierRx; gx <= L.barrierX + L.barrierRx; gx += 130) {
-        const cx = gx + (rnd() - 0.5) * 70, cz = gz + (rnd() - 0.5) * 70;
-        const e = ((cx - L.barrierX) / L.barrierRx) ** 2 + ((cz - czC) / L.barrierRz) ** 2;
-        if (e > 0.85 || (czC > 0 && inPark(cx, cz))) continue;
-        if (nearCluster(cx, cz)) continue;
-        if (rnd() < 0.55) place(cx, cz, 16 + rnd() ** 2 * 110);
-      }
     }
   }
 
@@ -232,10 +234,12 @@ export function generateHarborCity(seed = 2026) {
     yaw: 0, style: 5, flags: 2, yMin: L.skyDeckY
   });
 
-  // Bay causeway bridge decks (elevated spans over the water gaps).
+  // Bridges: 2 bay causeways (yMin 85) + 2 river crossings (yMin 65).
   const bridges = [
     { x0: 1850, z0: -1300, x1: 3950, z1: -950, deckY: L.bridgeDeckY },
-    { x0: 2050, z0: 1900, x1: 3950, z1: 2250, deckY: L.bridgeDeckY }
+    { x0: 2050, z0: 1900, x1: 3950, z1: 2250, deckY: L.bridgeDeckY },
+    { x0: -800, z0: riverCenterZ(-800) - 430, x1: -800, z1: riverCenterZ(-800) + 430, deckY: L.riverBridgeDeckY },
+    { x0: 900, z0: riverCenterZ(900) - 430, x1: 900, z1: riverCenterZ(900) + 430, deckY: L.riverBridgeDeckY }
   ];
   for (const br of bridges) {
     const dx = br.x1 - br.x0, dz = br.z1 - br.z0;
@@ -258,21 +262,31 @@ export function generateHarborCity(seed = 2026) {
   // Stadium collider box (flags 8: renderer skips, landmarks draws the bowl).
   list.push({ cx: L.stadium.x, cz: L.stadium.z, hx: L.stadium.r, hz: L.stadium.r, h: 38, yaw: 0, style: 0, flags: 8, yMin: 0 });
 
-  // Battle-smoke plume anchor points near the clusters.
+  // Harbor port gantry cranes along the south river-mouth bank.
+  const portCranes = [];
+  for (let i = 0; i < 7; i++) {
+    const px = 900 + i * 160;
+    portCranes.push({ x: px, z: riverCenterZ(px) + 320, yaw: 0 });
+  }
+
+  // Battle-smoke plume anchors near the cores and riverfront.
   const smokePlumes = [];
-  const plumeSpots = [[-200, 900], [-700, 300], [-1300, -1700], [-900, -2300], [400, 2500], [4800, -2400], [200, 1700]];
+  const plumeSpots = [[-200, 900], [-700, 300], [-1300, -1700], [-900, -2300], [400, 2500], [4800, -2400], [200, 1700], [-2400, 600]];
   for (const [px, pz] of plumeSpots) smokePlumes.push({ x: px + (rnd() - 0.5) * 200, z: pz + (rnd() - 0.5) * 200, h: 150 + rnd() * 150 });
 
-  // Tree clusters: rejection-sampled land points (parks weighted).
+  // Tree clusters: parks, riverbanks and uniform land sampling (~2500).
   const trees = [];
   let guard = 0;
-  while (trees.length < 850 * 3 && guard++ < 30000) {
+  while (trees.length < 2500 * 3 && guard++ < 60000) {
     let x, z;
-    if (trees.length % 5 < 2) {
-      const p = L.parks[trees.length % L.parks.length];
+    const mode = guard % 10;
+    if (mode < 3) {
+      const p = L.parks[guard % L.parks.length];
       x = p.x0 + rnd() * (p.x1 - p.x0); z = p.z0 + rnd() * (p.z1 - p.z0);
+    } else if (mode < 5) {
+      x = -11000 + rnd() * 13000; z = riverCenterZ(x) + (rnd() < 0.5 ? -1 : 1) * (240 + rnd() * 220);
     } else {
-      x = -8800 + rnd() * 17600; z = -8800 + rnd() * 17600;
+      x = -11900 + rnd() * 23800; z = -11900 + rnd() * 23800;
     }
     if (!isOnLand(x, z)) continue;
     trees.push(x, z, 0.7 + rnd() * 0.9);
@@ -327,6 +341,7 @@ export function generateHarborCity(seed = 2026) {
     highwayLoop: { points: highwayPts, deckY: L.highwayDeckY },
     stadium: { x: L.stadium.x, z: L.stadium.z, r: L.stadium.r },
     smokePlumes,
-    treeClusters
+    treeClusters,
+    portCranes
   };
 }

@@ -78,7 +78,8 @@ function testPack() {
   const pack = decodeCityPack(bytes.buffer);
   pack.yMin = new Float32Array(pack.count);
   pack.yMin[7] = 215;
-  pack.bridges = [{ x0: 1850, z0: -1300, x1: 3950, z1: -950, deckY: 85 }];
+  pack.bridges = [{ x0: 1850, z0: -1300, x1: 3950, z1: -950, deckY: 85 }, { x0: 900, z0: -776, x1: 900, z1: 74, deckY: 65 }];
+  pack.portCranes = [{ x: 1000, z: 200, yaw: 0 }, { x: 1300, z: 260, yaw: 0 }];
   pack.skybridge = { x: 1200, z: 900, spanZ: 44, deckY: 215, deckH: 30, towerH: 550 };
   pack.highwayLoop = { points: [{ x: 1500, z: -3200 }, { x: 900, z: -1800 }, { x: 1100, z: 200 }], deckY: 30 };
   pack.stadium = { x: 1500, z: -3400, r: 260 };
@@ -87,7 +88,7 @@ function testPack() {
   return pack;
 }
 
-test('renderer builds <= 16 chunks and <= 26 total draws (6 archetypes + islands + landmarks)', () => {
+test('renderer builds <= 16 chunks and <= 28 total draws (6 archetypes + islands + landmarks)', () => {
   const scene = fakeScene();
   const r = createCityRenderer(THREE, testPack(), {
     scene, mergeGeometries, makeCanvasTexture: fakeCanvasTexture(THREE)
@@ -96,9 +97,9 @@ test('renderer builds <= 16 chunks and <= 26 total draws (6 archetypes + islands
   const s = r.stats();
   assert.ok(s.mounted);
   assert.ok(s.chunkCount <= 16, `chunkCount ${s.chunkCount} > 16`);
-  assert.ok(s.drawCalls <= 26, `drawCalls ${s.drawCalls} > 26`);
+  assert.ok(s.drawCalls <= 28, `drawCalls ${s.drawCalls} > 28`);
   assert.equal(s.beaconCount, 5);                    // 210/340/260 m + both 550 m twins
-  assert.ok(s.tris >= 500 && s.tris <= 280000, `tris=${s.tris} outside budget`);
+  assert.ok(s.tris >= 500 && s.tris <= 360000, `tris=${s.tris} outside budget`);
   const island = r.group.children.find(o => o.material && o.material.map && o.material.map.image && o.material.map.image.width === 2048);
   assert.ok(island, 'sculpted island mesh with 2048 deck texture missing');
   const landmarks = r.group.children.find(o => o.name === 'harborLandmarks');
@@ -136,6 +137,14 @@ test('updateLighting scales emissiveIntensity day < golden < night without alloc
   const night = mat.emissiveIntensity;
   assert.ok(day < golden && golden < night, `day=${day} golden=${golden} night=${night}`);
   assert.ok(Math.abs(night - 1.45) < 1e-9, `night intensity ${night} != 1.45 cap`);
+  // 3-arg form: scrolls smoke UV + pulses beacons; 2-arg calls above did not.
+  const landmarks = r.group.children.find(o => o.name === 'harborLandmarks');
+  const smokeMat = landmarks.children[landmarks.children.length - 1].material;
+  assert.equal(smokeMat.map.offset.y, 0, 'smoke offset should be untouched by 2-arg calls');
+  const beacons = r.group.children.find(o => o.isInstancedMesh);
+  r.updateLighting(0.5, 0.2, 12.3);
+  assert.ok(Math.abs(smokeMat.map.offset.y + 0.3075) < 1e-6, `smoke offset.y=${smokeMat.map.offset.y}`);
+  assert.ok(beacons.material.color.r < 0.9, `beacon pulse color=${beacons.material.color.r}`);
   r.dispose();
 });
 
@@ -161,7 +170,7 @@ test('manhattan theatre mount/unmount lifecycle disposes the renderer', () => {
   assert.equal(th.id, 'manhattan');
   th.mount();
   assert.ok(th.mounted);
-  assert.ok(th.stats().drawCalls > 0 && th.stats().drawCalls <= 26);
+  assert.ok(th.stats().drawCalls > 0 && th.stats().drawCalls <= 28);
   th.unmount();
   assert.equal(th.mounted, false);
   assert.equal(th.stats().drawCalls, 0);
