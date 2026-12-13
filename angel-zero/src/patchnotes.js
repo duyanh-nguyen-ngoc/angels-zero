@@ -3,6 +3,11 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.5.3', title: '24x24 KM DYNAMIC METROPOLIS // RIVER, PORT & 36 KM HORIZON', bullets: [
+    'Expanded SKYLINE_DUEL to a 24x24 km dynamic coastal metropolis (HARBOR_HALF_EXTENT = 12000) with a curving animated river channel through downtown, 4 fly-under bridges (2 bay causeways + 2 river spans), and smooth 2D noise + waterfront/riverfront ridge skyline density eliminating circular cluster drop-offs (src/harbor_city_gen.js, src/city_collider.js GRID = 128).',
+    'Replaced the dark checkerboard deck with a realistic aerial urban-fabric ground texture, rebuilt the stadium inland as an open-top seating bowl + recessed green turf pitch, added harbor gantry cranes, expanded instanced dark-green tree canopies, and extended a fog-blended mainland ground apron + silhouette horizon skirt out to 36 km (src/city_renderer.js, src/city_landmarks.js).',
+    'Added zero-allocation animated drifting battle-smoke UV scrolling and gently pulsing rooftop aviation beacons in updateLighting within <= 28 draw calls (src/city_renderer.js, src/theatres/manhattan.js).'
+  ] },
   { version: 'v1.5.2', title: 'ENDLESS 18KM COASTAL METROPOLIS // SKYLINE DUEL', bullets: [
     'Expanded SKYLINE_DUEL from a 10x10 km island to an 18x18 km continuous coastal mainland + eastern barrier islands + navigable bay with 6,231 organically randomized buildings across 4 high-rise canyon clusters, 2 wide 130 m breakout avenues, and dense low-rise sprawl (src/harbor_city_gen.js, src/missions.js).',
     'Added src/city_building_kit.js with FREE_FLIGHT-style clean extruded footprints (rectangles, L-shapes, T-shapes, U-courtyards, notched blocks, stepped setbacks), 6-column coastal facade atlas, per-building tint/UV phase randomization, and vertical street AO within <= 26 draw calls.',
