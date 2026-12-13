@@ -1,6 +1,6 @@
 // @ts-check
 // ANGELS ZERO — zero-allocation spatial-grid city collider & LOS raycaster.
-// 96x96 CSR spatial hash (187.5 m cells over the 18x18 km Harbor Bay extent)
+// 128x128 CSR spatial hash (187.5 m cells over the 24x24 km metropolis)
 // over the generated tower set plus the 128x128
 // rooftop ceiling grid. collideSphere / raycastSegment / losClear /
 // rooftopAt allocate nothing: scalars + caller-provided out objects only
@@ -16,7 +16,7 @@
  * @property {{ towerCount: number, memberships: number }} stats
  */
 
-const GRID = 96; // spatial hash cells per axis (18 km / 187.5 m cells)
+const GRID = 128; // spatial hash cells per axis (24 km / 187.5 m cells)
 
 /**
  * @param {{ halfExtent: number, gridN: number, count: number, buildings: Int16Array, ceilGrid: Uint16Array, yMin?: Float32Array }} pack
@@ -142,7 +142,7 @@ export function createCityCollider(pack) {
     let tmz = dz !== 0 ? ((dz > 0 ? (gz + 1) * cell - half - az : az - (gz * cell - half)) / Math.abs(dz)) : Infinity;
     let t = 0, guard = 0;
     let bestT = Infinity, bestIdx = -1, bnx = 0, bnz = 0;
-    while (guard++ < 320) {
+    while (guard++ < 420) {
       if (gx >= 0 && gx < GRID && gz >= 0 && gz < GRID) {
         const cellIdx = gz * GRID + gx;
         for (let k = offsets[cellIdx]; k < offsets[cellIdx + 1]; k++) {

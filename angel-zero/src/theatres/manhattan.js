@@ -38,8 +38,8 @@ export function createManhattanTheatre(THREE, env) {
         renderer = null;
       }
     },
-    updateLighting(sunY, duskK) {
-      if (renderer) renderer.updateLighting(sunY, duskK);
+    updateLighting(sunY, duskK, simTime) {
+      if (renderer) renderer.updateLighting(sunY, duskK, simTime);
     },
     stats() {
       return renderer ? renderer.stats() : { drawCalls: 0, chunkCount: 0, beaconCount: 0, tris: 0, mounted: false };

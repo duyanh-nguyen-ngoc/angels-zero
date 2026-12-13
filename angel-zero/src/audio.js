@@ -9,7 +9,7 @@
 // to the procedural layers below. A master "hearing tunnel" low-pass sweeps
 // 12 kHz -> 550 Hz as the pilot approaches G-LOC.
 
-import { MISSIONS } from './missions.js?v=f178de8e';
+import { MISSIONS } from './missions.js?v=8eb9faf7';
 
 export function createAudio(opts = {}) {
   const isF22 = opts.soundPack ? opts.soundPack === 'f22' : opts.aircraft === 'F22A';

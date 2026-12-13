@@ -64,12 +64,17 @@ test('Harbor Bay: outer mainland collisions and highway fly-under at yMin 30', (
   for (let i = 0; i < pack.count; i++) {
     if (pack.yMin[i] > 0) continue;
     const cx = pack.buildings[i * 8];
-    if (cx < -8500) { probe = { cx, cz: pack.buildings[i * 8 + 1], h: pack.buildings[i * 8 + 4] }; break; }
+    if (cx < -11500) { probe = { cx, cz: pack.buildings[i * 8 + 1], h: pack.buildings[i * 8 + 4] }; break; }
   }
-  assert.ok(probe, 'expected a building beyond x=-8500');
+  assert.ok(probe, 'expected a building beyond x=-11500');
   assert.equal(col.collideSphere(probe.cx, probe.h / 2, probe.cz, 6, 0, 0, -200, out), true);
   const hit = { hit: false, t: 1, idx: -1, nx: 0, ny: 0, nz: 0 };
-  assert.equal(col.raycastSegment(Math.max(probe.cx - 400, -8990), probe.h / 2, probe.cz, probe.cx + 400, probe.h / 2, probe.cz, hit), true);
+  assert.equal(col.raycastSegment(Math.max(probe.cx - 400, -11990), probe.h / 2, probe.cz, probe.cx + 400, probe.h / 2, probe.cz, hit), true);
+  // River bridge fly-under (yMin 65) at the eastern river crossing midpoint.
+  const rb = pack.bridges[3];
+  const rmx = (rb.x0 + rb.x1) / 2, rmz = (rb.z0 + rb.z1) / 2;
+  assert.equal(col.collideSphere(rmx, 40, rmz, 4, 0, 0, 0, out), false);
+  assert.equal(col.collideSphere(rmx, 68, rmz, 4, 0, 0, 0, out), true);
   // Highway deck fly-under at the first segment midpoint.
   const pts = pack.highwayLoop.points;
   const mx = (pts[0].x + pts[1].x) / 2, mz = (pts[0].z + pts[1].z) / 2;
