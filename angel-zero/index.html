@@ -38,7 +38,7 @@
 <link rel="modulepreload" href="./src/eject.js?v=956f2679" />
 <link rel="modulepreload" href="./src/erosion.js?v=710646bd" />
 <link rel="modulepreload" href="./src/flight.js?v=4cb0105b" />
-<link rel="modulepreload" href="./src/freeflight.js?v=93488a16" />
+<link rel="modulepreload" href="./src/freeflight.js?v=1227436b" />
 <link rel="modulepreload" href="./src/freelook.js?v=cc9a66c2" />
 <link rel="modulepreload" href="./src/gear.js?v=6decdf2b" />
 <link rel="modulepreload" href="./src/geography.js?v=830fb57f" />
@@ -151,7 +151,7 @@
     <div class="crt-scanline"></div>
   </div>
   <div id="flybyPulse"></div>
-  <div id="ffAttrib" hidden>Map data © OpenStreetMap contributors · Imagery © Esri · Elevation AWS Terrarium</div>
+  <div id="ffAttrib" hidden>Map data © OpenStreetMap contributors · Imagery © Esri · Elevation Mapterhorn / AWS Terrarium</div>
   <div id="status">
     <div id="statusTitle">LOADING AIRCRAFT // 0%</div>
     <div id="statusSub"></div>
@@ -548,7 +548,7 @@ import { disposeObject3D } from './src/mem.js?v=7e7000b7';
 let FF = null, FREE_FLIGHT_PRESETS = {}, freeFlightReady = null;
 let freeFlight = { active: false, currentPreset: null, heightAt: () => 0, start() {}, clearAll() {} };
 function ensureFreeFlight() {
-  if (!freeFlightReady) freeFlightReady = import('./src/freeflight.js?v=93488a16').then(m => {
+  if (!freeFlightReady) freeFlightReady = import('./src/freeflight.js?v=1227436b').then(m => {
     FF = m; FREE_FLIGHT_PRESETS = m.FREE_FLIGHT_PRESETS || {};
     freeFlight = m.createFreeFlight(THREE, scene, envTex);
     return freeFlight;
