@@ -1713,6 +1713,7 @@ export function createWorld(THREE, env) {
     activeMap = def || null;
     const mode = def ? def.heightFn : 'archipelago';
     currentMode = mode;
+    globalThis.__azOceanMap = mode;   // ocean.js poll-applies the theatre water preset
     FARM_U.uMapMode.value = mode === 'gorge' ? 1 : mode === 'strait' ? 2 : 0;
     oceanMode = mode === 'ocean' || mode === 'manhattan';   // city ground plane replaces the terrain mesh
     wantMode = mode;

@@ -2,8 +2,8 @@
 //
 // A flat 116 km camera-following plane (ships, carrier and decks stay at y = 0) shaded
 // entirely per pixel:
-//   * 8-wave deep-water Gerstner spectrum (L 78 -> 3.1 m, x0.63 per step, headings
-//     0,+23,-17,+38,-31,+12,-49,+64 deg off the wind, sum Q <= 0.95) with analytic dP/dx,
+//   * 3-cascade spectrum (ocean_spectrum.js): 320/165/92 m macro swells + 8 Gerstner
+//     components (L 68 -> 2.8 m capillary, sum Q <= 0.85) with analytic dP/dx,
 //     dP/dz normals and a per-wave pixel-footprint fade
 //     (fade = 1 - smoothstep(0.18 L, 0.5 L, 2 (fwidth(x) + fwidth(z)))) so the far sea never
 //     boils. Phases are wrapped to [0, 2pi) on the CPU in float64, relative to the 1 km
@@ -14,7 +14,7 @@
 //     coast, islands, ships and carrier (layer REFLECT_LAYER, clipped at y > -0.05, reusing
 //     the frame's shadow map), Fresnel over the existing sky gradient.
 //   * Sunlit subsurface crest glow, multi-lobe HDR sun glitter for the bloom pass,
-//     Jacobian-thresholded lacy Worley foam (gone by 1.6 km), analytic 19.3 deg Kelvin wakes
+//     Jacobian crest foam + wind-aligned Langmuir streaks out to 5.5 km, analytic 19.3 deg Kelvin wakes
 //     behind the carrier and escorts (diverging arms, stern wash, calm slick, wave height).
 //   * Kept contracts: Beer-Lambert coastal depth tint + surf from uDepth, uCloudOff cloud
 //     shadows, directional Mie aerial perspective, time-of-day uLevel / uGlitter, weather
@@ -23,13 +23,11 @@
 
 export const REFLECT_LAYER = 3;
 
+import { buildWaveSpectrum, MACRO_SWELLS, getOceanPreset, dispersionOmega } from './ocean_spectrum.js';
+
 const TAU = Math.PI * 2;
-// [wavelength m, amplitude m, heading deg off the wind, steepness Q]   (sum Q = 0.77)
-const WAVE_SPECTRUM = [
-  [78, 0.8, 0, 0.17], [47, 0.52, 23, 0.15], [31, 0.3, -17, 0.13], [19, 0.18, 38, 0.11],
-  [12.3, 0.105, -31, 0.08], [7.7, 0.06, 12, 0.06], [4.9, 0.034, -49, 0.04], [3.1, 0.02, 64, 0.03]
-];
-const SUM_Q = WAVE_SPECTRUM.reduce((s, w) => s + w[3], 0);
+// 3-cascade spectrum (ocean_spectrum.js): 320/165/92 m macro swells + 8
+// Gerstner components 68 m -> 2.8 m capillary, gravity+capillary dispersion.
 const MAX_SHIPS = 8;
 
 export function createOcean(THREE, env) {
@@ -40,7 +38,7 @@ export function createOcean(THREE, env) {
     const h = new Float32Array(size * size);
     for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) h[y * size + x] = fbm(noise, (x / size) * scale, (y / size) * scale, 4);
     const cv = document.createElement('canvas'); cv.width = cv.height = size;
-    const ctx = cv.getContext('2d'); const img = ctx.createImageData(size, size);
+    const ctx = cv.getContext('2d', { willReadFrequently: true }); const img = ctx.createImageData(size, size);
     for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
       const l = h[y * size + ((x - 1 + size) % size)], r = h[y * size + ((x + 1) % size)];
       const d = h[((y - 1 + size) % size) * size + x], u = h[((y + 1) % size) * size + x];
@@ -122,10 +120,16 @@ export function createOcean(THREE, env) {
 
   // ---- wave spectrum (CPU side: float64 wrapped phases) ----
   let windAngle = 1.05, targetWindAngle = 1.05;            // live wind heading (rad)
-  const waves = WAVE_SPECTRUM.map(([L, A, deg, Q], i) => {
-    const k = TAU / L, rad = deg * Math.PI / 180, hd = windAngle + rad;
-    return { L, A, Q, k, rad, omega: Math.sqrt(9.81 * k), dx: Math.sin(hd), dz: Math.cos(hd), QA: Q / k, seed: (i * 2.39) % TAU };
-  });
+  const waves = buildWaveSpectrum(windAngle);
+  const SUM_Q = waves.reduce((s, w) => s + w.Q, 0);
+  // Theatre water presets (targets lerped in followOcean; zero allocations).
+  const _presetDeep = new THREE.Color(), _presetShallow = new THREE.Color();
+  let _presetKey = null, _presetSwellT = 1;
+  function applyMapPreset(mapKey) {
+    const p = getOceanPreset(mapKey);
+    _presetDeep.set(p.deep); _presetShallow.set(p.shallow);
+    _presetSwellT = p.swell; _presetKey = mapKey || null;
+  }
   const waveDir = waves.map(w => new THREE.Vector4(w.dx, w.dz, w.k, w.A));
   const waveQ = waves.map(w => new THREE.Vector4(w.QA, w.L, 0, 0));
   const wavePhase = new Float32Array(waves.length);
@@ -197,6 +201,7 @@ export function createOcean(THREE, env) {
     uChop: { value: 0 },                               // weather: wind-chopped sea + whitecaps 0..1
     uSwell: { value: 1 },                              // ambient: calm -> storm swell amplitude
     uScroll: { value: new THREE.Vector2() },           // ambient: wind-driven normal-octave scroll
+    uWindDir: { value: new THREE.Vector2(0.87, 0.5) }, uPresetSwell: { value: 1 },
     uMieCol: { value: new THREE.Vector3(1.0, 0.84, 0.62) },
     uMieK: { value: 0.95 },
     uCloudOff: { value: new THREE.Vector2() },
@@ -215,6 +220,8 @@ export function createOcean(THREE, env) {
   };
   void aniso;
   const NW = waves.length;
+  const macroVert = MACRO_SWELLS.map(s => `off.y += ${s.A.toFixed(3)} * sw * (1.0 - smoothstep(${(s.L * 0.18).toFixed(1)}, ${(s.L * 0.5).toFixed(1)}, aFoot)) * sin(${(TAU / s.L).toFixed(7)} * dot(vec2(${s.dx.toFixed(5)}, ${s.dz.toFixed(5)}), wp.xz) - ${dispersionOmega(TAU / s.L).toFixed(6)} * tw);`).join('\n            ');
+  const macroFrag = MACRO_SWELLS.map(s => `swell(p, vec2(${s.dx.toFixed(5)}, ${s.dz.toFixed(5)}), ${s.L.toFixed(1)}, ${s.A.toFixed(3)} * sw * (1.0 - smoothstep(${(s.fadeFar * 0.35).toFixed(0)}.0, ${s.fadeFar.toFixed(0)}.0, dist)), tw, foot, dPdx, dPdz, hgt);`).join('\n        ');
   const ocean = new THREE.Mesh(buildRadialOceanGeo(96, 128), new THREE.ShaderMaterial({
     uniforms: oceanUniforms,
     vertexShader: `
@@ -223,7 +230,7 @@ export function createOcean(THREE, env) {
       #define NW ${NW}
       attribute float aFoot;
       uniform vec4 uWaveDir[NW]; uniform vec4 uWaveQ[NW]; uniform float uWavePhase[NW];
-      uniform float uAmp, uSteep, uDispK, uTime, uChop, uSwell;
+      uniform float uAmp, uSteep, uDispK, uTime, uChop, uSwell, uPresetSwell;
       uniform vec2 uOrigin; uniform vec3 uCam, uTerr; uniform sampler2D uDepth;
       uniform vec4 uRipple[4];
       varying vec3 vWorldPos; varying float vWaveH;
@@ -252,12 +259,8 @@ export function createOcean(THREE, env) {
               off.x += QA * w.x * c; off.y += A * s; off.z += QA * w.y * c;
             }
             float tw = uTime * (1.0 + 0.9 * uChop);
-            float sw = (1.0 + 0.8 * uChop) * uSwell;
-            float k1 = 6.2831853 / 210.0, k2 = 6.2831853 / 118.0;
-            float sf1 = 1.0 - smoothstep(210.0 * 0.18, 210.0 * 0.5, aFoot);
-            float sf2 = 1.0 - smoothstep(118.0 * 0.18, 118.0 * 0.5, aFoot);
-            off.y += 0.55 * sw * sf1 * sin(k1 * dot(normalize(vec2(0.83, 0.56)), wp.xz) - sqrt(9.81 * k1) * tw);
-            off.y += 0.32 * sw * sf2 * sin(k2 * dot(normalize(vec2(0.38, 0.92)), wp.xz) - sqrt(9.81 * k2) * tw);
+            float sw = (1.0 + 0.8 * uChop) * uSwell * uPresetSwell;
+            ${macroVert}
             for (int i = 0; i < 4; i++) {
               float age = uRipple[i].z, str = uRipple[i].w;
               if (str <= 0.001 || age > 10.0) continue;
@@ -283,7 +286,7 @@ export function createOcean(THREE, env) {
       uniform vec3 uTerr; uniform vec3 uSun; uniform vec3 uSunColor; uniform vec3 uSky;
       uniform vec3 uFog; uniform float uFogD; uniform vec2 uFade; uniform vec3 uCam;
       uniform float uLevel; uniform float uGlitter; uniform float uChop;
-      uniform float uSwell; uniform vec2 uScroll;
+      uniform float uSwell; uniform vec2 uScroll; uniform float uPresetSwell; uniform vec2 uWindDir;
       uniform vec3 uDeep; uniform vec3 uShallow;
       uniform vec3 uMieCol; uniform float uMieK; uniform vec2 uCloudOff; uniform float uCloudShadowK;
       uniform vec4 uWaveDir[NW]; uniform vec4 uWaveQ[NW]; uniform float uWavePhase[NW];
@@ -353,9 +356,8 @@ export function createOcean(THREE, env) {
         float foot = 2.0 * max(fw2.x + fw2.y, 1e-3);                   // pixel footprint (m)
         vec3 dPdx, dPdz; float hgt;
         gerstner(q, foot, dPdx, dPdz, hgt);
-        float sw = (1.0 + 0.8 * uChop) * uSwell;
-        swell(p, normalize(vec2(0.83, 0.56)), 210.0, 0.55 * sw * (1.0 - smoothstep(9000.0, 26000.0, dist)), tw, foot, dPdx, dPdz, hgt);
-        swell(p, normalize(vec2(0.38, 0.92)), 118.0, 0.32 * sw * (1.0 - smoothstep(4000.0, 12000.0, dist)), tw, foot, dPdx, dPdz, hgt);
+        float sw = (1.0 + 0.8 * uChop) * uSwell * uPresetSwell;
+        ${macroFrag}
         vec3 Ng = normalize(cross(dPdz, dPdx));
         float J = dPdx.x * dPdz.z - dPdx.z * dPdz.x;                    // Jacobian: < 1 where crests bunch
 
@@ -449,7 +451,7 @@ export function createOcean(THREE, env) {
         float hk = smoothstep(-0.6, 1.0, mix(hgt, vWaveH, 0.5));
         float face = clamp(1.0 - Ng.y, 0.0, 1.0);
         float sssK = (0.25 + 0.75 * toward) * hk * (0.35 + face * 4.0) * step(0.0, L.y);
-        deepC += vec3(0.035, 0.30, 0.27) * sssK * (0.4 + 0.6 * NdL + toward * 0.6) * 0.32 * cShad;
+        deepC += vec3(0.035, 0.30, 0.27) * sssK * (0.4 + 0.6 * NdL + toward * 0.6) * 0.52 * cShad;
         deepC += vec3(0.035, 0.30, 0.27) * 0.06 * wk.g;                 // aerated wake water is lighter
         float shelfK = exp(-dm * 0.058) * (1.0 - smoothstep(34.0, 56.0, dm));
         float shoalTurq = exp(-dm * 0.145) * clamp(0.45 + 0.75 * shoalMask, 0.0, 1.0);
@@ -514,6 +516,13 @@ export function createOcean(THREE, env) {
         float pattern = ft.b * 0.72 + ft2.b * 0.28;
         float mask = clamp(max(crestFoam * 0.7, max(wk.r * 0.75, wk.g * 0.92)), 0.0, 1.0);
         float foam = smoothstep(1.0 - mask, 1.2 - mask, pattern * 0.88 + mask * 0.22) * smoothstep(1600.0, 250.0, dist);
+        // Langmuir wind streaks: detail squeezed along uWindDir, readable to 5.5 km.
+        vec2 wperp = vec2(-uWindDir.y, uWindDir.x);
+        float along = dot(q, uWindDir), across = dot(q, wperp);
+        float streak = smoothstep(0.5, 0.92, texture2D(uDetail, vec2(along / 46.0, across / 7.0) + uFoamOff).b)
+          * smoothstep(0.35, 0.85, texture2D(uDetail, vec2(along / 140.0, across / 24.0) + uFoamOff2).a);
+        float langmuir = streak * (0.3 + 0.7 * uChop) * smoothstep(5500.0, 350.0, dist) * (0.35 + 0.65 * clamp(crestFoam + wk.g, 0.0, 1.0));
+        foam = clamp(max(foam, langmuir * 0.8), 0.0, 1.0);
         float aer = clamp(wk.g * 0.9 + wk.r * 0.35 + crestFoam * 0.2, 0.0, 1.0) * smoothstep(0.0, 0.7, ft.a + 0.25);
         col = mix(col, vec3(0.035, 0.30, 0.27) * 0.9 * uLevel + refl * 0.06, aer * 0.35);
         vec3 foamLit = vec3(0.88, 0.9, 0.92) * uLevel * (0.55 + 0.45 * NdL) * (0.78 + 0.22 * pattern) * cShad;
@@ -569,10 +578,19 @@ export function createOcean(THREE, env) {
       ph %= TAU; if (ph < 0) ph += TAU;
       wavePhase[i] = ph;
     }
-    const amp = U.uSwell.value * (0.45 + 1.45 * chop);
+    const amp = U.uSwell.value * U.uPresetSwell.value * (0.45 + 1.45 * chop);
     U.uAmp.value = amp;
     U.uSteep.value = Math.min(amp, 0.95 / SUM_Q);
     const wx = Math.sin(windAngle), wz = Math.cos(windAngle);
+    U.uWindDir.value.set(wx, wz);
+    const gk = globalThis.__azOceanMap || null;
+    if (gk !== _presetKey) applyMapPreset(gk);
+    const pk = Math.min(1, dt * 1.5);
+    if (pk > 0) {
+      U.uDeep.value.lerp(_presetDeep, pk);
+      U.uShallow.value.lerp(_presetShallow, pk);
+      U.uPresetSwell.value += (_presetSwellT - U.uPresetSwell.value) * pk;
+    }
     U.uDetOffA.value.set(fract(ox / 19 + waveT * 0.021 * wx), fract(oz / 19 + waveT * 0.021 * wz));
     U.uDetOffB.value.set(fract(oz / 7.3 + waveT * 0.043), fract(-ox / 7.3 - waveT * 0.017));
     U.uFoamOff.value.set(fract(ox / 9 + waveT * 0.004), fract(oz / 9 + waveT * 0.003));
@@ -635,11 +653,12 @@ export function createOcean(THREE, env) {
     return true;
   }
 
-  const SW1_X = 0.83 / Math.hypot(0.83, 0.56), SW1_Z = 0.56 / Math.hypot(0.83, 0.56), SW1_K = TAU / 210, SW1_W = Math.sqrt(9.81 * SW1_K);
-  const SW2_X = 0.38 / Math.hypot(0.38, 0.92), SW2_Z = 0.92 / Math.hypot(0.38, 0.92), SW2_K = TAU / 118, SW2_W = Math.sqrt(9.81 * SW2_K);
+  const SW1_X = MACRO_SWELLS[0].dx, SW1_Z = MACRO_SWELLS[0].dz, SW1_K = TAU / MACRO_SWELLS[0].L, SW1_W = dispersionOmega(SW1_K);
+  const SW2_X = MACRO_SWELLS[1].dx, SW2_Z = MACRO_SWELLS[1].dz, SW2_K = TAU / MACRO_SWELLS[1].L, SW2_W = dispersionOmega(SW2_K);
+  const SW3_X = MACRO_SWELLS[2].dx, SW3_Z = MACRO_SWELLS[2].dz, SW3_K = TAU / MACRO_SWELLS[2].L, SW3_W = dispersionOmega(SW3_K);
   function waveHeight(x, z) {
     const ox = ocean.position.x, oz = ocean.position.z, a = oceanUniforms.uAmp.value, st = oceanUniforms.uSteep.value;
-    const sw = (1 + 0.8 * oceanUniforms.uChop.value) * oceanUniforms.uSwell.value;
+    const sw = (1 + 0.8 * oceanUniforms.uChop.value) * oceanUniforms.uSwell.value * oceanUniforms.uPresetSwell.value;
     const qx0 = x - ox, qz0 = z - oz;
     let px = qx0, pz = qz0;
     for (let it = 0; it < 4; it++) {
@@ -652,8 +671,9 @@ export function createOcean(THREE, env) {
     }
     let h = 0;
     for (let i = 0; i < NW; i++) { const w = waves[i]; h += w.A * a * Math.sin(w.k * (w.dx * px + w.dz * pz) + wavePhase[i]); }
-    h += 0.55 * sw * Math.sin(SW1_K * (SW1_X * (ox + px) + SW1_Z * (oz + pz)) - SW1_W * waveT);
-    h += 0.32 * sw * Math.sin(SW2_K * (SW2_X * (ox + px) + SW2_Z * (oz + pz)) - SW2_W * waveT);
+    h += MACRO_SWELLS[0].A * sw * Math.sin(SW1_K * (SW1_X * (ox + px) + SW1_Z * (oz + pz)) - SW1_W * waveT);
+    h += MACRO_SWELLS[1].A * sw * Math.sin(SW2_K * (SW2_X * (ox + px) + SW2_Z * (oz + pz)) - SW2_W * waveT);
+    h += MACRO_SWELLS[2].A * sw * Math.sin(SW3_K * (SW3_X * (ox + px) + SW3_Z * (oz + pz)) - SW3_W * waveT);
     return h;
   }
   function waveNormal(x, z, out) {
@@ -677,6 +697,15 @@ export function createOcean(THREE, env) {
       if (wx * wx + wz * wz > 0.01) targetWindAngle = Math.atan2(wx, wz);
     },
     setDisplacement(on) { oceanUniforms.uDispK.value = on ? 1 : 0; },
+    setMapPreset(mapKey) { applyMapPreset(mapKey); },
+    dispose() {
+      oceanUniforms.uN1.value.dispose();
+      oceanUniforms.uN2.value.dispose();
+      if (oceanUniforms.uDetail.value) oceanUniforms.uDetail.value.dispose();
+      ocean.geometry.dispose();
+      ocean.material.dispose();
+      if (reflRT) reflRT.dispose();
+    },
     setReflection(on, scale) { reflEnabled = !!on; if (scale) reflScale = scale; if (!reflEnabled) oceanUniforms.uReflOn.value = 0; },
     get reflectionOn() { return reflEnabled && oceanUniforms.uReflOn.value > 0.5; },
     reflectionCamera: reflCam, reflectionTarget: reflRT,
