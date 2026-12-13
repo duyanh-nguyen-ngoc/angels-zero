@@ -219,7 +219,8 @@ export function createWorld(THREE, env) {
     uHeight: { value: null }, uNormalTex: { value: null }, uSplat: { value: null },
     uHorizon: { value: null }, uHCore: { value: new THREE.Vector4() },
     uCore: { value: new THREE.Vector4() }, uHRange: { value: new THREE.Vector2() },
-    uMapId: { value: 0 }, uViewer: { value: new THREE.Vector3(1e9, 0, 1e9) }
+    uMapId: { value: 0 }, uViewer: { value: new THREE.Vector3(1e9, 0, 1e9) },
+    uCloudOff: { value: new THREE.Vector2() }, uCloudShadowK: { value: 0.72 }
   };
   const lin = hex => new THREE.Color(hex);
   const FARM_U = {
@@ -381,7 +382,7 @@ export function createWorld(THREE, env) {
           farmK *= mix(1.0, luFarm, vCore);
           vec3 land = diffuseColor.rgb;
           // Forest canopy: dark conifer / broadleaf mottling where the baker grew woodland.
-          land = mix(land, mix(vec3(0.045, 0.085, 0.040), vec3(0.085, 0.130, 0.055), d1v) * (0.85 + 0.3 * det), luForest * vCore * (1.0 - cliffK) * eroK * 0.62);
+          land = mix(land, mix(vec3(0.035, 0.075, 0.032), vec3(0.070, 0.115, 0.045), d1v) * (0.8 + 0.38 * det), luForest * vCore * (1.0 - cliffK) * eroK * 0.7);
           if (farmK > 0.001) {
             vec3 fc;
             if (camD >= 16000.0) {
@@ -414,20 +415,21 @@ export function createWorld(THREE, env) {
           float bandAA = 1.0 - smoothstep(0.35, 1.0, fwidth(vWPos.y) * 0.22);
           float rockBand = 0.5 + 0.5 * sin(vWPos.y * 0.22 + vWPos.x * 0.004 + vWPos.z * 0.003 + det * 2.2) * bandAA;
           vec3 rock = mix(uRockB, uRockA, clamp(rockBand * 0.72 + d1v * 0.35, 0.0, 1.0));
-          rock = mix(rock, uRockHi, smoothstep(420.0, 1000.0, vWPos.y) * (0.45 + 0.35 * det));
+          rock = mix(rock, uRockHi, smoothstep(420.0, 1000.0, vWPos.y) * (0.55 + 0.45 * det));
+          rock *= 1.0 - cliffK * clamp((0.5 - rockG) * 0.7, 0.0, 0.3);   // fractured crag crevice contrast
           if (inGorgeMask > 0.01) {
             // Multi-band sedimentary strata (after dryCanyon.js canyonBeddedRock): rich red-rock
             // sandstone / ochre bands warped by detail noise and dark basalt caprock layers.
             float bedding = mix(0.5, sin(vWPos.y * 0.42 + det * 2.6) * 0.5 + 0.5, 1.0 - smoothstep(0.5, 1.4, fwidth(vWPos.y) * 0.42));
             float cycle = sin(vWPos.y * 0.093 + 1.7 + det * 0.8) * 0.5 + 0.5;
             vec3 sandstone = mix(vec3(0.24, 0.135, 0.082), vec3(0.42, 0.285, 0.175), bedding * 0.45 + det * 0.55);
-            vec3 strata = mix(sandstone, vec3(0.085, 0.082, 0.084), smoothstep(0.74, 0.88, cycle));
+            vec3 strata = mix(sandstone, vec3(0.075, 0.072, 0.074), smoothstep(0.68, 0.84, cycle));
             // Bedded sandstone belongs to the trench walls; the massif above the rim is alpine granite.
             rock = mix(rock, strata, inGorgeMask * 0.86 * (1.0 - smoothstep(uGorgeFloor + 330.0, uGorgeFloor + 520.0, vWPos.y)));
             // Talus scree aprons at the wall base: moderate slopes just above the floor.
             float talus = smoothstep(0.10, 0.24, slope) * (1.0 - smoothstep(0.42, 0.62, slope))
               * (1.0 - smoothstep(uGorgeFloor + 50.0, uGorgeFloor + 150.0, vWPos.y));
-            vec3 scree = mix(vec3(0.22, 0.18, 0.13), vec3(0.35, 0.29, 0.21), d1v);
+            vec3 scree = mix(vec3(0.16, 0.13, 0.09), vec3(0.42, 0.35, 0.26), d1v);
             land = mix(land, scree, talus * inGorgeMask * 0.85);
           }
           land = mix(land, rock, cliffK * smoothstep(2.0, 7.5, vWPos.y));
@@ -444,12 +446,21 @@ export function createWorld(THREE, env) {
           land = mix(land, uPeak, midPeak * 0.72);
           // Per-pixel alpine snowcaps: cling to high flat ledges, shed crisply off steep rock walls,
           // never on the volcano caldera or inside the canyon trench.
-          // Alpine snowline 950-1250 m (jittered); the gorge massif keeps its high snow.
-          float snowLine = 1100.0 + jit * 300.0;
-          float snow = smoothstep(snowLine, snowLine + 110.0, vWPos.y)
-            * (1.0 - smoothstep(uSnowSlopeMin, uSnowSlopeMax, slope + jit * 0.07))
+          // Snowline 880-1120 m (jittered) on ledges; glacial couloirs carry snow down
+          // erosion gullies (vEro.z) from 680 m, shaded crevices tint glacial ice-blue
+          // and dark moraine streaks (rockG) weave along the glacier edges.
+          float snowLine = 880.0 + jit * 240.0;
+          float snowLedge = smoothstep(snowLine, snowLine + 110.0, vWPos.y)
+            * (1.0 - smoothstep(uSnowSlopeMin, uSnowSlopeMax, slope + jit * 0.07));
+          float couloir = smoothstep(680.0, 780.0, vWPos.y) * smoothstep(0.45, 0.85, vEro.z)
+            * (1.0 - smoothstep(0.30, 0.55, slope + jit * 0.05));
+          float snow = clamp(max(snowLedge, couloir), 0.0, 1.0)
             * (1.0 - inGorgeMask * (1.0 - smoothstep(760.0, 900.0, vWPos.y)));
-          land = mix(land, uSnow * (0.94 + 0.12 * d1v), snow);
+          vec3 snowCol = uSnow * (0.94 + 0.12 * d1v);
+          snowCol = mix(snowCol, vec3(0.66, 0.80, 0.94), couloir * clamp(1.0 - slope * 1.6, 0.0, 1.0) * 0.55);
+          float moraine = clamp(couloir * (1.0 - couloir) * 4.0, 0.0, 1.0) * smoothstep(0.4, 0.8, rockG);
+          snowCol = mix(snowCol, vec3(0.16, 0.15, 0.14), moraine * 0.7);
+          land = mix(land, snowCol, snow);
           tSnow = snow;
           // v3.1: the v1/v2 fixed-coordinate island stream + highway overlays are retired (they no
           // longer match the real DEM); roads now come from clutter.js draped DEM roads.
@@ -515,7 +526,7 @@ export function createWorld(THREE, env) {
         vec2 cUv = (vWPos.xz - uCloudOff) * 0.000244140625;
         float cShad = texture2D(uDetail, cUv).r * 0.62 + texture2D(uDetail, cUv * 2.0 + vec2(0.37, 0.61)).r * 0.38;
         float cMask = smoothstep(0.34, 0.66, cShad);
-        float cloudMul = mix(1.0, mix(0.64, 1.04, cMask), uCloudShadowK * smoothstep(0.0, 8.0, vWPos.y) * (1.0 - smoothstep(16000.0, 26000.0, camD)));
+        float cloudMul = mix(1.0, mix(0.64, 1.04, cMask), uCloudShadowK * smoothstep(0.0, 8.0, vWPos.y) * (1.0 - smoothstep(18000.0, 42000.0, camD)));
         // Rock gets the ridged fracture channel; everything gets close-range micro-grain.
         float grainMul = mix(0.76 + 0.48 * det, 0.60 + 0.34 * det + 0.22 * d3v + 0.30 * rockG, tRock * 0.8);
         grainMul *= mix(1.0, 0.86 + 0.28 * closeB, closeK * (vWPos.y > 0.0 ? 1.0 : 0.0));
@@ -1629,6 +1640,7 @@ export function createWorld(THREE, env) {
   let night = 0;
   function update(dt, t, nightLevel, renderer, camera) {
     night = nightLevel;
+    TERRAIN_U.uCloudOff.value.copy(FARM_U.uCloudOff.value);   // wind-synced cloud shadows (in-place, zero alloc)
     if (cityTheatre && cityTheatre.mounted) cityTheatre.updateLighting(FARM_U.uSun.value.y, nightLevel, t);
     lightMat.uniforms.uTime.value = t;
     lightMat.uniforms.uNight.value = nightLevel;
