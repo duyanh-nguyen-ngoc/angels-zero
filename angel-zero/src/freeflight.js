@@ -1,6 +1,8 @@
 // ─── FREE FLIGHT: REAL-WORLD STREAMING TERRAIN + 3D OSM BUILDINGS ─────────────
-// Streams AWS Terrarium elevation, ESRI World Imagery satellite tiles, and
-// OpenFreeMap MVT vector buildings at zoom 13 in a pooled 5x5 tile ring.
+// Streams Mapterhorn Terrarium DEM (AWS Terrarium fallback), ESRI World Imagery
+// satellite tiles, and OpenFreeMap MVT vectors at zoom 13 in a pooled 5x5 tile
+// ring: 81x81 inner elevation meshes with -30 m edge skirts, extruded buildings,
+// terrain-draped roads/bridges, glossy water, instanced trees (freeflight_layers.js).
 
 export const FREE_FLIGHT_PRESETS = {
   TORONTO: { id: 'TORONTO', name: 'TORONTO', lat: 43.6426, lon: -79.3871, alt: 5500, hdg: 0.15, spd: 175, desc: 'High above the clouds over Lake Ontario & CN Tower' },
@@ -58,8 +60,11 @@ export function saveCustomPlace(loc) {
   try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(loc)); } catch (e) { /* storage unavailable */ }
 }
 
+import { decodeExtraMvtLayers, buildTerrainSkirt, buildRoadsMesh, buildWaterMesh, createTreeGeometry, buildTreesMesh } from './freeflight_layers.js';
+
 const ZOOM = 13;
-const GRID_N = 49;          // 49x49 elevation samples per z=13 tile for crisp alpine/coastal relief
+const GRID_N = 49;          // outer-ring elevation samples per z=13 tile
+const INNER_GRID_N = 81;    // inner 3x3 tiles get finer relief + edge skirts
 const RING_RADIUS = 2;      // 5x5 tile ring around player
 const REBASE_DIST = 25000;  // rebase local tangent origin when > 25km from (0,0)
 const MAX_BLDG_TRIS = 60000;
@@ -67,6 +72,7 @@ const MAX_CONCURRENT_TILES = 6;
 const DEFAULT_MVT_TEMPLATE = 'https://tiles.openfreemap.org/planet/20261122_124456_pt/{z}/{x}/{y}.pbf';
 
 const TERRARIUM_URL = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
+const MAPTERHORN_URL = (z, x, y) => `https://tiles.mapterhorn.com/${z}/${x}/${y}.webp`;
 const ESRI_URL = (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
 
 function latLonToTileF(lat, lon, z) {
@@ -470,7 +476,7 @@ function createFacadeTexture(THREE) {
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 512;
-  const ctx = c.getContext('2d');
+  const ctx = c.getContext('2d', { willReadFrequently: true });
 
   // Seamless 16-floor x 16-bay architectural curtain-wall & masonry grid
   ctx.fillStyle = '#bcc3cc';
@@ -655,18 +661,19 @@ export function createFreeFlight(THREE, scene, envTex = null) {
 
   function sampleTileHeight(tile, x, z) {
     if (!tile.elevGrid) return 0;
+    const GN = tile.gridN || GRID_N;
     const u = Math.max(0, Math.min(1, (x - tile.x0) / tile.w));
     const v = Math.max(0, Math.min(1, (z - tile.z0) / tile.d));
-    const fx = u * (GRID_N - 1);
-    const fz = v * (GRID_N - 1);
-    const ix = Math.min(GRID_N - 2, Math.floor(fx));
-    const iz = Math.min(GRID_N - 2, Math.floor(fz));
+    const fx = u * (GN - 1);
+    const fz = v * (GN - 1);
+    const ix = Math.min(GN - 2, Math.floor(fx));
+    const iz = Math.min(GN - 2, Math.floor(fz));
     const tx = fx - ix, tz = fz - iz;
     const g = tile.elevGrid;
-    const h00 = g[iz * GRID_N + ix];
-    const h10 = g[iz * GRID_N + ix + 1];
-    const h01 = g[(iz + 1) * GRID_N + ix];
-    const h11 = g[(iz + 1) * GRID_N + ix + 1];
+    const h00 = g[iz * GN + ix];
+    const h10 = g[iz * GN + ix + 1];
+    const h01 = g[(iz + 1) * GN + ix];
+    const h11 = g[(iz + 1) * GN + ix + 1];
     return (h00 * (1 - tx) + h10 * tx) * (1 - tz) + (h01 * (1 - tx) + h11 * tx) * tz;
   }
 
@@ -684,18 +691,19 @@ export function createFreeFlight(THREE, scene, envTex = null) {
   }
 
   function buildTerrainMesh(tile) {
+    const GN = tile.gridN || GRID_N;
     const geom = new THREE.BufferGeometry();
-    const verts = new Float32Array(GRID_N * GRID_N * 3);
-    const uvs = new Float32Array(GRID_N * GRID_N * 2);
+    const verts = new Float32Array(GN * GN * 3);
+    const uvs = new Float32Array(GN * GN * 2);
     const indices = [];
 
-    for (let iz = 0; iz < GRID_N; iz++) {
-      const vz = iz / (GRID_N - 1);
+    for (let iz = 0; iz < GN; iz++) {
+      const vz = iz / (GN - 1);
       const z = tile.z0 + vz * tile.d;
-      for (let ix = 0; ix < GRID_N; ix++) {
-        const ux = ix / (GRID_N - 1);
+      for (let ix = 0; ix < GN; ix++) {
+        const ux = ix / (GN - 1);
         const x = tile.x0 + ux * tile.w;
-        const idx = iz * GRID_N + ix;
+        const idx = iz * GN + ix;
         const y = tile.elevGrid ? tile.elevGrid[idx] : 0;
         verts[idx * 3] = x;
         verts[idx * 3 + 1] = y;
@@ -704,18 +712,33 @@ export function createFreeFlight(THREE, scene, envTex = null) {
         uvs[idx * 2 + 1] = 1 - vz;
       }
     }
-    for (let iz = 0; iz < GRID_N - 1; iz++) {
-      for (let ix = 0; ix < GRID_N - 1; ix++) {
-        const a = iz * GRID_N + ix;
+    for (let iz = 0; iz < GN - 1; iz++) {
+      for (let ix = 0; ix < GN - 1; ix++) {
+        const a = iz * GN + ix;
         const b = a + 1;
-        const c = a + GRID_N;
+        const c = a + GN;
         const d = c + 1;
         indices.push(a, c, b, b, c, d);
       }
     }
-    geom.setAttribute('position', new THREE.BufferAttribute(verts, 3));
-    geom.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-    geom.setIndex(indices);
+    // -30 m edge skirts (crack-free borders); skirt UVs replicate border texels.
+    const sk = buildTerrainSkirt(verts, indices, GN, 30);
+    const uvFull = new Float32Array(sk.positions.length / 3 * 2);
+    uvFull.set(uvs);
+    const border = [];
+    for (let ix = 0; ix < GN; ix++) border.push(ix);
+    for (let iz = 1; iz < GN; iz++) border.push(iz * GN + GN - 1);
+    for (let ix = GN - 2; ix >= 0; ix--) border.push((GN - 1) * GN + ix);
+    for (let iz = GN - 2; iz >= 1; iz--) border.push(iz * GN);
+    for (let sIdx = 0; sIdx < border.length; sIdx++) {
+      const ba = border[sIdx], bb = border[(sIdx + 1) % border.length];
+      const vo = (GN * GN + sIdx * 2) * 2;
+      uvFull[vo] = uvs[ba * 2]; uvFull[vo + 1] = uvs[ba * 2 + 1];
+      uvFull[vo + 2] = uvs[bb * 2]; uvFull[vo + 3] = uvs[bb * 2 + 1];
+    }
+    geom.setAttribute('position', new THREE.BufferAttribute(sk.positions, 3));
+    geom.setAttribute('uv', new THREE.BufferAttribute(uvFull, 2));
+    geom.setIndex(sk.indices);
     geom.computeVertexNormals();
 
     if (tile.groundMesh) {
@@ -733,6 +756,17 @@ export function createFreeFlight(THREE, scene, envTex = null) {
     polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 3, side: THREE.DoubleSide
   });
   const MAX_AEROWAY_TRIS = 4000;
+  // Shared three-map-terrain layer resources (one material per layer, one tree geometry).
+  const roadMat = new THREE.MeshStandardMaterial({
+    color: 0x2e3236, roughness: 0.92, metalness: 0.05,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4
+  });
+  const waterMat = new THREE.MeshStandardMaterial({
+    color: 0x2a6b7d, roughness: 0.14, metalness: 0.25,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2
+  });
+  const treeGeo = createTreeGeometry(THREE);
+  const treeMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
   function buildAerowayMesh(tile, features) {
     if (!features || !features.length || tile.disposed) return;
     const pos = [], col = [];
@@ -835,7 +869,7 @@ export function createFreeFlight(THREE, scene, envTex = null) {
         const bayH = feat.height >= 72 ? 58 : 54;
         const uOff = ((Math.abs(Math.floor(cx * 3.7 + cz * 2.3)) % 16) / 16);
         const vOff = ((Math.abs(Math.floor(cx * 1.9 - cz * 4.1)) % 16) / 16);
-        const botAO = 0.66, topAO = 1.04;
+        const botAO = 0.56, topAO = 1.04;
         const br = cr * botAO, bg = cg * botAO, bb = cb * botAO;
         const tr = Math.min(1, cr * topAO), tg = Math.min(1, cg * topAO), tb = Math.min(1, cb * topAO);
 
@@ -872,7 +906,7 @@ export function createFreeFlight(THREE, scene, envTex = null) {
       }
 
       // Roof (triangulate2D returns CCW in (x, z); in Three.js +Y up, (a, c, b) faces +Y)
-      const rShade = feat.height >= 72 ? 0.84 : 0.90;
+      const rShade = feat.height >= 72 ? 0.72 : 0.78;
       for (let t = 0; t + 2 < roofTris.length; t += 3) {
         const i0 = roofTris[t], i1 = roofTris[t + 1], i2 = roofTris[t + 2];
         pos.push(
@@ -908,24 +942,38 @@ export function createFreeFlight(THREE, scene, envTex = null) {
     tile.group.add(mesh);
   }
 
-  function decodeTerrariumImage(img) {
+  function decodeTerrariumImage(img, gridN = GRID_N) {
     const c = document.createElement('canvas');
     c.width = 256;
     c.height = 256;
     const ctx = c.getContext('2d', { willReadFrequently: true });   // read back below
     ctx.drawImage(img, 0, 0, 256, 256);
     const data = ctx.getImageData(0, 0, 256, 256).data;
-    const grid = new Float32Array(GRID_N * GRID_N);
-    for (let iz = 0; iz < GRID_N; iz++) {
-      const py = Math.min(255, Math.round((iz / (GRID_N - 1)) * 255));
-      for (let ix = 0; ix < GRID_N; ix++) {
-        const px = Math.min(255, Math.round((ix / (GRID_N - 1)) * 255));
+    const grid = new Float32Array(gridN * gridN);
+    for (let iz = 0; iz < gridN; iz++) {
+      const py = Math.min(255, Math.round((iz / (gridN - 1)) * 255));
+      for (let ix = 0; ix < gridN; ix++) {
+        const px = Math.min(255, Math.round((ix / (gridN - 1)) * 255));
         const off = (py * 256 + px) * 4;
         const h = (data[off] * 256 + data[off + 1] + data[off + 2] / 256) - 32768;
-        grid[iz * GRID_N + ix] = Math.max(0, h);
+        grid[iz * gridN + ix] = Math.max(0, h);
       }
     }
     return grid;
+  }
+  function loadImageTimeout(url, ms) {
+    return Promise.race([
+      loadImageCORS(url),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('dem timeout')), ms))
+    ]);
+  }
+  // Mapterhorn Terrarium DEM first (crisper relief); silent AWS fallback.
+  async function loadElevationImage(tx, ty) {
+    try {
+      return await loadImageTimeout(MAPTERHORN_URL(ZOOM, tx, ty), 7000);
+    } catch (_) {
+      return loadImageCORS(TERRARIUM_URL(ZOOM, tx, ty));
+    }
   }
 
   function loadImageCORS(url) {
@@ -969,12 +1017,12 @@ export function createFreeFlight(THREE, scene, envTex = null) {
         })
         .catch(() => {});
 
-      // 2. AWS Terrarium elevation
-      const terrPromise = loadImageCORS(TERRARIUM_URL(ZOOM, tile.tx, tile.ty))
+      // 2. Mapterhorn Terrarium DEM (AWS fallback inside loadElevationImage)
+      const terrPromise = loadElevationImage(tile.tx, tile.ty)
         .then((img) => {
           if (tile.disposed) return;
           try {
-            tile.elevGrid = decodeTerrariumImage(img);
+            tile.elevGrid = decodeTerrariumImage(img, tile.gridN || GRID_N);
             buildTerrainMesh(tile);
           } catch (_) {}
         })
@@ -983,41 +1031,85 @@ export function createFreeFlight(THREE, scene, envTex = null) {
       // 3. OpenFreeMap MVT buildings (z=14 sub-tiles for inner 3x3 for per-building heights, z=13 for outer ring)
       const tpl = await ensureMvtTemplate();
       if (tile.disposed) return;
+      const emptyMvt = () => ({ bldg: [], air: [], roads: [], water: [], green: [] });
       const fetchMvtSub = (mz, mx, my, qx, qy, qs) => {
         const url = tpl.replace('{z}', mz).replace('{x}', mx).replace('{y}', my);
         return fetch(url, { signal: ctrl.signal })
           .then((r) => (r.ok ? r.arrayBuffer() : null))
           .then((buf) => {
-            if (!buf || tile.disposed) return [];
+            if (!buf || tile.disposed) return emptyMvt();
             const feats = decodeBuildingLayer(buf);
             const air = decodeAerowayLayer(buf);
-            for (let i = 0; i < feats.length; i++) {
-              feats[i].qx = qx; feats[i].qy = qy; feats[i].qs = qs;
-            }
-            for (let i = 0; i < air.length; i++) {
-              air[i].qx = qx; air[i].qy = qy; air[i].qs = qs; air[i].aeroway = true;
-            }
-            return feats.concat(air);
+            const ex = decodeExtraMvtLayers(buf);
+            const stamp = (arr) => { for (let i = 0; i < arr.length; i++) { arr[i].qx = qx; arr[i].qy = qy; arr[i].qs = qs; } };
+            stamp(feats); stamp(air); stamp(ex.roads); stamp(ex.water); stamp(ex.green);
+            for (let i = 0; i < air.length; i++) air[i].aeroway = true;
+            return { bldg: feats, air, roads: ex.roads, water: ex.water, green: ex.green };
           })
-          .catch(() => []);
+          .catch(() => emptyMvt());
       };
 
-      const mvtPromise = tile.isInner
-        ? Promise.all([
+      const mvtParts = tile.isInner
+        ? await Promise.all([
             fetchMvtSub(ZOOM + 1, tile.tx * 2,     tile.ty * 2,     0,   0,   0.5),
             fetchMvtSub(ZOOM + 1, tile.tx * 2 + 1, tile.ty * 2,     0.5, 0,   0.5),
             fetchMvtSub(ZOOM + 1, tile.tx * 2,     tile.ty * 2 + 1, 0,   0.5, 0.5),
             fetchMvtSub(ZOOM + 1, tile.tx * 2 + 1, tile.ty * 2 + 1, 0.5, 0.5, 0.5),
-          ]).then((parts) => parts.flat())
-        : fetchMvtSub(ZOOM, tile.tx, tile.ty, 0, 0, 1);
-
-      const [, , features] = await Promise.all([satPromise, terrPromise, mvtPromise]);
+          ])
+        : [await fetchMvtSub(ZOOM, tile.tx, tile.ty, 0, 0, 1)];
+      await Promise.all([satPromise, terrPromise]);
       if (tile.disposed) return;
-      if (features && features.length > 0) {
-        const bldg = [], air = [];
-        for (const f of features) (f.aeroway ? air : bldg).push(f);
-        if (bldg.length) buildBuildingsMesh(tile, bldg);
-        if (air.length) buildAerowayMesh(tile, air);
+      const agg = emptyMvt();
+      for (const p of mvtParts) { agg.bldg.push(...p.bldg); agg.air.push(...p.air); agg.roads.push(...p.roads); agg.water.push(...p.water); agg.green.push(...p.green); }
+      if (agg.bldg.length) buildBuildingsMesh(tile, agg.bldg);
+      if (agg.air.length) buildAerowayMesh(tile, agg.air);
+      if (agg.roads.length) {
+        tile.roadMesh = buildRoadsMesh(THREE, tile, agg.roads, sampleTileHeight, roadMat);
+        if (tile.roadMesh) tile.group.add(tile.roadMesh);
+      }
+      if (agg.water.length) {
+        tile.waterMesh = buildWaterMesh(THREE, tile, agg.water, sampleTileHeight, waterMat, triangulate2D);
+        if (tile.waterMesh) tile.group.add(tile.waterMesh);
+      }
+      if (agg.green.length) {
+        // Avoid trees on roads/water: world-space segment + ring lists.
+        const roadSegs = [], waterRings = [];
+        const toWorld = (feat, px, py) => {
+          const ext = feat.extent || 4096, qs2 = feat.qs || 1;
+          return [tile.x0 + ((feat.qx || 0) + (px / ext) * qs2) * tile.w, tile.z0 + ((feat.qy || 0) + (py / ext) * qs2) * tile.d];
+        };
+        for (const f of agg.roads) for (const line of f.lines) {
+          for (let i = 0; i + 3 < line.length; i += 2) {
+            const [ax, az] = toWorld(f, line[i], line[i + 1]);
+            const [bx, bz] = toWorld(f, line[i + 2], line[i + 3]);
+            roadSegs.push(ax, az, bx, bz);
+          }
+        }
+        for (const f of agg.water) for (const ring of f.rings) {
+          const flat = [];
+          for (let i = 0; i + 1 < ring.length; i += 2) { const [wx, wz] = toWorld(f, ring[i], ring[i + 1]); flat.push(wx, wz); }
+          waterRings.push(flat);
+        }
+        const avoidCheck = (x, z) => {
+          for (let i = 0; i + 3 < roadSegs.length; i += 4) {
+            const ax = roadSegs[i], az = roadSegs[i + 1], bx = roadSegs[i + 2], bz = roadSegs[i + 3];
+            const dx = bx - ax, dz = bz - az, len2 = dx * dx + dz * dz || 1;
+            let t = ((x - ax) * dx + (z - az) * dz) / len2;
+            t = t < 0 ? 0 : t > 1 ? 1 : t;
+            if (Math.hypot(x - (ax + dx * t), z - (az + dz * t)) < 14) return true;
+          }
+          for (const flat of waterRings) {
+            let inside = false;
+            for (let i = 0, j = flat.length - 2; i < flat.length; j = i, i += 2) {
+              const xi = flat[i], zi = flat[i + 1], xj = flat[j], zj = flat[j + 1];
+              if (((zi > z) !== (zj > z)) && (x < (xj - xi) * (z - zi) / (zj - zi) + xi)) inside = !inside;
+            }
+            if (inside) return true;
+          }
+          return false;
+        };
+        tile.treeMesh = buildTreesMesh(THREE, tile, agg.green, sampleTileHeight, treeGeo, treeMat, avoidCheck);
+        if (tile.treeMesh) tile.group.add(tile.treeMesh);
       }
       tile.loaded = true;
     } finally {
@@ -1036,6 +1128,7 @@ export function createFreeFlight(THREE, scene, envTex = null) {
 
     const tile = {
       key, tx, ty, isInner,
+      gridN: isInner ? INNER_GRID_N : GRID_N,
       x0: p0.x, z0: p0.z,
       w: p1.x - p0.x, d: p1.z - p0.z,
       group: new THREE.Group(),
@@ -1045,6 +1138,9 @@ export function createFreeFlight(THREE, scene, envTex = null) {
       bldgCount: 0,
       aerowayMesh: null,
       aerowayTris: 0,
+      roadMesh: null,
+      waterMesh: null,
+      treeMesh: null,
       satTex: null,
       satMat: null,
       loaded: false,
@@ -1076,6 +1172,9 @@ export function createFreeFlight(THREE, scene, envTex = null) {
       aerowayCount = Math.max(0, aerowayCount - (tile.aerowayTris || 0));
       tile.aerowayMesh = null;
     }
+    if (tile.roadMesh) { tile.roadMesh.geometry.dispose(); tile.roadMesh = null; }
+    if (tile.waterMesh) { tile.waterMesh.geometry.dispose(); tile.waterMesh = null; }
+    if (tile.treeMesh) { if (tile.treeMesh.dispose) tile.treeMesh.dispose(); tile.treeMesh = null; }
     if (tile.satTex) { tile.satTex.dispose(); tile.satTex = null; }
     if (tile.satMat) { tile.satMat.dispose(); tile.satMat = null; }
     root.remove(tile.group);
@@ -1302,6 +1401,7 @@ export function createFreeFlight(THREE, scene, envTex = null) {
   function clearAll() {
     for (const tile of Array.from(tiles.values())) disposeTile(tile);
     tiles.clear();
+    roadMat.dispose(); waterMat.dispose(); treeMat.dispose(); treeGeo.dispose();
     clearLandmarks();
     buildingsTotal = 0; aerowayCount = 0;
     active = false;
@@ -1354,6 +1454,14 @@ export function createFreeFlight(THREE, scene, envTex = null) {
     wanted.sort((a, b) => a.dist - b.dist);
     for (let i = 0; i < wanted.length && inFlightCount < MAX_CONCURRENT_TILES; i++) {
       spawnTile(wanted[i].tx, wanted[i].ty, wanted[i].isInner);
+    }
+    // Fine-layer culling past 12 km (scalar checks only, zero allocations).
+    for (const tile of tiles.values()) {
+      const dx = tile.group.position.x + tile.x0 + tile.w * 0.5 - playerX;
+      const dz = tile.group.position.z + tile.z0 + tile.d * 0.5 - playerZ;
+      const far = dx * dx + dz * dz > 144000000;   // 12 km^2
+      if (tile.roadMesh) tile.roadMesh.visible = !far;
+      if (tile.treeMesh) tile.treeMesh.visible = !far;
     }
     syncLandmarkElevations();
 
