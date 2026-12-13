@@ -3,6 +3,10 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.5.6', title: 'CLOUD-LAB VOLUMETRIC ENGINE & RETIRED 2D BILLBOARD PUFFS', bullets: [
+    'Vendored the lovisdotio/cloud-lab WebGL 2 volumetric cloud engine verbatim (angel-zero/vendor/cloud-lab/) and bridged it via src/cloud_lab_bridge.js on a half-resolution offscreen canvas synced to live camera pose, sun bearing/elevation, and weather/time-of-day presets with zero per-frame allocations.',
+    'Permanently retired the legacy 2D white-outlined billboard cloud sprites (clouds.visible = false) in src/vfx.js, with automatic fallback to the 3D Data3DTexture volumetric deck on software WebGL and full unit test coverage (77/77 passing).'
+  ] },
   { version: 'v1.5.5', title: 'ALPINE GLACIAL TERRAIN, DYNAMIC CLOUD SHADOWS & SKYLINE POLISH', bullets: [
     'Upgraded all combat map clipmap terrains with glacial snow couloirs flowing down high-altitude gullies, ice-blue shadowed snow crevices, dark moraine streaks, sharper granite cliff & valley conifer contrast, and dynamic moving cloud shadows sweeping across mountains and valleys (src/world.js, 100% fragment-side with exact CPU/GPU height parity).',
     'Polished SKYLINE_DUEL architecture with crisp rooftop parapet trim, darker slate roofs, stronger street-level contact AO (0.52 -> 1.04), and 2-part vertex-colored brown-trunk + multi-lobe green-crown instanced trees within 19 draw calls (src/city_building_kit.js, src/city_landmarks.js).'
