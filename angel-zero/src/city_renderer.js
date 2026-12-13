@@ -10,7 +10,7 @@
 import { disposeObject3D } from './mem.js';
 import { paintFacadeAtlas, emitBuildingGeometry, emitSkybridge } from './city_building_kit.js';
 import { createCityLandmarks } from './city_landmarks.js';
-import { HARBOR_LAYOUT, coastlineX } from './harbor_city_gen.js';
+import { HARBOR_LAYOUT, coastlineX, riverCenterZ } from './harbor_city_gen.js';
 
 /**
  * @typedef {Object} CityRendererEnv
@@ -25,7 +25,7 @@ import { HARBOR_LAYOUT, coastlineX } from './harbor_city_gen.js';
  * @property {() => void} mount
  * @property {() => void} unmount
  * @property {() => void} dispose
- * @property {(sunY: number, duskK: number) => void} updateLighting
+ * @property {(sunY: number, duskK: number, simTime?: number) => void} updateLighting
  * @property {() => { drawCalls: number, chunkCount: number, beaconCount: number, tris: number, mounted: boolean }} stats
  */
 
@@ -44,12 +44,31 @@ function defaultCanvasTexture(THREE, size, draw) {
   return tex;
 }
 
-// Land outline points (world coords): mainland coastline + barrier ellipses.
-function landOutline() {
-  const L = HARBOR_LAYOUT, pts = [];
-  pts.push([-9000, -9000], [-9000, 9000]);
-  for (let z = 9000; z >= -9000; z -= 300) pts.push([coastlineX(z), z]);
-  return pts;
+// Land outlines (world coords): mainland split by the inland river channel
+// (north bank + south bank polygons) — the river mouth opens into the bay.
+function landOutlines() {
+  const ptsN = [[-12000, -12000]];
+  for (let z = -12000; z <= -300; z += 300) ptsN.push([coastlineX(z), z]);
+  for (let x = 2400; x >= -12000; x -= 300) ptsN.push([x, riverCenterZ(x) - 210]);
+  const ptsS = [];
+  for (let x = -12000; x <= 2400; x += 300) ptsS.push([x, riverCenterZ(x) + 210]);
+  for (let z = 300; z <= 12000; z += 300) ptsS.push([coastlineX(z), z]);
+  ptsS.push([-12000, 12000]);
+  return [ptsN, ptsS];
+}
+
+/**
+ * @param {any} ctx
+ * @param {number} half
+ * @param {number} bankOff -210 north bank / +210 south bank / 0 centreline
+ */
+function riverPath(ctx, half, bankOff) {
+  const X = w => (w + half) / (2 * half) * 2048;
+  ctx.beginPath();
+  for (let x = -12000; x <= 2400; x += 300) {
+    const px = X(x), py = X(riverCenterZ(x) + bankOff);
+    if (x === -12000) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
 }
 
 /**
@@ -61,10 +80,12 @@ function paintDeck(ctx, half) {
   const X = w => (w + half) / (2 * half) * S;
   const L = HARBOR_LAYOUT;
   const mainlandPath = () => {
-    ctx.beginPath();
-    const pts = landOutline();
-    pts.forEach(([px, pz], i) => { if (i === 0) ctx.moveTo(X(px), X(pz)); else ctx.lineTo(X(px), X(pz)); });
-    ctx.closePath();
+    for (const pts of landOutlines()) {
+      ctx.beginPath();
+      pts.forEach(([px, pz], i) => { if (i === 0) ctx.moveTo(X(px), X(pz)); else ctx.lineTo(X(px), X(pz)); });
+      ctx.closePath();
+      ctx.fill();
+    }
   };
   const islandPath = (cz) => {
     ctx.beginPath();
@@ -75,36 +96,44 @@ function paintDeck(ctx, half) {
     }
     ctx.closePath();
   };
-  ctx.fillStyle = '#6a6e70';
-  mainlandPath(); ctx.fill();
+  ctx.fillStyle = '#7d807d';
+  mainlandPath();
   islandPath(-L.barrierZ); ctx.fill();
   islandPath(L.barrierZ); ctx.fill();
   ctx.save();
   ctx.beginPath();
-  const pts = landOutline();
-  pts.forEach(([px, pz], i) => { if (i === 0) ctx.moveTo(X(px), X(pz)); else ctx.lineTo(X(px), X(pz)); });
+  for (const pts of landOutlines()) pts.forEach(([px, pz], i) => { if (i === 0) ctx.moveTo(X(px), X(pz)); else ctx.lineTo(X(px), X(pz)); });
   ctx.closePath();
   ctx.clip();
-  ctx.strokeStyle = 'rgba(12,14,16,0.7)';
-  ctx.lineWidth = 6;
-  for (let w = -9000; w <= 9000; w += 132) {
+  // Varied lot/rooftop/yard tints inside blocks, then fine 2 px streets.
+  const lotCols = ['rgba(255,255,255,0.05)', 'rgba(0,0,0,0.06)', 'rgba(140,150,110,0.10)', 'rgba(180,160,130,0.08)', 'rgba(90,100,110,0.07)'];
+  for (let gz = -11900; gz <= 11900; gz += 112) {
+    for (let gx = -11900; gx <= 11900; gx += 112) {
+      const hsh = Math.abs(Math.sin(gx * 12.9898 + gz * 78.233) * 43758.5453) % 1;
+      ctx.fillStyle = lotCols[Math.floor(hsh * lotCols.length) % lotCols.length];
+      ctx.fillRect(X(gx + 8), X(gz + 8), X(gx + 104) - X(gx + 8), X(gz + 104) - X(gz + 8));
+    }
+  }
+  ctx.strokeStyle = '#4d5256';
+  ctx.lineWidth = 2;
+  for (let w = -12000; w <= 12000; w += 112) {
     ctx.beginPath(); ctx.moveTo(X(w), 0); ctx.lineTo(X(w), S); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(0, X(w)); ctx.lineTo(S, X(w)); ctx.stroke();
   }
   ctx.restore();
   ctx.save();
   islandPath(-L.barrierZ); ctx.clip();
-  ctx.strokeStyle = 'rgba(12,14,16,0.7)';
-  ctx.lineWidth = 6;
-  for (let w = -4000; w <= -200; w += 132) { ctx.beginPath(); ctx.moveTo(X(w), 0); ctx.lineTo(X(w), S); ctx.stroke(); }
-  for (let w = -4000; w <= -200; w += 132) { ctx.beginPath(); ctx.moveTo(0, X(w)); ctx.lineTo(S, X(w)); ctx.stroke(); }
+  ctx.strokeStyle = '#4d5256';
+  ctx.lineWidth = 2;
+  for (let w = 3900; w <= 5700; w += 112) { ctx.beginPath(); ctx.moveTo(X(w), 0); ctx.lineTo(X(w), S); ctx.stroke(); }
+  for (let w = -3900; w <= -300; w += 112) { ctx.beginPath(); ctx.moveTo(0, X(w)); ctx.lineTo(S, X(w)); ctx.stroke(); }
   ctx.restore();
   ctx.save();
   islandPath(L.barrierZ); ctx.clip();
-  ctx.strokeStyle = 'rgba(12,14,16,0.7)';
-  ctx.lineWidth = 6;
-  for (let w = 200; w <= 4000; w += 132) { ctx.beginPath(); ctx.moveTo(X(w), 0); ctx.lineTo(X(w), S); ctx.stroke(); }
-  for (let w = 200; w <= 4000; w += 132) { ctx.beginPath(); ctx.moveTo(0, X(w)); ctx.lineTo(S, X(w)); ctx.stroke(); }
+  ctx.strokeStyle = '#4d5256';
+  ctx.lineWidth = 2;
+  for (let w = 3900; w <= 5700; w += 112) { ctx.beginPath(); ctx.moveTo(X(w), 0); ctx.lineTo(X(w), S); ctx.stroke(); }
+  for (let w = 300; w <= 3900; w += 112) { ctx.beginPath(); ctx.moveTo(0, X(w)); ctx.lineTo(S, X(w)); ctx.stroke(); }
   ctx.restore();
   // Breakout avenues: N-S waterfront boulevard + diagonal arterial.
   ctx.fillStyle = '#7d8388';
@@ -113,7 +142,12 @@ function paintDeck(ctx, half) {
   ctx.lineWidth = X(L.avenueHalf * 2) - X(0);
   ctx.beginPath(); ctx.moveTo(X(L.avenue2.x0), X(L.avenue2.z0)); ctx.lineTo(X(L.avenue2.x1), X(L.avenue2.z1)); ctx.stroke();
   ctx.fillStyle = 'rgba(255,255,255,0.75)';
-  for (let w = -9000; w <= 9000; w += 48) ctx.fillRect(X(L.avenue1X - 2), X(w), Math.max(2, X(2) - X(-2)), X(w + 22) - X(w));
+  for (let w = -12000; w <= 12000; w += 48) ctx.fillRect(X(L.avenue1X - 2), X(w), Math.max(2, X(2) - X(-2)), X(w + 22) - X(w));
+  // Riverfront promenades along both banks.
+  ctx.strokeStyle = '#9aa0a0';
+  ctx.lineWidth = 5;
+  riverPath(ctx, half, -L.riverHalfWidth - 18); ctx.stroke();
+  riverPath(ctx, half, L.riverHalfWidth + 18); ctx.stroke();
   // Parks + stadium apron.
   ctx.fillStyle = '#46683c';
   for (const p of L.parks) ctx.fillRect(X(p.x0), X(p.z0), X(p.x1) - X(p.x0), X(p.z1) - X(p.z0));
@@ -201,9 +235,11 @@ export function createCityRenderer(THREE, pack, env) {
   }
 
   // --- rooftop aviation beacons (one instanced draw) ---
+  let beaconMat = null;
   if (beaconCount > 0) {
-    const bGeo = new THREE.SphereGeometry(2.2, 8, 6);
+    const bGeo = new THREE.TetrahedronGeometry(3.2);
     const bMat = new THREE.MeshBasicMaterial({ color: 0xff2a2a, toneMapped: false, fog: false });
+    beaconMat = bMat;
     const beacons = new THREE.InstancedMesh(bGeo, bMat, beaconCount);
     const m4 = new THREE.Matrix4();
     for (let i = 0; i < beaconCount; i++) {
@@ -219,9 +255,11 @@ export function createCityRenderer(THREE, pack, env) {
   {
     const L = HARBOR_LAYOUT;
     const shapes = [];
-    const main = new THREE.Shape();
-    landOutline().forEach(([px, pz], i) => { if (i === 0) main.moveTo(px, -pz); else main.lineTo(px, -pz); });
-    shapes.push(main);
+    for (const pts of landOutlines()) {
+      const bank = new THREE.Shape();
+      pts.forEach(([px, pz], i) => { if (i === 0) bank.moveTo(px, -pz); else bank.lineTo(px, -pz); });
+      shapes.push(bank);
+    }
     for (const czC of [-L.barrierZ, L.barrierZ]) {
       const s = new THREE.Shape();
       s.absellipse(L.barrierX, -czC, L.barrierRx, L.barrierRz, 0, Math.PI * 2);
@@ -232,7 +270,8 @@ export function createCityRenderer(THREE, pack, env) {
     landGeo.rotateX(-Math.PI / 2);
     landGeo.translate(0, -6, 0);
     parts.push(landGeo);
-    for (let z = -8800; z <= 8800; z += 450) {
+    for (let z = -11800; z <= 11800; z += 450) {
+      if (Math.abs(z - riverCenterZ(coastlineX(z))) < 320) continue;   // keep the river mouth clear
       const pier = new THREE.BoxGeometry(130, 6, 34).toNonIndexed();
       pier.translate(coastlineX(z) + 55, 1, z);
       parts.push(pier);
@@ -274,6 +313,7 @@ export function createCityRenderer(THREE, pack, env) {
   if (landmarks.group.children.length) group.add(landmarks.group);
   tris += landmarks.tris;
   const landmarkDraws = landmarks.drawCalls;
+  const smokeTex = landmarks.smokeTex || null;
 
   return {
     group,
@@ -285,10 +325,17 @@ export function createCityRenderer(THREE, pack, env) {
       disposeObject3D(group, { materials: true, textures: true, zeroCanvas: true });
       chunks.length = 0; tris = 0;
     },
-    updateLighting(sunY, duskK) {
+    updateLighting(sunY, duskK, simTime) {
       if (disposed) return;
       const v = 0.04 + 0.51 * clamp01(duskK || 0) + 0.9 * clamp01((0.18 - sunY) / 0.3);
       cityMat.emissiveIntensity = v > 1.45 ? 1.45 : v;
+      if (simTime !== undefined) {
+        if (smokeTex) smokeTex.offset.y = -(simTime * 0.025 % 1);
+        if (beaconMat) {
+          const p = 0.72 + 0.28 * Math.sin(simTime * 2.4);
+          beaconMat.color.setRGB(p, 0.16 * p, 0.16 * p);
+        }
+      }
     },
     stats() {
       return { drawCalls: mounted && !disposed ? chunks.length + landmarkDraws : 0, chunkCount: towerChunks, beaconCount, tris: Math.round(tris), mounted };
