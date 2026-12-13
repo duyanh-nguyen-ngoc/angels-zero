@@ -1,0 +1,319 @@
+// @ts-check
+// ANGELS ZERO — true 3D Perlin-Worley cloud volume + deck shader builder.
+// Deterministic seeded tileable 64^3 RGBA8 volume generated once at boot:
+// R = periodic 3D Perlin FBM, G/B/A = 3 octaves of periodic inverted 3D
+// Worley cellular noise (cell(a) = dot(a.gba, vec3(0.64,0.265,0.095))-0.485).
+// buildCloudDeckFragmentGLSL emits the raymarched sky-deck fragment shader:
+// chained domain-warped billows, surface-only fine erosion, altitude wind
+// shear, 3-tap sun march + open-sky aperture tap, 3-lobe HG phase and
+// 3-order multiple scattering. WebGL1 falls back to a pseudo-3D 2D-slice
+// sampling of the legacy noise texture through the same density function.
+
+export const VOL_SIZE = 64;
+
+/**
+ * @typedef {Object} CloudDeckGLSLOpts
+ * @property {boolean} [isGL2]
+ * @property {number} [carveN]
+ * @property {number} [deckScale]
+ * @property {number} [near0]
+ * @property {number} [near1]
+ */
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Deterministic tileable RGBA volume bytes (size^3 * 4), pure JS (Node-safe).
+ * @param {number} [size]
+ * @param {number} [seed]
+ * @returns {Uint8Array}
+ */
+export function generateCloudVolumeData(size = VOL_SIZE, seed = 1337) {
+  const rand = mulberry32(seed);
+  // Seeded permutation table for gradient hashing.
+  const perm = new Uint8Array(512);
+  const p0 = new Uint8Array(256);
+  for (let i = 0; i < 256; i++) p0[i] = i;
+  for (let i = 255; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    const t = p0[i]; p0[i] = p0[j]; p0[j] = t;
+  }
+  for (let i = 0; i < 512; i++) perm[i] = p0[i & 255];
+  const fade = t => t * t * t * (t * (t * 6 - 15) + 10);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const GRAD = [[1, 1, 0], [-1, 1, 0], [1, -1, 0], [-1, -1, 0], [1, 0, 1], [-1, 0, 1], [1, 0, -1], [-1, 0, -1], [0, 1, 1], [0, -1, 1], [0, 1, -1], [0, -1, -1]];
+  // Periodic gradient Perlin: lattice period P cells per unit cube.
+  function perlin3(x, y, z, P) {
+    const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+    const xf = x - xi, yf = y - yi, zf = z - zi;
+    const u = fade(xf), v = fade(yf), w = fade(zf);
+    const h3 = (i, j, k) => perm[(perm[(perm[((i % P) + P) % P] + (((j % P) + P) % P)) & 255] + (((k % P) + P) % P)) & 255];
+    const corner = (i, j, k, dx, dy, dz) => {
+      const g = GRAD[h3(i, j, k) % 12];
+      return g[0] * dx + g[1] * dy + g[2] * dz;
+    };
+    const x0 = xi, x1 = xi + 1, y0 = yi, y1 = yi + 1, z0 = zi, z1 = zi + 1;
+    const c000 = corner(x0, y0, z0, xf, yf, zf), c100 = corner(x1, y0, z0, xf - 1, yf, zf);
+    const c010 = corner(x0, y1, z0, xf, yf - 1, zf), c110 = corner(x1, y1, z0, xf - 1, yf - 1, zf);
+    const c001 = corner(x0, y0, z1, xf, yf, zf - 1), c101 = corner(x1, y0, z1, xf - 1, yf, zf - 1);
+    const c011 = corner(x0, y1, z1, xf, yf - 1, zf - 1), c111 = corner(x1, y1, z1, xf - 1, yf - 1, zf - 1);
+    return lerp(
+      lerp(lerp(c000, c100, u), lerp(c010, c110, u), v),
+      lerp(lerp(c001, c101, u), lerp(c011, c111, u), v), w);
+  }
+  // Integer lattice hash -> [0,1) (fast, no trig in the hot loop).
+  const ihash = (x, y, z, s) => {
+    let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 1274126177) + Math.imul(s, 974711);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  };
+  // Precomputed feature-point offsets per lattice cell for each Worley octave.
+  function featureTable(P, s) {
+    const t = new Float32Array(P * P * P * 3);
+    for (let z = 0; z < P; z++) for (let y = 0; y < P; y++) for (let x = 0; x < P; x++) {
+      const o = ((z * P) + y) * P + x;
+      t[o * 3] = ihash(x, y, z, s);
+      t[o * 3 + 1] = ihash(x, y, z, s + 101);
+      t[o * 3 + 2] = ihash(x, y, z, s + 202);
+    }
+    return t;
+  }
+  const FT4 = featureTable(4, 11), FT8 = featureTable(8, 23), FT16 = featureTable(16, 47);
+  // Periodic inverted Worley F1 at frequency P cells per unit cube.
+  function worleyInv(x, y, z, P, FT) {
+    const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+    let f = 9;
+    for (let k = -1; k <= 1; k++) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+      const cx = xi + i, cy = yi + j, cz = zi + k;
+      const wx = ((cx % P) + P) % P, wy = ((cy % P) + P) % P, wz = ((cz % P) + P) % P;
+      const fo = (((wz * P) + wy) * P + wx) * 3;
+      const ddx = cx + FT[fo] - x, ddy = cy + FT[fo + 1] - y, ddz = cz + FT[fo + 2] - z;
+      const d = ddx * ddx + ddy * ddy + ddz * ddz;
+      if (d < f) f = d;
+    }
+    const v = 1 - Math.sqrt(f) * 1.35;
+    return v < 0 ? 0 : v > 1 ? 1 : v;
+  }
+
+  const out = new Uint8Array(size * size * size * 4);
+  for (let z = 0; z < size; z++) {
+    const vz = z / size;
+    for (let y = 0; y < size; y++) {
+      const vy = y / size;
+      for (let x = 0; x < size; x++) {
+        const vx = x / size;
+        // R: 2-octave gradient Perlin FBM, remapped 0..1 (typical range ±0.55).
+        let r = perlin3(vx * 4, vy * 4, vz * 4, 4) * 0.65 + perlin3(vx * 8, vy * 8, vz * 8, 8) * 0.35;
+        r = 0.5 + r * 0.85;
+        const o = ((z * size) + y) * size + x;
+        out[o * 4] = Math.max(0, Math.min(255, Math.round(r * 255)));
+        out[o * 4 + 1] = Math.round(worleyInv(vx * 4, vy * 4, vz * 4, 4, FT4) * 255);
+        out[o * 4 + 2] = Math.round(worleyInv(vx * 8, vy * 8, vz * 8, 8, FT8) * 255);
+        out[o * 4 + 3] = Math.round(worleyInv(vx * 16, vy * 16, vz * 16, 16, FT16) * 255);
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Wrap generated volume bytes in a THREE.Data3DTexture.
+ * @param {any} THREE
+ * @param {number} [size]
+ * @param {number} [seed]
+ * @param {Uint8Array} [data] pre-generated bytes (skips regeneration)
+ * @returns {any} THREE.Data3DTexture with userData.data = source bytes
+ */
+export function createCloudVolumeTexture(THREE, size = VOL_SIZE, seed = 1337, data) {
+  const bytes = data || generateCloudVolumeData(size, seed);
+  const tex = new THREE.Data3DTexture(bytes, size, size, size);
+  tex.format = THREE.RGBAFormat;
+  tex.type = THREE.UnsignedByteType;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.wrapR = THREE.RepeatWrapping;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearFilter;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  tex.userData = { data: bytes };
+  return tex;
+}
+
+/**
+ * Full sky-deck fragment shader (raymarch + multi-scatter) for deckMat.
+ * GL2 samples the true 3D volume; non-GL2 falls back to pseudo-3D 2D slices
+ * through the same volSample()/deckDensity3D() interface.
+ * @param {CloudDeckGLSLOpts} [opts]
+ * @returns {string}
+ */
+export function buildCloudDeckFragmentGLSL(opts = {}) {
+  const isGL2 = opts.isGL2 !== false;
+  const carveN = opts.carveN || 8;
+  const deckScale = opts.deckScale || 9000;
+  const near0 = opts.near0 !== undefined ? opts.near0 : 30;
+  const near1 = opts.near1 !== undefined ? opts.near1 : 260;
+  const volSampleGLSL = isGL2
+    ? 'vec4 volSample(vec3 p) { return textureLod(uCells, fract(p), 0.0); }'
+    : `vec4 volSample(vec3 p) {
+        vec2 uv = p.xy; float z = p.z;
+        return vec4(NOISE(uv).r, slice3(uv * 1.3, z * 1.7).g, slice3(uv * 2.1 + vec2(7.7), z * 2.3).g, slice3(uv * 3.1 + vec2(3.1), z * 2.9).b);
+      }`;
+  return `
+      #include <common>
+      #include <fog_pars_fragment>
+      #include <logdepthbuf_pars_fragment>
+      ${isGL2 ? 'precision highp sampler3D;\n      uniform sampler3D uCells;' : ''}
+      uniform sampler2D uNoise; uniform float uThr; uniform vec3 uWind; uniform float uMorph;
+      uniform float uTime; uniform float uShear; uniform float uErosion;
+      uniform vec4 uCarvePos[${carveN}]; uniform vec4 uCarveMeta[${carveN}];
+      uniform vec2 uDeckY;
+      uniform vec3 uWin[3];
+      uniform float uHoleK;
+      uniform vec3 uSun; uniform vec3 uSunCol; uniform vec3 uTop; uniform vec3 uBelly; uniform float uGain; uniform float uFlash;
+      uniform vec3 uCamFwd; uniform float uFrame; uniform float uCap; uniform int uCloudSteps;
+      varying vec3 vWorld;
+      float gLod = 0.0;
+      #define NOISE(uv) ${isGL2 ? 'textureLod(uNoise, (uv), gLod)' : 'texture2D(uNoise, (uv))'}
+      float ssf(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
+      vec2 sliceOff(float q) { return vec2(fract(q * 0.618034) * 7.13, fract(q * 0.381966) * 5.71); }
+      vec4 slice3(vec2 uv, float z) {
+        float k = floor(z), f = z - k, w = f * f * (3.0 - 2.0 * f);
+        vec4 m = mix(NOISE(uv + sliceOff(k)), NOISE(uv + sliceOff(k + 1.0)), w);
+        return clamp(0.5 + (m - 0.5) * inversesqrt(1.0 - 2.0 * w + 2.0 * w * w), 0.0, 1.0);
+      }
+      ${volSampleGLSL}
+      float cellOf(vec4 a) { return dot(a.gba, vec3(0.64, 0.265, 0.095)) - 0.485; }
+      vec3 advect(vec3 p, float h) {
+        vec2 wdir = length(uWind.xz) > 0.001 ? normalize(uWind.xz) : vec2(1.0, 0.0);
+        p.xz += wdir * (h * h * uShear * 320.0);
+        p.x += sin(p.y * 0.0016 + uTime * 0.05) * 54.0 * h;
+        p.z += cos(p.x * 0.0009 - uTime * 0.04) * 54.0 * h;
+        return p;
+      }
+      float deckDensity3D(vec3 p) {
+        float h = (p.y - uDeckY.x) / uDeckY.y;
+        if (h <= 0.0 || h >= 1.0) return 0.0;
+        float hole = 1.0;
+        if (uHoleK > 0.0) for (int i = 0; i < 3; i++) hole = min(hole, ssf(uWin[i].z - 700.0, uWin[i].z + 1400.0, length(p.xz - uWin[i].xy)));
+        if (hole <= 0.0) return 0.0;
+        vec3 q = advect(p, h);
+        vec2 uv0 = (q.xz + uWind.xz) / ${deckScale.toFixed(1)};
+        vec3 sp = vec3(uv0 * 1.5, h * 2.2);
+        vec4 w1 = volSample(sp * 0.11 + vec3(uMorph * 0.02));
+        vec3 pA = sp + (w1.gba - 0.5) * 1.7;
+        vec4 w2 = volSample(pA * 0.23 + vec3(0.37));
+        vec3 pB = pA + (w2.gba - 0.5) * 1.15;
+        vec4 fin = volSample(pB * 0.11);
+        float billow = cellOf(fin);
+        vec4 mac = volSample(vec3(uv0 * 0.8, h * 0.9));
+        float s = 0.55 * mac.r + 0.45 * (billow + 0.5);
+        float turret = pow(clamp(0.65 * mac.r + 0.35 * fin.g, 0.0, 1.0), 1.65);
+        float lift = uThr + 0.28 * h * h - 0.30 * turret * ssf(0.12, 0.88, h);
+        float cov = ssf(lift, lift + 0.16, s);
+        if (cov <= 0.0) return 0.0;
+        float d = cov * ssf(0.0, 0.16, h) * ssf(1.0, 0.78, h);
+        if (d > 0.01 && d < 0.45) {
+          float fine = volSample(pB * 0.85 + vec3(0.0, 0.0, uTime * 0.004)).a;
+          d -= (0.5 - fine) * 0.5 * uErosion * (1.0 - 0.25 * h);
+        }
+        for (int i = 0; i < ${carveN}; i++) {
+          if (uCarveMeta[i].x > 0.01) {
+            float cd = length(p - uCarvePos[i].xyz);
+            float r = uCarvePos[i].w * 1.3;
+            if (cd < r) d -= ssf(r, uCarvePos[i].w * 0.35, cd) * uCarveMeta[i].x * 1.35;
+          }
+        }
+        return clamp(d * 1.75, 0.0, 1.0) * hole;
+      }
+      float hg(float c, float g) { float g2 = g * g; return (1.0 - g2) / (12.566 * pow(1.0 + g2 - 2.0 * g * c, 1.5)); }
+      void main() {
+        #include <logdepthbuf_fragment>
+        vec3 ro = cameraPosition, rd = normalize(vWorld - cameraPosition);
+        float y0 = uDeckY.x, y1 = uDeckY.x + uDeckY.y;
+        float t0, t1;
+        if (abs(rd.y) < 1e-4) {
+          if (ro.y < y0 || ro.y > y1) discard;
+          t0 = 0.0; t1 = 30000.0;
+        } else {
+          float ta = (y0 - ro.y) / rd.y, tb = (y1 - ro.y) / rd.y;
+          t0 = max(min(ta, tb), 0.0); t1 = min(max(ta, tb), 40000.0);
+        }
+        if (t1 <= t0) discard;
+        float len = min(t1 - t0, 11000.0);
+        const int STEPS_MAX = 32;
+        int steps = clamp(uCloudSteps, 1, STEPS_MAX);
+        const float GROW = 1.08;
+        float stepL = len * (GROW - 1.0) / (pow(GROW, float(steps)) - 1.0);
+        gLod = 0.0;
+        float jit = volSample(vec3(rd.xz * 2.7 / (abs(rd.y) + 0.35) + vec2(0.13, 0.71), 0.37)).b;
+        float t = t0 + stepL * (jit * 0.9);
+        float T = 1.0, tHit = -1.0;
+        vec3 col = vec3(0.0);
+        float cosT = dot(rd, uSun);
+        float phase = 0.22 + 0.335 * hg(cosT, 0.64) + 0.043 * hg(cosT, 0.89) + 0.13 * hg(cosT, -0.28);
+        vec3 sunL = uSun.y > -0.05 ? uSun : vec3(0.0, 1.0, 0.0);
+        for (int i = 0; i < STEPS_MAX; i++) {
+          if (i >= steps) break;
+          vec3 p = ro + rd * t;
+          gLod = clamp(log2(max(t, 1.0) / 2500.0), 0.0, 3.0);
+          float near = smoothstep(${near0.toFixed(1)}, ${near1.toFixed(1)}, t);
+          float d = deckDensity3D(p) * near;
+          if (d > 0.01) {
+            if (tHit < 0.0) tHit = t;
+            float tau = 0.0;
+            if (T > 0.06) {
+              float lodV = gLod;
+              gLod = lodV + 1.2;
+              tau += deckDensity3D(p + sunL * 120.0) * 150.0;
+              gLod = lodV + 2.4;
+              tau += deckDensity3D(p + sunL * 460.0) * 340.0;
+              tau += deckDensity3D(p + sunL * 1150.0) * 650.0;
+              gLod = lodV;
+            }
+            float ms = (0.406 + 0.103 * cosT) * exp(-0.32 * tau) + (0.221 + 0.02 * cosT) * exp(-0.094 * tau) + 0.068 * exp(-0.034 * tau);
+            float openSky = exp(-deckDensity3D(p + vec3(0.0, 620.0, 0.0)) * 1.6);
+            float shoulder = clamp(1.18 - tau * 0.012, 0.35, 1.18);
+            float h = clamp((p.y - y0) / (y1 - y0), 0.0, 1.0);
+            vec3 amb = mix(uBelly * vec3(0.72, 0.78, 0.92), uTop * 1.06, smoothstep(0.06, 0.84, h));
+            vec3 S = amb * (0.36 + 0.34 * openSky) + uSunCol * ms * phase * shoulder * 3.4 + vec3(0.75, 0.8, 1.0) * uFlash * 0.6;
+            float a = 1.0 - exp(-d * 0.0048 * stepL);
+            col += T * a * S;
+            T *= 1.0 - a;
+            if (T < 0.02) break;
+          }
+          t += stepL;
+          stepL *= GROW;
+        }
+        float alpha = 1.0 - T;
+        if (alpha < 0.04) discard;
+        col = col / alpha * uGain;
+        float sunGlow = pow(max(cosT, 0.0), 6.0) * 0.28 * (1.0 - T);
+        col += uSunCol * sunGlow;
+        float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+        if (lum > uCap) col *= uCap / lum;
+        float thinEdge = clamp(T * (1.0 - T) * 4.0, 0.0, 1.0);
+        float rimPhase = hg(cosT, 0.86) * 0.42 + pow(max(cosT, 0.0), 18.0) * 0.65;
+        col += min(uSunCol * rimPhase * thinEdge * clamp(uGain, 0.0, 1.2) * smoothstep(-0.02, 0.12, uSun.y), vec3(1.55));
+        float dist = tHit > 0.0 ? tHit : t0;
+        #ifdef USE_FOG
+          float af = 1.0 - exp(-fogDensity * fogDensity * dist * dist * 0.22);
+          col = mix(col, fogColor, af);
+        #endif
+        alpha *= 1.0 - smoothstep(26000.0, 38000.0, dist);
+        if (ro.y > y1) alpha *= smoothstep(0.012, 0.05, -rd.y);
+        else if (ro.y < y0) alpha *= smoothstep(0.008, 0.045, rd.y);
+        gl_FragColor = vec4(col, alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`;
+}

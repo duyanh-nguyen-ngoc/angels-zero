@@ -1,11 +1,14 @@
 // ANGELS ZERO — flight & atmospheric VFX.
 // Afterburner mach diamonds, wingtip contrails, over-wing vapor, supersonic
 // speed streaks, Prandtl-Glauert vapor cone, low-level sea spray and hybrid
-// clouds: a raymarched volumetric sky deck (9,000-13,000 ft) plus 16 lit 3-D
+// clouds: a raymarched 3D-volume sky deck (64^3 Perlin-Worley Data3DTexture,
+// 3-order multi-scatter; see cloud_volume.js) plus 16 lit 3-D
 // cumulus banks (1,800-7,500 ft), with wind drift, weather-driven coverage,
 // live sun / preset colouring, zero-pop proximity fade, lightning, a
 // cloudDensity() query for gameplay, and a camera mist factor for the
 // white-out / fog ramp / canopy fx.
+
+import { generateCloudVolumeData, createCloudVolumeTexture, buildCloudDeckFragmentGLSL } from './cloud_volume.js';
 
 const LOG_V = '#include <common>\n#include <logdepthbuf_pars_vertex>\n';
 const LOG_F = '#include <logdepthbuf_pars_fragment>\n';
@@ -1858,85 +1861,67 @@ export function createVFX(THREE, env) {
   let carveIdx = 0;
   const _lastCarve = new THREE.Vector3(0, -1e5, 0), _carveDir = new THREE.Vector3();
   const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  // True 3D volume (JS twin of the GLSL deckDensity3D in cloud_volume.js):
+  // chained domain-warped Perlin-Worley billows sampled trilinearly (wrap).
+  const VOL_N = 64;
+  const volData = generateCloudVolumeData(VOL_N, 1337);
+  const _vol4 = [0, 0, 0, 0];
+  function sampleVol(px, py, pz) {
+    const gx = (px - Math.floor(px)) * VOL_N - 0.5, gy = (py - Math.floor(py)) * VOL_N - 0.5, gz = (pz - Math.floor(pz)) * VOL_N - 0.5;
+    const xi = Math.floor(gx), yi = Math.floor(gy), zi = Math.floor(gz);
+    const fx = gx - xi, fy = gy - yi, fz = gz - zi;
+    const at = (i, j, k, c) => volData[(((((k % VOL_N) + VOL_N) % VOL_N) * VOL_N + (((j % VOL_N) + VOL_N) % VOL_N)) * VOL_N + (((i % VOL_N) + VOL_N) % VOL_N)) * 4 + c] / 255;
+    for (let c = 0; c < 4; c++) {
+      const c00 = at(xi, yi, zi, c) * (1 - fx) + at(xi + 1, yi, zi, c) * fx;
+      const c10 = at(xi, yi + 1, zi, c) * (1 - fx) + at(xi + 1, yi + 1, zi, c) * fx;
+      const c01 = at(xi, yi, zi + 1, c) * (1 - fx) + at(xi + 1, yi, zi + 1, c) * fx;
+      const c11 = at(xi, yi + 1, zi + 1, c) * (1 - fx) + at(xi + 1, yi + 1, zi + 1, c) * fx;
+      _vol4[c] = (c00 * (1 - fy) + c10 * fy) * (1 - fz) + (c01 * (1 - fy) + c11 * fy) * fz;
+    }
+    return _vol4;
+  }
+  const U_SHEAR = 0.35, U_EROSION = 0.85;
   function deckDensity(x, y, z) {
     const h = (y - deckBase) / deckThick;
     if (h <= 0 || h >= 1) return 0;
     let hole = 1;
     if (deckWin.k > 0) for (const w of deckWin.list) hole = Math.min(hole, ss(w.r - 700, w.r + 1400, Math.hypot(x - w.x, z - w.z)));
     if (hole <= 0) return 0;
-    const u = (x + windOff.x) / DECK_SCALE, v = (z + windOff.z) / DECK_SCALE;
-    // Coverage field + two-tier cumulus turret mask + pseudo-3-D billows / erosion.
-    const s = 0.56 * samp(nR, u, v) + 0.30 * slice3(nG, u * 2.6 + 0.37, v * 2.6 + 0.61, h * 3.8 + deckMorph)
-      + 0.14 * (slice3(nG, u * 5.9, v * 5.9, h * 3.4 - deckMorph * 0.7) - 0.5);
-    const tRaw = Math.min(1, Math.max(0, 0.65 * samp(nR, u * 1.35 + 0.21, v * 1.35 + 0.73) + 0.35 * samp(nG, u * 2.1, v * 2.1)));
+    const wl = Math.hypot(windOff.x, windOff.z);
+    const wdx = wl > 0.001 ? windOff.x / wl : 1, wdz = wl > 0.001 ? windOff.z / wl : 0;
+    const sh = h * h * U_SHEAR * 320;
+    const qx = x + wdx * sh + Math.sin(y * 0.0016 + cloudTime * 0.05) * 54 * h;
+    const qz = z + wdz * sh + Math.cos(x * 0.0009 - cloudTime * 0.04) * 54 * h;
+    const u = (qx + windOff.x) / DECK_SCALE, v = (qz + windOff.z) / DECK_SCALE;
+    const spx = u * 1.5, spy = v * 1.5, spz = h * 2.2;
+    sampleVol(spx * 0.11, spy * 0.11, spz * 0.11 + deckMorph * 0.02);
+    const pAx = spx + (_vol4[1] - 0.5) * 1.7, pAy = spy + (_vol4[2] - 0.5) * 1.7, pAz = spz + (_vol4[3] - 0.5) * 1.7;
+    sampleVol(pAx * 0.23 + 0.37, pAy * 0.23 + 0.37, pAz * 0.23 + 0.37);
+    const pBx = pAx + (_vol4[1] - 0.5) * 1.15, pBy = pAy + (_vol4[2] - 0.5) * 1.15, pBz = pAz + (_vol4[3] - 0.5) * 1.15;
+    sampleVol(pBx * 0.11, pBy * 0.11, pBz * 0.11);
+    const billow = _vol4[1] * 0.64 + _vol4[2] * 0.265 + _vol4[3] * 0.095 - 0.485;
+    const finG = _vol4[1];
+    sampleVol(u * 0.8, v * 0.8, h * 0.9);
+    const macR = _vol4[0];
+    const s = 0.55 * macR + 0.45 * (billow + 0.5);
+    const tRaw = Math.min(1, Math.max(0, 0.65 * macR + 0.35 * finG));
     const turret = Math.pow(tRaw, 1.65);
     const lift = deckThr + 0.28 * h * h - 0.30 * turret * ss(0.12, 0.88, h);
     const cov = ss(lift, lift + 0.16, s);
     if (cov <= 0) return 0;
     let d = cov * ss(0, 0.16, h) * ss(1.0, 0.78, h);
-    d -= slice3(nB, u * 8.5, v * 8.5, h * 3.6 + deckMorph * 1.1) * 0.28 * (1 - 0.18 * h);
+    if (d > 0.01 && d < 0.45) {
+      sampleVol(pBx * 0.85, pBy * 0.85, pBz * 0.85 + cloudTime * 0.004);
+      d -= (0.5 - _vol4[3]) * 0.5 * U_EROSION * (1 - 0.25 * h);
+    }
     return Math.min(1, Math.max(0, d * 1.75)) * hole;
   }
-  // Pseudo-3-D noise: blend two 2-D slices (hashed offsets) by the fractional depth z.
-  function slice3(arr, u, v, z) {
-    const k = Math.floor(z), f = z - k, w = f * f * (3 - 2 * f);
-    const o = q => [((q * 0.618034) % 1 + 1) % 1 * 7.13, ((q * 0.381966) % 1 + 1) % 1 * 5.71];
-    const [ax, ay] = o(k), [bx, by] = o(k + 1);
-    const m = samp(arr, u + ax, v + ay) * (1 - w) + samp(arr, u + bx, v + by) * w;
-    // Variance-preserving blend: a plain lerp of two independent slices loses contrast
-    // mid-way, which drew contour bands across the cloud tops at every slice boundary.
-    return Math.min(1, Math.max(0, 0.5 + (m - 0.5) / Math.sqrt(1 - 2 * w + 2 * w * w)));
-  }
   const isGL2 = !!(renderer && renderer.capabilities && renderer.capabilities.isWebGL2);
-  const DECK_GLSL = `
-    uniform sampler2D uNoise; uniform float uThr; uniform vec3 uWind; uniform float uMorph;
-    uniform vec4 uCarvePos[${CARVE_N}]; uniform vec4 uCarveMeta[${CARVE_N}];
-    uniform vec2 uDeckY;                                   // base, thickness (m)
-    uniform vec3 uWin[3];                                  // sky windows: centre xz, radius (sea mode)
-    uniform float uHoleK;
-    // Explicit mip level (set per ray step from distance): implicit derivatives are
-    // meaningless inside a dithered raymarch loop and picked streaky, blurry mips.
-    float gLod = 0.0;
-    #define NOISE(uv) ${isGL2 ? 'textureLod(uNoise, (uv), gLod)' : 'texture2D(uNoise, (uv))'}
-    float ssf(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
-    vec2 sliceOff(float q) { return vec2(fract(q * 0.618034) * 7.13, fract(q * 0.381966) * 5.71); }
-    vec4 slice3(vec2 uv, float z) {                        // pseudo-3-D: two hashed 2-D slices blended by depth
-      float k = floor(z), f = z - k, w = f * f * (3.0 - 2.0 * f);
-      vec4 m = mix(NOISE(uv + sliceOff(k)), NOISE(uv + sliceOff(k + 1.0)), w);
-      // variance-preserving blend (plain lerp loses contrast mid-slice -> contour bands)
-      return clamp(0.5 + (m - 0.5) * inversesqrt(1.0 - 2.0 * w + 2.0 * w * w), 0.0, 1.0);
-    }
-    float deckDensity(vec3 p) {
-      float h = (p.y - uDeckY.x) / uDeckY.y;
-      if (h <= 0.0 || h >= 1.0) return 0.0;
-      float hole = 1.0;
-      if (uHoleK > 0.0) for (int i = 0; i < 3; i++) hole = min(hole, ssf(uWin[i].z - 700.0, uWin[i].z + 1400.0, length(p.xz - uWin[i].xy)));
-      if (hole <= 0.0) return 0.0;
-      vec2 uv = (p.xz + uWind.xz) / ${DECK_SCALE.toFixed(1)};
-      // v1.2.1: half the slice frequency on the detail terms (fewer pseudo-3-D slice
-      // boundaries across the slab = no wavy bands on the underside); JS twin matches.
-      float s = 0.56 * NOISE(uv).r + 0.30 * slice3(uv * 2.6 + vec2(0.37, 0.61), h * 3.8 + uMorph).g
-        + 0.14 * (slice3(uv * 5.9, h * 3.4 - uMorph * 0.7).g - 0.5);
-      float turret = pow(clamp(0.65 * NOISE(uv * 1.35 + vec2(0.21, 0.73)).r + 0.35 * NOISE(uv * 2.1).g, 0.0, 1.0), 1.65);
-      float lift = uThr + 0.28 * h * h - 0.30 * turret * ssf(0.12, 0.88, h);
-      float cov = ssf(lift, lift + 0.16, s);
-      if (cov <= 0.0) return 0.0;
-      float d = cov * ssf(0.0, 0.16, h) * ssf(1.0, 0.78, h);
-      d -= slice3(uv * 8.5, h * 3.6 + uMorph * 1.1).b * 0.28 * (1.0 - 0.18 * h);
-      for (int i = 0; i < ${CARVE_N}; i++) {
-        if (uCarveMeta[i].x > 0.01) {
-          float cd = length(p - uCarvePos[i].xyz);
-          float r = uCarvePos[i].w * 1.3;
-          if (cd < r) d -= ssf(r, uCarvePos[i].w * 0.35, cd) * uCarveMeta[i].x * 1.35;
-        }
-      }
-      return clamp(d * 1.75, 0.0, 1.0) * hole;
-    }`;
-
+  const cloudVolTex = isGL2 ? createCloudVolumeTexture(THREE, VOL_N, 1337, volData) : null;
   // --- (1) raymarched sky deck -------------------------------------------
   const deckMat = new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
-      uNoise: { value: null }, uThr: { value: deckThr }, uWind: { value: new THREE.Vector3() }, uMorph: { value: 0 },
+      uNoise: { value: null }, uCells: { value: cloudVolTex }, uTime: { value: 0 }, uShear: { value: 0.35 }, uErosion: { value: 0.85 }, uThr: { value: deckThr }, uWind: { value: new THREE.Vector3() }, uMorph: { value: 0 },
       uCarvePos: { value: carvePos }, uCarveMeta: { value: carveMeta },
       uDeckY: { value: new THREE.Vector2(DECK_HI[0], DECK_HI[1]) }, uWin: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] }, uHoleK: { value: 0 },
       uCap: { value: 8 },
@@ -1957,112 +1942,7 @@ export function createVFX(THREE, env) {
         #include <logdepthbuf_vertex>
         #include <fog_vertex>
       }`,
-    fragmentShader: `
-      #include <common>
-      #include <fog_pars_fragment>
-      #include <logdepthbuf_pars_fragment>
-      ${DECK_GLSL}
-      uniform vec3 uSun; uniform vec3 uSunCol; uniform vec3 uTop; uniform vec3 uBelly; uniform float uGain; uniform float uFlash;
-      uniform vec3 uCamFwd; uniform float uFrame; uniform float uCap; uniform int uCloudSteps;
-      varying vec3 vWorld;
-      float hg(float c, float g) { float g2 = g * g; return (1.0 - g2) / (12.566 * pow(1.0 + g2 - 2.0 * g * c, 1.5)); }
-      void main() {
-        #include <logdepthbuf_fragment>
-        vec3 ro = cameraPosition, rd = normalize(vWorld - cameraPosition);
-        float y0 = uDeckY.x, y1 = uDeckY.x + uDeckY.y;
-        float t0, t1;
-        if (abs(rd.y) < 1e-4) {
-          if (ro.y < y0 || ro.y > y1) discard;
-          t0 = 0.0; t1 = 30000.0;
-        } else {
-          float ta = (y0 - ro.y) / rd.y, tb = (y1 - ro.y) / rd.y;
-          t0 = max(min(ta, tb), 0.0); t1 = min(max(ta, tb), 40000.0);
-        }
-        if (t1 <= t0) discard;
-        float len = min(t1 - t0, 11000.0);
-        // v1.2.1: 32 geometric steps growing 8 % each. The step lengths are identical
-        // for every pixel (no per-pixel stepL scaling): without a TAA resolve, scaling
-        // the step by the dither changed each pixel's integrated optical depth and
-        // coated the sky in stipple / diagonal hatching.
-        // v1.2.66: step count is a bounded uniform (uCloudSteps, set from the
-        // hardware tier / gfx level). The loop still runs to STEPS_MAX with an
-        // early break, so the march cost scales with the tier, not the shader.
-        const int STEPS_MAX = 32;
-        int steps = clamp(uCloudSteps, 1, STEPS_MAX);
-        const float GROW = 1.08;
-        float stepL = len * (GROW - 1.0) / (pow(GROW, float(steps)) - 1.0);
-        // Static ray-start offset from a SMOOTH direction-space noise (not a per-pixel hash):
-        // neighbouring pixels get nearly the same offset, so there is no stipple / hatching,
-        // while step-index bands are warped into soft organic shapes instead of straight lines.
-        gLod = 0.0;
-        float jit = NOISE(rd.xz * 2.7 / (abs(rd.y) + 0.35) + vec2(0.13, 0.71)).b;
-        float t = t0 + stepL * (jit * 0.9);
-        float T = 1.0, tHit = -1.0;
-        vec3 col = vec3(0.0);
-        float cosT = dot(rd, uSun);
-        float phase = mix(hg(cosT, 0.76), hg(cosT, -0.30), 0.30) * 4.0;     // forward silver rim + soft back lobe
-        vec3 sunL = uSun.y > -0.05 ? uSun : vec3(0.0, 1.0, 0.0);
-        for (int i = 0; i < STEPS_MAX; i++) {
-          if (i >= steps) break;
-          vec3 p = ro + rd * t;
-          gLod = clamp(log2(max(t, 1.0) / 2500.0), 0.0, 3.0);           // coarser noise mips with distance (no aliasing)
-          float near = smoothstep(${NEAR0.toFixed(1)}, ${NEAR1.toFixed(1)}, t);
-          float d = deckDensity(p) * near;
-          if (d > 0.01) {
-            if (tHit < 0.0) tHit = t;
-            // 2-tap sun light march + Beer-Powder self-shadowing (skip when nearly opaque).
-            float Tl = 0.28;
-            if (T > 0.06) {
-              float lodV = gLod;
-              gLod = lodV + 1.2;
-              float od = deckDensity(p + sunL * 165.0) * 240.0;       // fixed taps: a jittered light march = pepper noise without TAA
-              gLod = lodV + 2.4;
-              od += deckDensity(p + sunL * 540.0) * 460.0;
-              gLod = lodV;
-              float beer1 = exp(-od * 0.0072);
-              float beer2 = exp(-od * 0.0019) * 0.32;
-              float powder = 1.0 - exp(-od * 0.022);
-              Tl = max(beer1, beer2) * mix(1.0, 0.42 + 1.18 * powder, 0.58);
-            }
-            float h = clamp((p.y - y0) / (y1 - y0), 0.0, 1.0);
-            vec3 amb = mix(uBelly * vec3(0.72, 0.78, 0.92), uTop * 1.06, smoothstep(0.06, 0.84, h));   // slate-indigo crevices, creamy tops
-            vec3 S = amb * 0.56 + uSunCol * Tl * (0.48 + phase) * 1.08 + vec3(0.75, 0.8, 1.0) * uFlash * 0.6;
-            float a = 1.0 - exp(-d * 0.0048 * stepL);                      // Beer-Lambert extinction (softer, less muddy)
-            col += T * a * S;
-            T *= 1.0 - a;
-            if (T < 0.02) break;
-          }
-          t += stepL;
-          stepL *= GROW;
-        }
-        float alpha = 1.0 - T;
-        if (alpha < 0.04) discard;
-        col = col / alpha * uGain;
-        float sunGlow = pow(max(cosT, 0.0), 6.0) * 0.28 * (1.0 - T);
-        col += uSunCol * sunGlow;
-        float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
-        if (lum > uCap) col *= uCap / lum;                               // tops never reach the bloom threshold
-        // Sun-through-cloud HDR silver lining: peaks ONLY on thin backlit cloud edges (T ~ 0.5),
-        // crossing BLOOM_THRESHOLD (0.88) so UnrealBloomPass blooms sun-kissed cloud rims.
-        float thinEdge = clamp(T * (1.0 - T) * 4.0, 0.0, 1.0);
-        float rimPhase = hg(cosT, 0.86) * 0.42 + pow(max(cosT, 0.0), 18.0) * 0.65;
-        col += min(uSunCol * rimPhase * thinEdge * clamp(uGain, 0.0, 1.2) * smoothstep(-0.02, 0.12, uSun.y), vec3(1.55));
-        float dist = tHit > 0.0 ? tHit : t0;
-        #ifdef USE_FOG
-          float af = 1.0 - exp(-fogDensity * fogDensity * dist * dist * 0.22);   // crisp distant cumulus towers
-          col = mix(col, fogColor, af);
-        #endif
-        alpha *= 1.0 - smoothstep(26000.0, 38000.0, dist);                  // soft far edge, no hard cutoff
-        // Above the deck, grazing rays (< ~1-3 deg below the horizon) skim the dome
-        // tops and alias into horizontal bands: fade them into the haze instead.
-        if (ro.y > y1) alpha *= smoothstep(0.012, 0.05, -rd.y);
-        // Same from below the base: near-horizontal rays skim kilometres of the deck's
-        // underside with coarse steps and smear into streaks -> dissolve them into the haze.
-        else if (ro.y < y0) alpha *= smoothstep(0.008, 0.045, rd.y);
-        gl_FragColor = vec4(col, alpha);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`,
+    fragmentShader: buildCloudDeckFragmentGLSL({ isGL2, carveN: CARVE_N, deckScale: DECK_SCALE, near0: NEAR0, near1: NEAR1 }),   // builder shader carries #include <logdepthbuf_pars_fragment> + #include <logdepthbuf_fragment>
     side: THREE.BackSide, transparent: true, depthWrite: false, depthTest: true, fog: true
   });
   deckMat.uniforms.uNoise.value = noiseTex;
@@ -2516,6 +2396,7 @@ export function createVFX(THREE, env) {
     cloudMat.uniforms.uMorph.value = deckMorph;
     deckMat.uniforms.uWind.value.copy(windOff);
     deckMat.uniforms.uMorph.value = deckMorph;
+    deckMat.uniforms.uTime.value = cloudTime;
     deckMat.uniforms.uFrame.value = (frame++ % 64);
     syncCamera();
   }
@@ -2792,6 +2673,11 @@ export function createVFX(THREE, env) {
     setCloudQuality(high) { vaporMax = high ? VAPOR_N : 8; },
     // v1.2.66: raymarched deck step budget (hardware tier / gfx level), 4..32.
     setCloudSteps(n) { deckMat.uniforms.uCloudSteps.value = Math.max(4, Math.min(32, Math.floor(n) || 32)); },
+    dispose() {
+      if (cloudVolTex) cloudVolTex.dispose();
+      noiseTex.dispose();
+      deckMat.dispose();
+    },
     get cloudSteps() { return deckMat.uniforms.uCloudSteps.value; },
     get carveActiveCount() { let n = 0; for (let i = 0; i < CARVE_N; i++) if (carveMeta[i].x > 0.01) n++; return n; },
     setMistBoost(k) { mistBoost = Math.max(0, Math.min(1, k)); },
