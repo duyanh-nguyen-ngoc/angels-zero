@@ -3,6 +3,11 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.5.14', title: 'SMOOTH F-22A COCKPIT, WEIGHTED NORMALS, CYCLES PBR & PMREM IBL', bullets: [
+    'Rebuilt the F-22A 3D cockpit with smooth 3-segment bevels, Blender WeightedNormal split normals, a closed curved outer coaming hull, tapered glare-shield cowl with top hatch/rivets, machined HUD arch/lens, contoured ACES II seat with curved ejection loop and O2 bottle, 1:1 square UFDs, and sculpted HOTAS (scripts/build_f22_cockpit.py).',
+    'Baked 2048px AO and 1024px Roughness/Normal PBR maps in Cycles (3.66 MB GLB) and wired PMREMGenerator environment reflections, Fresnel HUD combiner glass, and night green backlighting in src/cockpit_f22.js.',
+    'Added a 4-angle headless WebGL2 cockpit visual evaluation harness (scripts/cockpit_visual_eval.mjs) covering 3/4 oblique, pilot-eye HUD, close-up panel, and night readability.'
+  ] },
   { version: 'v1.5.13', title: 'DYNAMIC 3D OCEAN, WEATHER SWELLS, CARRIER BOW-SLAM & JET WAKE', bullets: [
     'Upgraded open-ocean rendering with an 80-component JONSWAP spectral cascade, weather-adaptive calm-to-thunderstorm 3D wave height/palette/choppiness, crest-gated lacy whitecaps with wind-streaked spindrift, and GGX specular ridges (src/ocean.js).',
     'Added low-altitude jet-wash 3D V-trough & dual-rail wake interaction, a Y-axis billowing 3D carrier bow-slam spray plume in storm seas, and ?debug live Ocean tuning sliders (src/ocean.js, src/debug_tuning.js).',
