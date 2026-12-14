@@ -53,20 +53,44 @@ async function waitForServer() {
 
 const SHOTS = [
   {
-    id: '01_low_swells',
-    label: '1. EYE-LEVEL OPEN SWELLS',
-    weather: 'SCATTERED',
+    id: '01_clear_calm',
+    label: '1. CLEAR CALM SWELLS',
+    weather: 'CLEAR',
     atmo: 'DAYLIGHT',
     az: 135,
-    pos: [6000, 11, -8200],
+    pos: [6000, 12, -8200],
     yawDeg: 18,
     pitchDeg: -5,
     showJet: false,
-    chop: 0.68
+    chop: 0.05
   },
   {
-    id: '02_jet_skim_wash',
-    label: '2. JET SKIM WAKE INTERACTION',
+    id: '02_storm_monster',
+    label: '2. THUNDERSTORM MONSTER WAVES',
+    weather: 'THUNDERSTORM',
+    atmo: 'STORM',
+    az: 135,
+    pos: [6000, 5.2, -8200],
+    yawDeg: 18,
+    pitchDeg: 0.2,
+    showJet: false,
+    chop: 1.0
+  },
+  {
+    id: '03_storm_carrier',
+    label: '3. STORM CARRIER BOW SLAM',
+    weather: 'THUNDERSTORM',
+    atmo: 'STORM',
+    az: 115,
+    mode: 'carrier',
+    yawDeg: 22,
+    pitchDeg: -18,
+    showJet: false,
+    chop: 1.0
+  },
+  {
+    id: '04_jet_skim_wake',
+    label: '4. JET SKIM WAKE INTERACTION',
     weather: 'SCATTERED',
     atmo: 'DAYLIGHT',
     az: 145,
@@ -74,30 +98,7 @@ const SHOTS = [
     yawDeg: 18,
     pitchDeg: -14,
     showJet: true,
-    chop: 0.52
-  },
-  {
-    id: '03_carrier_high_alt',
-    label: '3. HIGH-ALT CARRIER & SEA',
-    weather: 'SCATTERED',
-    atmo: 'DAYLIGHT',
-    az: 115,
-    mode: 'carrier',
-    yawDeg: 22,
-    pitchDeg: -22,
-    showJet: false,
-    chop: 0.42
-  },
-  {
-    id: '04_golden_coast',
-    label: '4. GOLDEN SUN PATH & SURF',
-    weather: 'SCATTERED',
-    atmo: 'GOLDEN_HOUR',
-    az: 18,
-    pos: [0, 85, -2400],
-    lookSun: true,
-    showJet: false,
-    chop: 0.45
+    chop: 0.25
   }
 ];
 
@@ -155,14 +156,15 @@ try {
       az.vfx.setCloudQuality(true);
       az.vfx.setCloudSteps(48);
       az.vfx.setCloudSea(false);
-      az.weatherSys.set(s.weather, { instant: true });
       az.atmo.applyTimeOfDay(s.atmo, { instant: true, az: s.az });
-      az.vfx.setCloudCoverage(0.62);
+      az.weatherSys.set(s.weather, { instant: true });
+      az.vfx.setCloudCoverage(s.weather === 'THUNDERSTORM' ? 1.0 : 0.62);
 
       const u = az.oceanSys.oceanUniforms;
       u.uTime.value = 14.5;
       u.uChop.value = s.chop;
       u.uSwell.value = 1.0;
+      az.oceanSys.setDisplacement(true);
 
       const yaw = s.yawDeg * Math.PI / 180;
       const pitch = s.pitchDeg * Math.PI / 180;
@@ -182,8 +184,8 @@ try {
         if (az.jet) az.jet.visible = false;
         az.oceanSys.setJetWash(0, 0, 0, -1, 0, 0, 0);
         const cp = az.combat.ally.root.position;
-        cam.position.set(cp.x - 160, 220, cp.z + 420);
-        cam.lookAt(cp.x, 0, cp.z - 80);
+        cam.position.set(cp.x - 230, 48, cp.z - 200);
+        cam.lookAt(cp.x, 8, cp.z - 30);
       } else if (s.lookSun) {
         if (az.jet) az.jet.visible = false;
         az.oceanSys.setJetWash(0, 0, 0, -1, 0, 0, 0);
@@ -201,6 +203,21 @@ try {
       cam.updateMatrixWorld(true);
       u.uCam.value.copy(cam.position);
       az.atmo.update(1 / 60, 0, false);
+      if (s.weather === 'THUNDERSTORM' && az.scene?.fog) {
+        az.scene.fog.color.setHex(0x636e77);
+        az.scene.fog.density = 0.00095;
+        u.uFog.value.copy(az.scene.fog.color);
+        u.uFogD.value = 0.00095;
+        u.uSky.value.set(0.28, 0.33, 0.38);
+        u.uSunColor.value.set(0.48, 0.52, 0.56);
+        if (s.mode === 'carrier') {
+          az.renderer.toneMappingExposure = 1.12;
+          az.scene.traverse(o => {
+            if (o.isHemisphereLight) o.intensity = Math.max(o.intensity, 1.85);
+            if (o.isDirectionalLight) o.intensity = Math.max(o.intensity, 2.65);
+          });
+        }
+      }
       if (az.combatSys && az.combatSys.fillWakeShips) {
         u.uShipN.value = az.combatSys.fillWakeShips(u.uShipA.value, u.uShipB.value);
       }

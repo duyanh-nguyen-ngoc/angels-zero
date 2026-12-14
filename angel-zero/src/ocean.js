@@ -265,8 +265,8 @@ export function createOcean(THREE, env) {
   };
   void aniso;
   const NW = waves.length;
-  const macroVert = MACRO_SWELLS.map(s => `off.y += ${(s.A * 0.65).toFixed(3)} * sw * (1.0 - smoothstep(${(s.L * 0.18).toFixed(1)}, ${(s.L * 0.5).toFixed(1)}, aFoot)) * sin(${(TAU / s.L).toFixed(7)} * dot(vec2(${s.dx.toFixed(5)}, ${s.dz.toFixed(5)}), wp.xz) - ${dispersionOmega(TAU / s.L).toFixed(6)} * tw);`).join('\n            ');
-  const macroFrag = MACRO_SWELLS.map(s => `swell(p, vec2(${s.dx.toFixed(5)}, ${s.dz.toFixed(5)}), ${s.L.toFixed(1)}, ${(s.A * 0.65).toFixed(3)} * sw * specEnv * (1.0 - smoothstep(${(s.fadeFar * 0.35).toFixed(0)}.0, ${s.fadeFar.toFixed(0)}.0, dist)), tw, foot, dPdx, dPdz, hgt);`).join('\n        ');
+  const macroVert = MACRO_SWELLS.map(s => `off.y += ${(s.A * 0.95).toFixed(3)} * sw * (1.0 - smoothstep(${(s.L * 0.18).toFixed(1)}, ${(s.L * 0.5).toFixed(1)}, aFoot)) * sin(${(TAU / s.L).toFixed(7)} * dot(vec2(${s.dx.toFixed(5)}, ${s.dz.toFixed(5)}), wp.xz) - ${dispersionOmega(TAU / s.L).toFixed(6)} * tw);`).join('\n            ');
+  const macroFrag = MACRO_SWELLS.map(s => `swell(p, vec2(${s.dx.toFixed(5)}, ${s.dz.toFixed(5)}), ${s.L.toFixed(1)}, ${(s.A * 0.95).toFixed(3)} * sw * specEnv * (1.0 - smoothstep(${(s.fadeFar * 0.35).toFixed(0)}.0, ${s.fadeFar.toFixed(0)}.0, dist)), tw, foot, dPdx, dPdz, hgt);`).join('\n        ');
   const ocean = new THREE.Mesh(buildRadialOceanGeo(96, 128), new THREE.ShaderMaterial({
     uniforms: oceanUniforms,
     vertexShader: `
@@ -287,7 +287,7 @@ export function createOcean(THREE, env) {
         float dispY = 0.0;
         if (uDispK > 0.001) {
           float dist = length(uCam.xz - wp.xz);
-          float distDamp = 1.0 - smoothstep(1800.0, 5200.0, dist);
+          float distDamp = 1.0 - smoothstep(2800.0, 7200.0, dist);
           if (distDamp > 0.001) {
             vec2 tuv = (wp.xz - uTerr.xy) / uTerr.z + 0.5;
             float dm = 200.0;
@@ -301,17 +301,24 @@ export function createOcean(THREE, env) {
               vec4 w = uWaveDir[i]; float L = uWaveQ[i].y;
               float vFade = 1.0 - smoothstep(L * 0.18, L * 0.5, aFoot);
               if (vFade <= 0.0) continue;
-              float A = w.w * vFade * uAmp * 2.55, QA = min(uWaveQ[i].x * vFade * uSteep * 1.40, 0.39 / w.z);
+              float A = w.w * vFade * uAmp * 1.45, QA = min(uWaveQ[i].x * vFade * uSteep * 1.10, 0.18 / w.z);
               float th = w.z * dot(w.xy, q) + uWavePhase[i];
               float s = sin(th), c = cos(th);
               off.x += QA * w.x * c; off.y += A * s; off.z += QA * w.y * c;
             }
             float tw = uTime * (1.0 + 0.9 * uChop);
-            float sw = (1.0 + 0.8 * uChop) * uSwell * uPresetSwell;
+            float sw = (0.55 + 3.80 * uChop * uChop) * uSwell * uPresetSwell;
             vec2 sDrift = uWindDir * tw * 3.8;
             float spV0 = texture2D(uSpectral, (wp.xz - sDrift * 1.1) / 340.0).r - 0.5;
             float spV1 = texture2D(uSpectral, vec2(wp.x * 0.86 - wp.z * 0.51, wp.x * 0.51 + wp.z * 0.86 - dot(sDrift, vec2(0.51, 0.86))) / 115.0).r - 0.5;
-            off.y += (spV0 * 3.80 * (1.0 - smoothstep(48.0, 170.0, aFoot)) + spV1 * 2.65 * (1.0 - smoothstep(16.0, 60.0, aFoot))) * sw;
+            off.y += (spV0 * 1.60 * (1.0 - smoothstep(80.0, 260.0, aFoot)) + spV1 * 1.10 * (1.0 - smoothstep(24.0, 90.0, aFoot))) * sw;
+            float stormPeak = smoothstep(0.25, 1.0, uChop);
+            if (stormPeak > 0.001) {
+              float w1 = sin(0.024 * (wp.x * 0.82 + wp.z * 0.57) - tw * 0.45);
+              float w2 = sin(0.017 * (wp.x * 0.55 - wp.z * 0.83) - tw * 0.36 + 1.1);
+              float ridge = w1 * 5.8 + w2 * 3.2;
+              off.y += ridge * stormPeak * (1.0 - smoothstep(180.0, 620.0, aFoot));
+            }
             ${macroVert}
             for (int i = 0; i < 4; i++) {
               float age = uRipple[i].z, str = uRipple[i].w;
@@ -346,9 +353,9 @@ export function createOcean(THREE, env) {
                   float armX = 1.2 + max(0.0, a) * 0.35;
                   float w = 1.3 + max(0.0, a) * 0.035;
                   float q1 = (d - armX) / w;
-                  float bow = exp(-((a - 1.5) * (a - 1.5)) / 18.0) * exp(-(d * d) / 12.0) * 1.1;
+                  float bow = exp(-((a + 0.6) * (a + 0.6)) / 9.0) * exp(-(d * d) / 14.0) * (1.5 + 4.8 * uChop * uChop);
                   float arm = exp(-q1 * q1) * exp(-max(0.0, a) / 90.0) * smoothstep(-2.0, 5.0, a) * 0.72;
-                  off.y += (bow + arm) * smoothstep(0.8, 6.0, uShipB[i].y) * (0.4 + 0.12 * sc);
+                  off.y += (bow + arm) * smoothstep(0.8, 6.0, uShipB[i].y) * (0.4 + 0.12 * sc) * (1.0 + 0.85 * uChop * uChop);
                 }
               }
             }
@@ -425,8 +432,9 @@ export function createOcean(THREE, env) {
         float q3 = d / (ww * 1.6 + 2.0);
         float slick = exp(-q3 * q3) * exp(-max(as_, 0.0) / 260.0) * smoothstep(-6.0, 1.0, as_);
         float inWedge = smoothstep(armX + w * 2.0, armX - w, d) * smoothstep(0.0, 10.0, a);
+        float bowSpray = exp(-((a + 0.6) * (a + 0.6)) / 12.0) * exp(-(d * d) / 18.0) * 1.65;
         float kh = inWedge * exp(-a / 90.0) * 0.12;
-        return vec4(max(arm, armS), wash, slick, kh) * smoothstep(0.8, 6.0, B.y);
+        return vec4(max(max(arm, armS), bowSpray), wash, slick, kh) * smoothstep(0.8, 6.0, B.y);
       }
       void main() {
         #include <logdepthbuf_fragment>
@@ -438,7 +446,8 @@ export function createOcean(THREE, env) {
         float foot = 2.0 * max(fw2.x + fw2.y, 1e-3);                   // pixel footprint (m)
         vec3 dPdx, dPdz; float hgt;
         gerstner(q, foot, dPdx, dPdz, hgt);
-        float sw = (1.0 + 0.8 * uChop) * uSwell * uPresetSwell;
+        float sw = (0.55 + 3.80 * uChop * uChop) * uSwell * uPresetSwell;
+        float stormK = smoothstep(0.16, 0.92, uChop);
         // 3-cascade 80-component spectral wave field (340 m, 115 m, 38 m) breaking up pure sine stripes.
         vec2 sDrift = uWindDir * tw * 3.8;
         vec2 sUv0 = (p - sDrift * 1.1) / 340.0;
@@ -452,14 +461,25 @@ export function createOcean(THREE, env) {
         float sf2 = 1.0 - smoothstep(5.0, 20.0, foot);
         float specEnv = 0.42 + 0.88 * sp0.r;
         ${macroFrag}
+        float stormPeak = smoothstep(0.25, 1.0, uChop);
+        if (stormPeak > 0.001) {
+          float fPeak = 1.0 - smoothstep(180.0, 620.0, foot);
+          float ph1 = 0.024 * (p.x * 0.82 + p.y * 0.57) - tw * 0.45;
+          float ph2 = 0.017 * (p.x * 0.55 - p.y * 0.83) - tw * 0.36 + 1.1;
+          float dh1 = 5.8 * cos(ph1) * 0.024 * stormPeak * fPeak;
+          float dh2 = 3.2 * cos(ph2) * 0.017 * stormPeak * fPeak;
+          hgt += (sin(ph1) * 5.8 + sin(ph2) * 3.2) * stormPeak * fPeak * 0.55;
+          dPdx.y += dh1 * 0.82 + dh2 * 0.55;
+          dPdz.y += dh1 * 0.57 - dh2 * 0.83;
+        }
         hgt += ((sp0.r - 0.5) * 1.85 * sf0 + (sp1.r - 0.5) * 0.95 * sf1 + (sp2.r - 0.5) * 0.35 * sf2) * sw;
         vec2 spSl0 = (sp0.gb - 0.5) * 0.62 * sf0;
         vec2 spSl1r = (sp1.gb - 0.5) * 0.50 * sf1;
         vec2 spSl1 = vec2(spSl1r.x * 0.86 + spSl1r.y * 0.51, -spSl1r.x * 0.51 + spSl1r.y * 0.86);
         vec2 spSl2r = (sp2.gb - 0.5) * 0.36 * sf2;
         vec2 spSl2 = vec2(spSl2r.x * 0.64 - spSl2r.y * 0.77, spSl2r.x * 0.77 + spSl2r.y * 0.64);
-        vec2 specSlope = (spSl0 + spSl1 + spSl2) * sw;
-        float specCrest = clamp(((sp1.a - 0.48) * 1.45 * sf1 + (sp2.a - 0.46) * 1.15 * sf2) * (0.55 + 0.75 * uChop), 0.0, 1.0);
+        vec2 specSlope = (spSl0 + spSl1 + spSl2) * sw * 1.85;
+        float specCrest = clamp(((sp1.a - 0.52) * 1.35 * sf1 + (sp2.a - 0.50) * 1.10 * sf2) * (0.05 + 1.05 * stormK), 0.0, 1.0);
         vec3 Ng = normalize(cross(dPdz, dPdx));
         float J = dPdx.x * dPdz.z - dPdx.z * dPdz.x;                    // Jacobian: < 1 where crests bunch
 
@@ -522,10 +542,10 @@ export function createOcean(THREE, env) {
         }
         vec2 dA = texture2D(uDetail, q / 19.0 + uDetOffA).xy * 2.0 - 1.0;
         vec2 dB = texture2D(uDetail, vec2(q.y, -q.x) / 7.3 + uDetOffB).xy * 2.0 - 1.0;
-        float dStr = (0.4 * exp(-dist / 500.0) + 0.08) * (1.0 + 0.8 * uChop) * (1.0 - 0.6 * wk.b);
+        float dStr = (0.55 * exp(-dist / 500.0) + 0.12) * (1.0 + 1.8 * uChop) * (1.0 - 0.6 * wk.b);
         vec2 dn = (dA * 0.65 + vec2(-dB.y, dB.x) * 0.45) * dStr;
-        float rough = 1.0 + 1.5 * uChop;
-        vec2 slope = nB.xy * 0.055 + (n1.xy + n2.xy) * 0.11 * midK * rough * (0.55 + 0.45 * (1.0 - nearK)) + specSlope * 1.45;
+        float rough = 1.0 + 2.6 * uChop;
+        vec2 slope = nB.xy * 0.055 + (n1.xy + n2.xy) * 0.14 * midK * rough * (0.65 + 0.35 * max(1.0 - nearK, stormK)) + specSlope * 1.45;
         vec3 N = normalize(Ng + vec3(-slope.x + dn.x - kg.x * 0.9, 0.0, -slope.y + dn.y - kg.y * 0.9));
         vec3 V = normalize(uCam - vWorldPos);
         vec3 L = normalize(uSun);
@@ -549,21 +569,25 @@ export function createOcean(THREE, env) {
         float cShad = mix(1.0, mix(0.38, 1.0, cMask), uCloudShadowK * (1.0 - smoothstep(18000.0, 44000.0, dist)));
         float face = clamp(1.0 - N.y, 0.0, 1.0);
         float waveLit = smoothstep(-0.45, 0.95, mix(hgt, vWaveH, 0.45));
-        float slopeSun = clamp(NdL * 1.35 - 0.15, 0.0, 1.0);
-        vec3 troughCol = uDeep * 2.1 + vec3(0.012, 0.065, 0.145);
-        vec3 crestCol = uDeep * 2.8 + vec3(0.032, 0.165, 0.275);
-        vec3 deepC = mix(troughCol, crestCol, clamp(waveLit * 0.65 + slopeSun * 0.45, 0.0, 1.0)) * (0.72 + 0.42 * NdV);
+        float slopeSun = clamp(NdL * 1.55 - 0.22, 0.0, 1.0);
+        vec3 calmTrough = uDeep * 0.14 + vec3(0.001, 0.003, 0.010);
+        vec3 calmCrest = uDeep * 0.55 + vec3(0.006, 0.025, 0.055);
+        vec3 troughCol = mix(calmTrough, vec3(0.010, 0.028, 0.032), stormK);
+        vec3 crestCol = mix(calmCrest, vec3(0.032, 0.068, 0.068), stormK);
+        vec3 deepC = mix(troughCol, crestCol, clamp(waveLit * 0.55 + slopeSun * 0.55, 0.0, 1.0)) * (0.68 + 0.48 * NdV);
         deepC *= cShad * mix(0.42, 1.0, smoothstep(0.04, 0.24, L.y));
         vec2 lh = normalize(L.xz + vec2(1e-5));
         float toward = pow(max(dot(-V.xz / max(length(V.xz), 1e-4), lh), 0.0), 2.4);
         float sharpCrest = smoothstep(0.45, 1.35, mix(hgt, vWaveH, 0.45) - (sp0.r - 0.5) * 1.6);
         float hk = smoothstep(0.15, 1.25, mix(hgt, vWaveH, 0.55));
         float sssK = (0.15 + 0.85 * toward) * pow(sharpCrest, 2.2) * (0.15 + pow(face, 1.45) * 6.5) * smoothstep(0.04, 0.22, L.y);
-        deepC += vec3(0.01, 0.54, 0.50) * sssK * (0.35 + 0.65 * NdL + toward * 0.4) * 1.15 * cShad;
-        deepC += vec3(0.03, 0.50, 0.52) * 0.42 * wk.g;                 // aerated wake water is lighter
-        float shelfK = exp(-dm * 0.058) * (1.0 - smoothstep(34.0, 56.0, dm));
-        float shoalTurq = exp(-dm * 0.145) * clamp(0.45 + 0.75 * shoalMask, 0.0, 1.0);
-        float seabedVis = exp(-dm * 0.34) * (1.0 - smoothstep(6.0, 12.0, dm));
+        vec3 sssCol = mix(vec3(0.005, 0.05, 0.10), vec3(0.010, 0.024, 0.026), stormK);
+        deepC += sssCol * sssK * (0.35 + 0.65 * NdL + toward * 0.4) * (1.05 + 0.20 * stormK) * cShad;
+        deepC += mix(vec3(0.03, 0.50, 0.52), vec3(0.10, 0.14, 0.16), stormK * 0.85) * 0.42 * wk.g * (1.0 - stormK * 0.45); // aerated wake water is lighter
+        float coastFade = 1.0 - stormK;
+        float shelfK = exp(-dm * 0.14) * (1.0 - smoothstep(22.0, 38.0, dm)) * coastFade;
+        float shoalTurq = exp(-dm * 0.22) * clamp(0.35 + 0.65 * shoalMask, 0.0, 1.0) * coastFade;
+        float seabedVis = exp(-dm * 0.36) * (1.0 - smoothstep(6.0, 12.0, dm)) * coastFade;
         vec3 turquoiseC = mix(uShallow, vec3(0.08, 0.58, 0.56), clamp(shoalMask * 0.72 + n2.y * 0.14, 0.0, 1.0));
         float caustic = 0.88 + 0.24 * smoothstep(0.12, 0.86, dA.x * 0.55 + n2.y * 0.45 + 0.5) * nearK;
         vec3 sandyBed = vec3(0.50, 0.45, 0.31) * (0.90 + 0.18 * n2.x) * caustic;
@@ -576,7 +600,7 @@ export function createOcean(THREE, env) {
         float surfLace = texture2D(uDetail, q / 6.5 + uFoamOff).b;
         float surf = shore * smoothstep(0.28, 0.86, bands) * (0.35 + 0.65 * surfLace) * (0.45 + 0.55 * foamPatch) + (1.0 - smoothstep(0.0, 1.45, dm)) * 0.95;
         surf *= 0.74 + 0.26 * sin(uTime * 0.95 + (p.x + p.y) * 0.004);
-        float caps = (0.14 + 0.86 * uChop) * smoothstep(0.76 - 0.08 * uChop, 1.04, n2.x * 0.5 + 0.5 + n1.x * 0.36) * (1.0 - shore) * 0.34 * midK * (1.0 - nearK * 0.6);
+        float caps = stormK * smoothstep(0.76 - 0.12 * uChop, 1.02, n2.x * 0.5 + 0.5 + n1.x * 0.36) * (1.0 - shore) * 0.42 * midK * (1.0 - nearK * 0.5);
         body = (body + vec3(0.78, 0.83, 0.86) * surf * 0.62 + vec3(0.74, 0.78, 0.82) * caps) * uLevel;
 
         // Reflection: clamped above the horizon, deep sky gradient + projected cumulus cloud reflections
@@ -605,58 +629,65 @@ export function createOcean(THREE, env) {
             }
           }
         }
-        float fres = (0.06 + 0.94 * pow(1.0 - NdV, 4.2)) * (1.0 - 0.34 * clamp(shoalTurq + seabedVis * 0.5, 0.0, 1.0));
+        float fres = (0.08 + 0.92 * pow(1.0 - NdV, 3.8)) * (1.0 - 0.34 * clamp(shoalTurq + seabedVis * 0.5, 0.0, 1.0));
         float nearObjRefl = reflAlpha * smoothstep(140.0, 25.0, dist) * 0.26;
-        float maxRefl = mix(0.26, 0.38, smoothstep(0.05, 0.25, L.y));
-        float reflMix = clamp(fres * 0.46 + nearObjRefl, 0.0, mix(maxRefl, 0.62, smoothstep(5000.0, 24000.0, dist)));
+        float maxRefl = mix(0.26, 0.48, smoothstep(0.05, 0.25, L.y));
+        float reflMix = clamp(fres * 0.52 + nearObjRefl, 0.0, mix(maxRefl, 0.68, smoothstep(5000.0, 24000.0, dist))) * mix(1.0, 0.25, stormK);
+        float reflLum = dot(refl, vec3(0.299, 0.587, 0.114));
+        refl = mix(refl, vec3(reflLum) * 0.92 + vec3(0.03, 0.05, 0.06) * uLevel, stormK * 0.82);
         vec3 col = mix(body, refl * 0.94, reflMix);
 
         // Distance-filtered GGX sun specular + close-range capillary diamond glints.
         vec3 H = normalize(L + V);
         float NdH = max(dot(N, H), 0.0);
         float widen = smoothstep(400.0, 18000.0, dist);
-        float ggxAlpha = clamp(0.015 + 0.048 * uChop + widen * 0.14, 0.015, 0.32);
+        float ggxAlpha = clamp(0.032 + 0.145 * uChop + widen * 0.14, 0.032, 0.38);
         float a2 = ggxAlpha * ggxAlpha;
         float denom = NdH * NdH * (a2 - 1.0) + 1.0;
         float ggxD = a2 / (3.14159 * denom * denom + 1e-5);
         float rl = max(dot(R, L), 0.0);
-        float sheen = ggxD * 0.22 + pow(rl, 30.0) * 0.04;
+        float sheen = (ggxD * 0.45 + pow(rl, 16.0) * 0.25) * mix(3.2, 0.28, stormK);
         vec2 spA = texture2D(uDetail, q / 4.1 + uDetOffB * 2.3).xy * 2.0 - 1.0;
         vec2 spB = texture2D(uDetail, vec2(q.y, -q.x) / 2.4 - uDetOffA * 3.1).xy * 2.0 - 1.0;
         vec3 Ns = normalize(N + vec3((spA.x - spB.y) * 0.28, 0.0, (spA.y + spB.x) * 0.28) * (1.0 - widen));
         float rls = max(dot(reflect(-V, Ns), L), 0.0);
-        float diamond = (pow(rls, 380.0) * 11.0 + smoothstep(0.985, 0.998, rls) * 32.0) * (1.0 - smoothstep(450.0, 9500.0, dist)) * (0.65 + 0.55 * hk);
+        float diamond = (pow(rls, 380.0) * 11.0 + smoothstep(0.985, 0.998, rls) * 32.0) * (1.0 - smoothstep(450.0, 9500.0, dist)) * (0.65 + 0.55 * hk) * (1.0 - stormK * 0.96);
         float sunShadowK = mix(0.24, 1.0, mix(1.0, cMask, uCloudShadowK));
         vec3 spec = uSunColor * (sheen + diamond) * sunShadowK * clamp(uGlitter, 0.0, 1.3) * step(0.0, L.y) * mix(1.0, 0.45, wk.g);
 
-        // Foam: strictly crest/wake-gated Jacobian + elongated crest ridges + rippling carrier/jet wakes.
+        // Foam: strictly storm/wake-gated Jacobian + elongated crest ridges + spindrift spray.
         vec2 wperp = vec2(-uWindDir.y, uWindDir.x);
         float along = dot(q, uWindDir), across = dot(q, wperp);
         float waveGrp = smoothstep(0.32, 0.76, texture2D(uN1, p * 0.00043 + vec2(0.17, 0.41)).r * 0.6 + texture2D(uN2, p * 0.00113 + vec2(0.53, 0.19)).g * 0.4);
-        float crestFoam = max(smoothstep(0.80, 0.38, J) * smoothstep(0.06, 0.68, mix(hgt, vWaveH, 0.5) + 0.28), specCrest * smoothstep(0.22, 0.85, hk)) * (0.20 + 0.90 * waveGrp) * (0.50 + 0.70 * uChop);
-        vec4 ft = texture2D(uDetail, q / 9.0 + uFoamOff);
-        vec4 ft2 = texture2D(uDetail, q / 4.2 + uFoamOff2);
+        float crestFoam = max(smoothstep(0.68, 0.24, J) * smoothstep(0.48, 0.88, mix(hgt, vWaveH, 0.55)) * smoothstep(0.25, 0.68, N.y), specCrest * smoothstep(0.38, 0.88, hk)) * (0.35 + 0.90 * waveGrp) * stormK * 2.25;
+        vec2 qf = q + vec2(vWaveH * 0.45, -vWaveH * 0.35);
+        vec4 ft = texture2D(uDetail, qf / 6.5 + uFoamOff);
+        vec4 ft2 = texture2D(uDetail, qf / 2.2 + uFoamOff2);
         float crestRidge = texture2D(uDetail, vec2(along / 18.0, across / 6.5) + uFoamOff2).b;
         float pattern = ft.b * 0.42 + ft2.b * 0.28 + crestRidge * 0.30;
-        float wakeLace = max(wk.r * 0.85 * smoothstep(0.18, 0.85, pattern * 0.78 + wk.r * 0.45), wk.g * 0.88 * (0.32 + 0.68 * (ft.a * 0.5 + pattern * 0.5)));
-        float mask = clamp(max(crestFoam * 1.15, wakeLace), 0.0, 1.0);
-        float foam = smoothstep(0.14, 0.48, mask) * smoothstep(0.64 - mask * 0.50, 1.02 - mask * 0.50, pattern * 0.96 + mask * 0.42) * (1.0 - smoothstep(180.0, 3200.0, dist));
+        float wakeChurn = mix(1.0, 0.55 + 0.75 * pattern, stormK);
+        float wakeLace = max(wk.r * 0.90 * wakeChurn * smoothstep(0.16, 0.82, pattern * 0.78 + wk.r * 0.45), wk.g * 0.92 * wakeChurn * (0.32 + 0.68 * (ft.a * 0.5 + pattern * 0.5)));
+        float mask = clamp(max(crestFoam * 1.18, wakeLace), 0.0, 1.0);
+        float ft3 = texture2D(uDetail, qf * 1.4 + uFoamOff2).b;
+        float lace = smoothstep(0.46, 0.86, ft2.b * 0.45 + ft3 * 0.55) * smoothstep(0.28, 0.72, ft.a);
+        float foam = smoothstep(0.30, 0.76, mask) * lace * (1.0 - smoothstep(220.0, 3600.0, dist));
         // Wind-advected lacy foam filaments stretched along uWindDir, strictly trailing breaking crests & wakes.
-        float streak = smoothstep(0.36, 0.84, texture2D(uDetail, vec2(along / 42.0, across / 6.5) + uFoamOff).b)
-          * smoothstep(0.30, 0.80, texture2D(uDetail, vec2(along / 120.0, across / 20.0) + uFoamOff2).a);
-        float langmuir = streak * (0.42 + 0.58 * uChop) * (1.0 - smoothstep(240.0, 3800.0, dist)) * smoothstep(0.14, 0.52, crestFoam * 1.35 + wk.g) * (0.25 + 0.75 * waveGrp);
-        foam = clamp(max(max(foam, langmuir * 0.95), wakeLace * 0.85), 0.0, 1.0);
-        float aer = clamp(wk.g * 1.20 + wk.r * 0.60 + crestFoam * 0.35, 0.0, 1.0) * smoothstep(0.0, 0.7, ft.a + 0.25);
-        col = mix(col, vec3(0.02, 0.50, 0.52) * 0.98 * uLevel + refl * 0.06, aer * 0.58);
-        vec3 foamLit = vec3(1.14, 1.18, 1.22) * uLevel * (0.76 + 0.24 * NdL) * (0.84 + 0.16 * pattern) * mix(0.75, 1.0, cMask);
+        float streak = smoothstep(0.30, 0.74, texture2D(uDetail, vec2(along / 28.0, (across + ft.b * 3.5 + dA.x * 2.0) / 3.2) + uFoamOff).b)
+          * smoothstep(0.24, 0.72, texture2D(uDetail, vec2(along / 90.0, (across + ft2.b * 4.5) / 10.0) + uFoamOff2).a);
+        float langmuir = streak * stormK * (1.0 - smoothstep(260.0, 4200.0, dist)) * smoothstep(0.22, 0.55, crestFoam * 1.35 + wk.g) * (0.35 + 0.75 * waveGrp);
+        foam = clamp(max(max(foam, langmuir * 1.85), wakeLace * 0.90), 0.0, 1.0);
+        float aer = clamp(wk.g * 1.15 + wk.r * 0.55, 0.0, 1.0) * smoothstep(0.0, 0.7, ft.a + 0.25);
+        vec3 aerCol = mix(vec3(0.02, 0.40, 0.38), vec3(0.14, 0.19, 0.21), stormK * 0.85);
+        col = mix(col, aerCol * 0.92 * uLevel + refl * 0.06, aer * 0.48);
+        vec3 foamLit = vec3(1.12, 1.16, 1.20) * uLevel * (0.76 + 0.24 * NdL) * (0.84 + 0.16 * pattern) * mix(0.75, 1.0, cMask);
         col = mix(col, foamLit, foam);
         col += spec * (1.0 - foam);
 
-        // Dissolve into directional Mie aerial perspective (delayed past 7.5 km so close/mid swells stay rich).
+        // Dissolve into directional Mie aerial perspective (close storm mist vs clear distant horizon).
         float sunAlign = max(dot(-V, L), 0.0);
-        vec3 oceanFog = uFog + uMieCol * (pow(sunAlign, 8.0) * 0.08 + pow(sunAlign, 28.0) * 0.12) * uMieK * smoothstep(5000.0, 22000.0, dist);
-        float fogDist = max(0.0, dist - 7500.0);
-        float fogK = (1.0 - exp(-uFogD * uFogD * fogDist * fogDist)) * 0.80;
+        vec3 oceanFog = uFog + uMieCol * (pow(sunAlign, 8.0) * 0.08 + pow(sunAlign, 28.0) * 0.12) * uMieK * smoothstep(5000.0, 22000.0, dist) * (1.0 - stormK * 0.85);
+        float fogDist = max(0.0, dist - mix(7500.0, 40.0, stormK));
+        float fogK = (1.0 - exp(-uFogD * uFogD * fogDist * fogDist)) * mix(0.80, 0.98, stormK);
         col = mix(col, oceanFog, max(fogK, smoothstep(uFade.x, uFade.y, dist)));
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
@@ -665,6 +696,58 @@ export function createOcean(THREE, env) {
   }));
   ocean.frustumCulled = false;
   scene.add(ocean);
+
+  // Vertical 3D storm bow-slam spray plume (Y-axis camera-facing billboard at the lead ship's bow).
+  const plumeGeo = new THREE.PlaneGeometry(46, 44);
+  plumeGeo.translate(0, 20, 0);
+  const bowPlume = new THREE.Mesh(plumeGeo, new THREE.ShaderMaterial({
+    uniforms: oceanUniforms,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    vertexShader: `
+      #include <common>
+      #include <logdepthbuf_pars_vertex>
+      varying vec2 vUv; varying vec3 vWorldPos;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+        #include <logdepthbuf_vertex>
+      }`,
+    fragmentShader: `
+      #include <logdepthbuf_pars_fragment>
+      varying vec2 vUv; varying vec3 vWorldPos;
+      uniform sampler2D uDetail; uniform sampler2D uN2;
+      uniform float uTime; uniform float uChop; uniform float uLevel;
+      uniform vec3 uSky; uniform vec3 uSunColor; uniform vec3 uFog; uniform float uFogD; uniform vec3 uCam;
+      void main() {
+        #include <logdepthbuf_fragment>
+        float stormK = smoothstep(0.28, 0.95, uChop);
+        float dx = abs(vUv.x - 0.5) * 2.0;
+        float taperX = dx / max(0.30, 1.0 - vUv.y * 0.62);
+        float dy = max(0.0, vUv.y - 0.14) / 0.86;
+        float plumeEnv = exp(-(taperX * taperX * 1.45 + dy * dy * 1.25)) * smoothstep(0.0, 0.08, vUv.y) * smoothstep(1.0, 0.45, taperX) * smoothstep(1.0, 0.72, vUv.y);
+        vec2 uvA = vec2(vUv.x * 2.4, vUv.y * 1.8 - uTime * 0.95);
+        vec2 uvB = vec2(vUv.x * 4.8 + 0.31, vUv.y * 3.4 - uTime * 1.35);
+        float fbmA = texture2D(uDetail, uvA).a;
+        float fbmB = texture2D(uDetail, uvB).a;
+        float spray = smoothstep(0.24, 0.74, fbmA * 0.65 + fbmB * 0.35);
+        float dist = length(uCam - vWorldPos);
+        float alpha = clamp(plumeEnv * mix(0.35, 1.0, spray) * stormK * 1.30 * smoothstep(25.0, 65.0, dist), 0.0, 0.96);
+        if (alpha < 0.02) discard;
+        vec3 sprayCol = mix(vec3(0.76, 0.80, 0.84), vec3(1.0, 1.0, 1.0), 0.35 + 0.65 * vUv.y) * (0.90 + 0.18 * spray) * 1.15 * uLevel;
+        float fogK = (1.0 - exp(-uFogD * uFogD * dist * dist)) * 0.75;
+        vec3 col = mix(sprayCol, uFog, fogK);
+        gl_FragColor = vec4(col, alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  }));
+  bowPlume.frustumCulled = false;
+  bowPlume.visible = false;
+  scene.add(bowPlume);
 
   // ---- per-frame: snap, wrapped phases, scroll offsets (zero allocation) ----
   const fract = v => v - Math.floor(v);
@@ -702,7 +785,7 @@ export function createOcean(THREE, env) {
       ph %= TAU; if (ph < 0) ph += TAU;
       wavePhase[i] = ph;
     }
-    const amp = U.uSwell.value * U.uPresetSwell.value * (1.35 + 1.65 * chop);
+    const amp = U.uSwell.value * U.uPresetSwell.value * (0.55 + 2.85 * Math.pow(chop, 1.15));
     U.uAmp.value = amp;
     U.uSteep.value = Math.min(amp * 1.15, 0.96 / SUM_Q);
     const wx = Math.sin(windAngle), wz = Math.cos(windAngle);
@@ -719,6 +802,15 @@ export function createOcean(THREE, env) {
     U.uDetOffB.value.set(fract(oz / 7.3 + waveT * 0.043), fract(-ox / 7.3 - waveT * 0.017));
     U.uFoamOff.value.set(fract(ox / 9 + waveT * 0.004), fract(oz / 9 + waveT * 0.003));
     U.uFoamOff2.value.set(fract(ox / 3.3 - waveT * 0.009), fract(oz / 3.3 + waveT * 0.006));
+    if (U.uShipN.value > 0 && chop > 0.28 && U.uShipB.value[0].y > 0.8) {
+      const sA = U.uShipA.value[0], sB = U.uShipB.value[0];
+      bowPlume.position.set(sA.x + sA.z * (sB.x * 0.555), 2, sA.y + sA.w * (sB.x * 0.555));
+      bowPlume.rotation.y = Math.atan2(_cw.x - bowPlume.position.x, _cw.z - bowPlume.position.z);
+      bowPlume.scale.setScalar(Math.max(0.85, sB.x / 280) * (0.7 + 0.45 * Math.min(1, chop)));
+      bowPlume.visible = true;
+    } else {
+      bowPlume.visible = false;
+    }
   }
 
   // ---- half-res planar reflection (layer REFLECT_LAYER, clipped at y > -0.05) ----
@@ -782,7 +874,7 @@ export function createOcean(THREE, env) {
   const SW3_X = MACRO_SWELLS[2].dx, SW3_Z = MACRO_SWELLS[2].dz, SW3_K = TAU / MACRO_SWELLS[2].L, SW3_W = dispersionOmega(SW3_K);
   function waveHeight(x, z) {
     const ox = ocean.position.x, oz = ocean.position.z, a = oceanUniforms.uAmp.value, st = oceanUniforms.uSteep.value;
-    const sw = (1 + 0.8 * oceanUniforms.uChop.value) * oceanUniforms.uSwell.value * oceanUniforms.uPresetSwell.value;
+    const sw = (0.55 + 3.80 * oceanUniforms.uChop.value * oceanUniforms.uChop.value) * oceanUniforms.uSwell.value * oceanUniforms.uPresetSwell.value;
     const qx0 = x - ox, qz0 = z - oz;
     let px = qx0, pz = qz0;
     for (let it = 0; it < 4; it++) {
@@ -829,6 +921,8 @@ export function createOcean(THREE, env) {
       if (oceanUniforms.uSpectral.value) oceanUniforms.uSpectral.value.dispose();
       ocean.geometry.dispose();
       ocean.material.dispose();
+      bowPlume.geometry.dispose();
+      bowPlume.material.dispose();
       if (reflRT) reflRT.dispose();
     },
     setReflection(on, scale) { reflEnabled = !!on; if (scale) reflScale = scale; if (!reflEnabled) oceanUniforms.uReflOn.value = 0; },
