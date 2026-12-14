@@ -490,6 +490,8 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // Bump the ?v= build tag on every release so CDN edges never mix module versions.
 import { createVFX } from './src/vfx.js?v=57c3d556';
+import { createGfxQuality } from './src/gfx_quality.js';
+import { createPhotoMode } from './src/photo_mode.js';
 import { createAmbient } from './src/ambient.js?v=f4c6f065';
 import { createStormFX } from './src/stormfx.js?v=db3c8e4b';
 import { createWetDeck } from './src/wetdeck.js?v=c2618b70';
@@ -2995,47 +2997,20 @@ function toggleCruise(force) {
     combatSys.say('CRUISE HOLD OFF', 1.4, '#ffbf3f');
   }
 }
-const photo = { on: false, yaw: 0.65, pitch: 0.18, dist: 24, fov: 46, drag: false, prevCam: 'CHASE', prevFov: 60, prevHud: '', snapNext: false };
-const photoBar = document.getElementById('photoBar'), photoFlash = document.getElementById('photoFlash');
-const _phOff = new THREE.Vector3();
-function updatePhotoCam() {
-  const cp = Math.cos(photo.pitch), sp = Math.sin(photo.pitch);
-  _phOff.set(Math.sin(photo.yaw) * cp * photo.dist, sp * photo.dist, Math.cos(photo.yaw) * cp * photo.dist);
-  camera.position.copy(state.position).add(_phOff);
-  if (Math.abs(camera.fov - photo.fov) > 0.05) { camera.fov = photo.fov; camera.updateProjectionMatrix(); }
-  camera.lookAt(state.position);
-  camera.updateMatrixWorld();
-  if (typeof vfx !== 'undefined' && vfx && vfx.syncCamera) vfx.syncCamera();
-  if (typeof oceanUniforms !== 'undefined' && oceanUniforms) oceanUniforms.uCam.value.copy(camera.position);
-}
-function enterPhotoMode() {
-  if (photo.on || appMode !== 'PLAY' || !modelReady) return;
-  freeLook.release();
-  photo.prevCam = camMode; photo.prevFov = camera.fov;
-  const hudEl = document.getElementById('hud');
-  photo.prevHud = hudEl ? hudEl.style.display : '';
-  if (hudEl) hudEl.style.display = 'none';
-  if (camMode === 'COCKPIT' || camMode === 'NOSE') setView('CHASE');
-  photo.on = true; photo.drag = false; photo.snapNext = false;
-  photo.yaw = 0.65; photo.pitch = 0.18; photo.dist = 24; photo.fov = 46;
-  if (photoBar) photoBar.style.display = 'block';
-  updatePhotoCam();
-}
-function exitPhotoMode() {
-  if (!photo.on) return;
-  photo.on = false; photo.drag = false; photo.snapNext = false;
-  if (photoBar) photoBar.style.display = 'none';
-  const hudEl = document.getElementById('hud');
-  if (hudEl) hudEl.style.display = photo.prevHud;
-  camera.fov = photo.prevFov; camera.updateProjectionMatrix();
-  setView(photo.prevCam);
-  lastTime = performance.now();
-}
-function capturePhotoPNG() {
-  if (!photo.on) return;
-  if (photoBar) photoBar.style.display = 'none';
-  photo.snapNext = true;
-}
+/* ---- photo mode: extracted to src/photo_mode.js (Phase 7) ---- */
+const photoSys = createPhotoMode({
+  THREE, camera, state, renderer,
+  setView: v => setView(v), getCamMode: () => camMode,
+  canEnter: () => appMode === 'PLAY' && modelReady,
+  releaseFreeLook: () => freeLook.release(),
+  pokeClock: () => { lastTime = performance.now(); },
+  syncCameraSideEffects: () => { if (typeof vfx !== 'undefined' && vfx && vfx.syncCamera) vfx.syncCamera(); },
+  onOceanCam: () => { if (typeof oceanUniforms !== 'undefined' && oceanUniforms) oceanUniforms.uCam.value.copy(camera.position); },
+});
+const photo = photoSys.photo, enterPhotoMode = photoSys.enterPhotoMode,
+  exitPhotoMode = photoSys.exitPhotoMode, capturePhotoPNG = photoSys.capturePhotoPNG,
+  updatePhotoCam = photoSys.updatePhotoCam;
+
 // WASD flight keyboard: physical codes only (AZERTY safe), preallocated state, no per-frame allocations.
 const kbAxis = { pitch: 0, roll: 0 }, kbHeld = new Set(), KB_RATE = 4.0, KB_BLEND_OUT = 0.35;
 let kbActive = false, kbHold = 0, invertPitch = false;
@@ -3049,28 +3024,16 @@ function throttleDelta(dt) {
   return (up ? 1 : 0) - (down ? 1 : 0) ? ((up ? 1 : 0) - (down ? 1 : 0)) * 0.5 * dt : 0;
 }
 addEventListener('mousemove', e => {
-  if (photo.on) {
-    if (photo.drag || document.pointerLockElement === renderer.domElement) {
-      photo.yaw -= (e.movementX || 0) * 0.0055;
-      photo.pitch = THREE.MathUtils.clamp(photo.pitch + (e.movementY || 0) * 0.0045, -1.25, 1.35);
-    }
-    return;
-  }
+  if (photo.on) { photoSys.handleMouseMove(e); return; }
   if (uiModal || appMode !== 'PLAY') return;
   if (freeLook.onMouseMove(e)) return;
-  // While WASD flies the jet the mouse-aim target stays centred on the nose, so
-  // releasing the keys blends back in without a stick snap.
   if (kbActive) { mouse.nx = 0; mouse.ny = 0; return; }
   mouse.nx = (e.clientX / innerWidth) * 2 - 1;
   mouse.ny = -((e.clientY / innerHeight) * 2 - 1);
 });
-addEventListener('mousedown', e => { if (photo.on && e.button === 0) { photo.drag = true; } });
-addEventListener('mouseup', e => { if (photo.on && e.button === 0) { photo.drag = false; } });
-addEventListener('wheel', e => {
-  if (!photo.on) return;
-  e.preventDefault();
-  photo.dist = THREE.MathUtils.clamp(photo.dist * (1 + Math.sign(e.deltaY) * 0.1), 8, 90);
-}, { passive: false });
+addEventListener('mousedown', e => { photoSys.handleMouseDown(e); });
+addEventListener('mouseup', e => { photoSys.handleMouseUp(e); });
+addEventListener('wheel', e => { photoSys.handleWheel(e); }, { passive: false });
 let fKeyEngine = false;                                // F currently held as the engine fire-bottle / relight switch
 // With Alt held (free look) read letter / digit keys by physical code: Alt can remap e.key
 // (macOS Option), and Alt+D / Alt+F etc. must not reach browser shortcuts mid-dogfight.
@@ -4721,106 +4684,29 @@ let autoLookOn = true;
   setAutoLook(autoLookOn);
   if (hlBtn) hlBtn.addEventListener('click', () => setAutoLook(!autoLookOn));
 }
-// ---- v1.2.11 GRAPHICS: AUTO / HIGH / LOW + adaptive quality (optimize-threejs-games) ----
-//   HIGH  DPR <= 1.5 (1.25 mobile), planar reflections, 32-sample sky rays, distortion.
-//   LOW   DPR 1.0, reflections / sky rays / distortion off.
-//   AUTO  starts at HIGH; a 60-frame rolling frame-time ring (Float32Array, zero allocation)
-//         steps down when avg > 26 ms (render scale 1.0 -> 0.85 -> 0.72, sky rays 32 -> 18,
-//         then planar reflections off) and back up when avg < 15 ms, with cooldowns.
-const GFX_KEY = 'angelsZero_gfx', GFX_MODES = ['AUTO', 'HIGH', 'LOW'];
+// ---- GRAPHICS quality: see src/gfx_quality.js (extracted, Phase 7) ----
 const GFX_MOBILE = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
-const GFX_DPR_CAP = hwTier.dprCap, GFX_SCALES = [1.0, 0.85, 0.72];
-const gfx = { mode: 'AUTO', level: 0, ring: new Float32Array(60), idx: 0, n: 0, sum: 0, cool: 0, steps: 0, scale: 1, dpr: 1 };
-let hasSavedGfx = false;
-try { const sv = localStorage.getItem(GFX_KEY); if (GFX_MODES.includes(sv)) { gfx.mode = sv; hasSavedGfx = true; } } catch (e) { /* ignore */ }
-if (DEBUG && Q.has('gfx') && GFX_MODES.includes(String(Q.get('gfx')).toUpperCase())) gfx.mode = String(Q.get('gfx')).toUpperCase();
-// Software GL / low-memory devices default to LOW; ?gfx=HIGH or a saved preference wins.
-if ((IS_SW_GPU || IS_LOW_MEM) && !hasSavedGfx && String(Q.get('gfx') || '').toUpperCase() !== 'HIGH') gfx.mode = 'LOW';
-// v1.2.66: fresh AUTO profiles start at the hardware tier's ladder rung.
-if (gfx.mode === 'AUTO' && !hasSavedGfx && !Q.has('gfx')) gfx.level = hwTier.startLevel;
+const gfxSys = createGfxQuality({
+  THREE, renderer, nvg, scene, hwTier, oceanSys, vfx,
+  isPlay: () => appMode === 'PLAY',
+  initialMode: String(Q.get('gfx') || '').toUpperCase() && ['AUTO', 'HIGH', 'LOW'].includes(String(Q.get('gfx')).toUpperCase()) ? String(Q.get('gfx')).toUpperCase() : 'AUTO',
+  initialLevel: 0, isLowMem: IS_LOW_MEM,
+  onReflectionAllowed: v => { oceanReflAllowed = v; },
+  log: DEBUG ? (m) => console.log(m) : undefined,
+});
+const gfx = gfxSys.gfx, GFX_MODES = gfxSys.GFX_MODES,
+  applyGfx = gfxSys.applyGfx, setGfxMode = gfxSys.setGfxMode, gfxTick = gfxSys.gfxTick,
+  applyTextureQuality = gfxSys.applyTextureQuality;
+if (gfxSys.hasSavedGfx) { /* mode already restored by module */ }
+else if ((IS_SW_GPU || IS_LOW_MEM) && String(Q.get('gfx') || '').toUpperCase() !== 'HIGH') setGfxMode('LOW');
+if (gfx.mode === 'AUTO' && !gfxSys.hasSavedGfx && !Q.has('gfx')) gfx.level = hwTier.startLevel;
 if (IS_SW_GPU) { const n = document.getElementById('swGpuNotice'); if (n) n.hidden = false; }
-function applyGfx() {
-  const low = gfx.mode === 'LOW', lv = gfx.mode === 'AUTO' ? gfx.level : 0;
-  gfx.scale = low ? 1 : GFX_SCALES[Math.min(lv, 2)];
-  gfx.dpr = (low ? 1 : Math.min(window.devicePixelRatio || 1, GFX_DPR_CAP)) * gfx.scale;
-  if (Math.abs(renderer.getPixelRatio() - gfx.dpr) > 1e-3) { renderer.setPixelRatio(gfx.dpr); renderer.setSize(innerWidth, innerHeight, false); nvg.setSize(); }
-  nvg.setRayQuality(low || lv >= 4 || !hwTier.postEnabled ? 0 : (lv >= 2 ? 18 : hwTier.skyRays));
-  nvg.setDistortion(!low);
-  nvg.setPostEnabled(!low && lv < 4 && hwTier.postEnabled);   // LOW / tier-0 / level 4: bypass the whole EffectComposer chain
-  oceanReflAllowed = !low && lv < 3 && hwTier.reflectScale > 0;
-  oceanSys.setReflection(oceanReflAllowed, Math.min(lv >= 1 ? 0.35 : 0.5, hwTier.reflectScale));
-  oceanSys.setDisplacement(!low);
-  vfx.setCloudQuality(!low);
-  vfx.setCloudSteps(low ? 8 : lv >= 4 ? 8 : lv >= 3 ? 12 : lv >= 2 ? 18 : hwTier.cloudSteps);
-  gfx.cockpit10Hz = gfx.mode === 'AUTO' && lv >= 4;           // level 4: 10 Hz cockpit canvas cadence (cockpitTick)
-  const b = document.getElementById('gfxBtn');
-  if (b) b.textContent = `[ GRAPHICS: ${gfx.mode} ]`;
-}
-function resetGfxRing() { gfx.ring.fill(0); gfx.idx = 0; gfx.n = 0; gfx.sum = 0; }
-function setGfxMode(m) {
-  gfx.mode = GFX_MODES.includes(m) ? m : 'AUTO'; gfx.level = 0; gfx.cool = 90; resetGfxRing();
-  try { localStorage.setItem(GFX_KEY, gfx.mode); } catch (e) { /* ignore */ }
-  applyGfx();
-}
-function gfxTick(realDtSec) {
-  if (gfx.mode !== 'AUTO' || appMode !== 'PLAY' || document.hidden) return;
-  const ms = Math.min(100, realDtSec * 1000), r = gfx.ring;
-  gfx.sum += ms - r[gfx.idx]; r[gfx.idx] = ms; gfx.idx = (gfx.idx + 1) % 60;
-  if (gfx.n < 60) { gfx.n++; return; }
-  if (gfx.cool > 0) { gfx.cool--; return; }
-  const avg = gfx.sum / 60;
-  if (avg > 26 && gfx.level < 4) { gfx.level++; gfx.cool = 120; gfx.steps++; applyGfx(); }
-  else if (avg < 15 && gfx.level > 0) { gfx.level--; gfx.cool = 300; gfx.steps++; applyGfx(); }
-}
 document.getElementById('gfxBtn')?.addEventListener('click', () => setGfxMode(GFX_MODES[(GFX_MODES.indexOf(gfx.mode) + 1) % GFX_MODES.length]));
 applyGfx();
-// Level-4 cockpit cadence (v1.2.66): at AUTO level 4 the cockpit canvas
-// scheduler runs at 10 Hz instead of per frame (accumulator, zero alloc).
-let cockAcc = 0;
-function cockpitTick(dt, now, eye, quat) {
-  if (gfx.cockpit10Hz) {
-    cockAcc += dt;
-    if (cockAcc < 0.1) return;
-    const d = cockAcc; cockAcc = 0;
-    cockpit.update(d, now, eye, quat);
-    return;
-  }
-  cockpit.update(dt, now, eye, quat);
-}
-
-// ---- v1.2.11 hi-res texture sampling (3d-high-resolution-textures) ----
-// Capped anisotropic filtering on every mipmapped scene texture (terrain detail atlas, runway
-// asphalt + markings, carrier deck, liveries, cockpit), data maps forced to NoColorSpace.
-// Runs once per texture (WeakSet), after boot and after each mission scene / carrier mount.
-const MAX_ANISO = Math.min(IS_LOW_MEM ? (gfx.mode === 'LOW' ? 1 : 2) : 8, hwTier.maxAniso, renderer.capabilities.getMaxAnisotropy());
-const _texSeen = new WeakSet(), TEX_DATA_SLOTS = ['normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'bumpMap', 'displacementMap'];
-const TEX_SLOTS = ['map', 'emissiveMap', ...TEX_DATA_SLOTS];
-const texStats = { textures: 0, aniso: 0, colorFix: 0, estMiB: 0 };
-function tuneTexture(t, isData) {
-  if (!t || !t.isTexture || t.isRenderTargetTexture || _texSeen.has(t)) return;
-  _texSeen.add(t);
-  const img = t.image, w = img && (img.width || img.videoWidth), h = img && (img.height || img.videoHeight);
-  if (!w || !h) return;
-  texStats.textures++; texStats.estMiB += w * h * 4 * (t.generateMipmaps !== false ? 1.333 : 1) / 1048576;
-  let dirty = false;
-  if (isData && t.colorSpace !== THREE.NoColorSpace) { t.colorSpace = THREE.NoColorSpace; dirty = true; texStats.colorFix++; }
-  const mip = t.minFilter === THREE.LinearMipmapLinearFilter || t.minFilter === THREE.LinearMipmapNearestFilter;
-  if (mip && t.magFilter !== THREE.NearestFilter && t.anisotropy !== MAX_ANISO) { t.anisotropy = MAX_ANISO; dirty = true; texStats.aniso++; }
-  if (dirty) t.needsUpdate = true;
-}
-function applyTextureQuality() {
-  scene.traverse(o => {
-    const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : null;
-    if (!ms) return;
-    for (const m of ms) {
-      for (const k of TEX_SLOTS) tuneTexture(m[k], TEX_DATA_SLOTS.includes(k));
-      if (m.uniforms) for (const k in m.uniforms) { const v = m.uniforms[k] && m.uniforms[k].value; if (v && v.isTexture) tuneTexture(v, false); }
-    }
-  });
-  if (DEBUG) console.log('[ANGELS_ZERO] textures ' + texStats.textures + ' aniso x' + MAX_ANISO + '=' + texStats.aniso + ' colorFix=' + texStats.colorFix + ' estVRAM=' + texStats.estMiB.toFixed(1) + ' MiB gpuTex=' + renderer.info.memory.textures);
-}
+function cockpitTick(dt, now, eye, quat) { gfxSys.cockpitTick(dt, now, eye, quat, (d, n, e, q) => cockpit.update(d, n, e, q)); }
 // v1.2.66: no setTimeout — applyTextureQuality() runs inside the GLB-load,
 // terrain-pack-ready and carrier-load callbacks (and after each mission load).
+
 const DIFF_FORCED = DEBUG && Q.has('difficulty') && DIFFICULTY_PRESETS[Q.get('difficulty').toUpperCase()] ? Q.get('difficulty').toUpperCase() : null;
 const tele = createTelemetry();                             // one fixed buffer set for the whole session
 let ambient = null;                                     // set after combatSys exists; onSmoke closure reads it later
@@ -6483,17 +6369,7 @@ function animate() {
   renderer.info.reset();
   renderOceanReflection();
   nvg.render(scene, camera, simTime, photo.on ? false : firstPerson);
-  if (photo.on && photo.snapNext) {
-    photo.snapNext = false;
-    try {
-      const a = document.createElement('a');
-      a.href = renderer.domElement.toDataURL('image/png');
-      a.download = 'angels-zero-' + Date.now() + '.png';
-      a.click();
-      if (photoFlash) { photoFlash.style.opacity = '0.75'; setTimeout(() => { photoFlash.style.opacity = '0'; }, 90); }
-    } catch (err) { /* ignore */ }
-    if (photoBar) photoBar.style.display = 'block';
-  }
+  photoSys.takeSnapshotIfPending();
   PERF_DEBUG.calls = renderer.info.render.calls;
   PERF_DEBUG.triangles = renderer.info.render.triangles;
   PERF_DEBUG.frameMs = +(performance.now() - t0).toFixed(2);
@@ -6520,7 +6396,7 @@ addEventListener('resize', () => {
   hud.resize();
 });
 if (DEBUG) {
-  window.__az = { oceanSys, nvgRef: nvg, gfxState: gfx, setGfxMode, applyTextureQuality, texStats, scene, camera, renderer, state, combat, combatSys, ambient, eject, audio, mouse, keys, vfx, blast, get blastShake() { return blastShake; }, flyShake, onFlyby, onWing, wingmen, hud, get cockpit() { return cockpit; }, perf, jet, cockpitHidden, terrainHeight, setView, freeLook, world, nvg, setNVG, gpuWarm, mcam, slowMo, get timeScale() { return timeScale; }, triggerSlowMo, get selectedSPW() { return selectedSPW; }, get selectedLivery() { return selectedLivery; }, loadSPW, loadLivery, saveSPW, saveLivery, SQUADRON, SPW, get camMode() { return camMode; }, get firstPerson() { return firstPerson; },
+  window.__az = { oceanSys, nvgRef: nvg, gfxState: gfx, setGfxMode, applyTextureQuality, texStats: gfxSys.texStats, scene, camera, renderer, state, combat, combatSys, ambient, eject, audio, mouse, keys, vfx, blast, get blastShake() { return blastShake; }, flyShake, onFlyby, onWing, wingmen, hud, get cockpit() { return cockpit; }, perf, jet, cockpitHidden, terrainHeight, setView, freeLook, world, nvg, setNVG, gpuWarm, mcam, slowMo, get timeScale() { return timeScale; }, triggerSlowMo, get selectedSPW() { return selectedSPW; }, get selectedLivery() { return selectedLivery; }, loadSPW, loadLivery, saveSPW, saveLivery, SQUADRON, SPW, get camMode() { return camMode; }, get firstPerson() { return firstPerson; },
     get appMode() { return appMode; },
     // Feel-pass scalars / test hooks (all reads are snapshot objects allocated on demand, never per frame).
     get dbgFeel() { return { spdHold, aoaHoldDeg, aoaHoldT, abatAt, abCD, transK, superK, wrK, wrPhase }; },

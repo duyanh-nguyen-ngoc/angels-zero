@@ -93,8 +93,10 @@ test('perf invariant: extracted countermeasures module typechecks clean (has @ts
   assert.ok(src.split('\n').length < 400, 'extracted module must stay focused (<400 lines)');
 });
 
-test('perf invariant: index.html stays within the 6965-line ratchet', () => {
-  const n = read('index.html').split('\n').length - 1;
-  assert.ok(n <= 6965, `index.html=${n} exceeds ratchet`);
-  assert.ok(n >= 6900, `index.html=${n} unexpectedly shrank (ratchet hygiene)`);
+test('perf invariant: index.html ratchet is tight (cap == current line count)', () => {
+  const n = read('index.html').split(/\r?\n/).length - 1;
+  const hyg = read('scripts/hygiene_check.mjs');
+  const m = hyg.match(/'index\.html':\s*(\d+)/);
+  assert.ok(m, 'MAX_LINES index.html entry present');
+  assert.equal(Number(m[1]), n, `cap ${m[1]} must equal current lines ${n} (zero slack)`);
 });

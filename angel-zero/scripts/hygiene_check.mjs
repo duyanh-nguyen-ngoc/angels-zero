@@ -167,7 +167,7 @@ export function checkShaderLogDepth(rel, text) {
 // fails CI — extract a module under angel-zero/src/ instead, and LOWER the
 // cap here whenever lines are removed from these files.
 export const MAX_LINES = {
-  'index.html': 6965,
+  'index.html': 6841,
   'src/combat.js': 5531
 };
 
