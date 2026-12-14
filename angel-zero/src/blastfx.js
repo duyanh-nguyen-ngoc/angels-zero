@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — impact detonations (Visual Pass 5).
 //
 // Every missile / 4AAM / UGB / cannon-kill explosion is a choreographed, fully

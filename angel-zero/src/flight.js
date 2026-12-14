@@ -1,6 +1,7 @@
+// @ts-check
 // ANGELS ZERO — 6-DOF flight physics, extracted from index.html.
 // Mutable scalars are read/written through E accessors so the host keeps exact state.
-import { EV } from './telemetry.js?v=5a0b684b';
+import { EV } from './telemetry.js';
 import { createHullCollision } from './collision.js';
 /**
  * @typedef {import('./collision.js').HullCollisionEnv} HullCollisionEnv

@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — atmosphere + time-of-day engine.
 //
 // Sky: full-sphere BackSide ShaderMaterial — Rayleigh-style altitude gradient

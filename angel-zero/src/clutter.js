@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — Terrain v2 living-world clutter, placed on the baked terrain packs.
 //
 // createClutter(THREE, env) -> { group, setMap(mode, sampler), clear(mode),
@@ -16,7 +17,7 @@
 // surface (no floating / buried props; audit() measures it). Candidate tables and static
 // meshes are built once per map (memoised); update() streams instances with zero allocation.
 
-import { disposeObject3D } from './mem.js?v=a75767d2';
+import { disposeObject3D } from './mem.js';
 
 const CH = 1000;                       // streaming chunk (m)
 const TAU = Math.PI * 2;

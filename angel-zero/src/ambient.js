@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — mission-scoped living-world layer.
 //
 // One factory-built pool per effect: drifting cloud decks, phase-reactive sky,
@@ -9,7 +10,7 @@
 // disposed — configure()/reset() only toggle flags and visibility, so switching
 // missions can never leak one theatre's props into another.
 
-import { GORGE_FLOOR_Y, GORGE_GATE_Z, GORGE_GATE_N, gorgeCentreX } from './maps.js?v=488d6c94';
+import { GORGE_FLOOR_Y, GORGE_GATE_Z, GORGE_GATE_N, gorgeCentreX } from './maps.js';
 
 const WIND_X = 6.0, WIND_Z = -2.5;
 const SKY_BLEND_S = 18, _RTB_BLEND_S = 25;
