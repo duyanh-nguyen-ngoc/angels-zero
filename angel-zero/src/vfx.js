@@ -2731,6 +2731,7 @@ export function createVFX(THREE, env) {
     get coneOpacity() { return machConeInner.material.uniforms.uOp.value; },
     get sprayCount() { return sprayP.filter(q => q.on).length; },
     syncCamera,
-    clouds
+    clouds,
+    deckMat
   };
 }
