@@ -299,6 +299,7 @@ export function createCombat(THREE, env) {
 
   const flashes = Array.from({ length: 3 }, () => { const l = new THREE.PointLight(0xffa040, 0, 900, 1.6); scene.add(l); return { l, t: 0 }; });
   let flashNext = 0;
+  const _fxV = new THREE.Vector3(), _fxBack = new THREE.Vector3(), _fxS = new THREE.Vector3();   // spawn scratch (Phase 3: zero-alloc hot spawns)
   // opts: { kind: 'air' | 'ground' | 'ship' | 'water', vel } -> src/blastfx.js pooled
   // detonation (Visual Pass 5); kind is classified from the height above the surface if omitted.
   function explosion(pos, scale = 1, opts) {
@@ -308,16 +309,16 @@ export function createCombat(THREE, env) {
     if (env.blast) { env.blast.detonate(pos, scale, opts); return; }
     const n = Math.round(46 * scale);
     for (let i = 0; i < n; i++) {                                    // expanding fireball
-      const v = new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize().multiplyScalar((20 + rand() * 55) * scale);
+      const v = _fxV.set(rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize().multiplyScalar((20 + rand() * 55) * scale);
       const hot = rand();
       fire.spawn(spo(pos.x, pos.y, pos.z, v.x, v.y, v.z, 0.5 + rand() * 0.8, 5 * scale, (18 + rand() * 16) * scale, 1.0, 0.45 + 0.4 * hot, 0.12 + 0.25 * hot * hot, 0.95, 2.2));
     }
     for (let i = 0; i < n * 0.6; i++) {                             // sparks / debris
-      const v = new THREE.Vector3(rand() - 0.5, rand() - 0.3, rand() - 0.5).normalize().multiplyScalar((90 + rand() * 120) * scale);
+      const v = _fxV.set(rand() - 0.5, rand() - 0.3, rand() - 0.5).normalize().multiplyScalar((90 + rand() * 120) * scale);
       fire.spawn(spo(pos.x, pos.y, pos.z, v.x, v.y, v.z, 0.6 + rand() * 0.9, 1.6, 0.6, 1, 0.75, 0.35, 1, 0.6));
     }
     for (let i = 0; i < n * 0.7; i++) {                             // dark smoke shell
-      const v = new THREE.Vector3(rand() - 0.5, rand() * 0.6 - 0.2, rand() - 0.5).normalize().multiplyScalar((8 + rand() * 22) * scale);
+      const v = _fxV.set(rand() - 0.5, rand() * 0.6 - 0.2, rand() - 0.5).normalize().multiplyScalar((8 + rand() * 22) * scale);
       const g = 0.10 + rand() * 0.08;
       smoke.spawn(spo(pos.x + v.x * 0.2, pos.y + v.y * 0.2, pos.z + v.z * 0.2, v.x, v.y, v.z, 3 + rand() * 3, 8 * scale, (30 + rand() * 25) * scale, g, g, g * 1.05, 0.75, 0.8, 2.5));
     }
@@ -662,9 +663,9 @@ const _ricN = new THREE.Vector3(), _ricUp = new THREE.Vector3(0, 1, 0);
       _ricN.copy(v).normalize().multiplyScalar(-1);
       env.ricochet(p, _ricN, false);
     }
-    const back = v.clone().normalize().multiplyScalar(-1);
+    const back = _fxBack.copy(v).normalize().multiplyScalar(-1);
     for (let i = 0; i < 10; i++) {
-      const s = new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize().addScaledVector(back, 0.6).normalize().multiplyScalar(40 + rand() * 90);
+      const s = _fxS.set(rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize().addScaledVector(back, 0.6).normalize().multiplyScalar(40 + rand() * 90);
       const w = rand();
       fire.spawn(spo(p.x, p.y, p.z, s.x, s.y, s.z, 0.22 + rand() * 0.3, 1.4 + w, 0.4, 1, 0.75 + 0.25 * w, 0.45 + 0.5 * w, 1, 1.2));
     }
@@ -6185,9 +6186,9 @@ const lockList = [];
     // Debug: put bogey i straight ahead of the player at `dist` metres, flying away.
     placeAhead(i, dist) {
       const e = enemies[i]; if (!e) return;
-      const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(S.quaternion);
+      const fwd = _fxV.set(0, 0, -1).applyQuaternion(S.quaternion);
       e.pos.copy(S.position).addScaledVector(fwd, dist); e.fwd.copy(fwd); e.alive = true; e.wreck = null; e.hp = 100;
-      e.center.copy(e.pos).addScaledVector(new THREE.Vector3(fwd.z, 0, -fwd.x), 4000); e.radius = 4000; e.alt = e.pos.y;
+      e.center.copy(e.pos); e.center.x += fwd.z * 4000; e.center.z += -fwd.x * 4000; e.radius = 4000; e.alt = e.pos.y;
       e.speed = 170; orient(e); writeFleet();
     },
     // Debug: bogey i launches a soft- or full-lock missile at the player now.
@@ -6200,17 +6201,17 @@ const lockList = [];
     // Debug: put bogey i at azimuth az (deg, + right) / elevation el (deg, + up) off the nose at `dist` m, flying our heading.
     placeAt(i, az, el, dist) {
       const e = enemies[i]; if (!e) return;
-      const dir = new THREE.Vector3(Math.sin(az * D2R) * Math.cos(el * D2R), Math.sin(el * D2R), -Math.cos(az * D2R) * Math.cos(el * D2R)).applyQuaternion(S.quaternion);
-      const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(S.quaternion);
+      const dir = _fxV.set(Math.sin(az * D2R) * Math.cos(el * D2R), Math.sin(el * D2R), -Math.cos(az * D2R) * Math.cos(el * D2R)).applyQuaternion(S.quaternion);
+      const fwd = _fxBack.set(0, 0, -1).applyQuaternion(S.quaternion);
       e.pos.copy(S.position).addScaledVector(dir, dist); e.fwd.copy(fwd); e.alive = true; e.wreck = null; e.hp = 100;
       resetAI(e); e.speed = S.velocity.length(); e.vel.copy(fwd).multiplyScalar(e.speed); e.prev.copy(e.pos);
-      e.center.copy(e.pos).addScaledVector(new THREE.Vector3(fwd.z, 0, -fwd.x), 40000); e.radius = 40000; e.alt = e.pos.y;
+      e.center.copy(e.pos); e.center.x += fwd.z * 40000; e.center.z += -fwd.x * 40000; e.radius = 40000; e.alt = e.pos.y;
       orient(e); writeFleet();
     },
     // Debug: bogey i head-on at `dist` m, nose-to-nose with the player. noBreak = deliberate ram test.
     placeHeadOn(i, dist, noBreak) {
       const e = enemies[i]; if (!e) return;
-      const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(S.quaternion);
+      const fwd = _fxV.set(0, 0, -1).applyQuaternion(S.quaternion);
       e.pos.copy(S.position).addScaledVector(fwd, dist); e.fwd.copy(fwd).negate(); e.alive = true; e.wreck = null; e.hp = 100;
       resetAI(e); e.noBreak = !!noBreak; e.vel.copy(e.fwd).multiplyScalar(e.speed); e.prev.copy(e.pos); e.mslCD = 99; e.burstCD = 99;
       orient(e); writeFleet();
@@ -6231,13 +6232,13 @@ const lockList = [];
     wingTest(i, side, dist) {
       const e = enemies[i]; if (!e) return;
       aiPassive = true;
-      const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(S.quaternion), right = new THREE.Vector3(1, 0, 0).applyQuaternion(S.quaternion);
+      const fwd = _fxV.set(0, 0, -1).applyQuaternion(S.quaternion), right = _fxBack.set(1, 0, 0).applyQuaternion(S.quaternion);
       const off = side === 'L' ? 5.0 : side === 'R' ? -5.0 : 0;               // 8 mrad spread stays on the outer wing
       e.pos.copy(S.position).addScaledVector(fwd, dist).addScaledVector(right, off);
       e.fwd.copy(fwd); e.alive = true; e.wreck = null; e.hp = 100; resetAI(e); e.noBreak = true;
       e.speed = S.velocity.length(); e.cruise = e.abSpeed = e.speed; e.vel.copy(fwd).multiplyScalar(e.speed); e.prev.copy(e.pos);
-      e.center.copy(e.pos).addScaledVector(new THREE.Vector3(fwd.z, 0, -fwd.x), 60000); e.radius = 60000; e.alt = e.pos.y;
-      { const r = e.pos.clone().sub(e.center).setY(0).normalize(); e.dir = (-r.z * fwd.x + r.x * fwd.z) >= 0 ? 1 : -1; }   // patrol circle runs along our heading
+      e.center.copy(e.pos); e.center.x += fwd.z * 60000; e.center.z += -fwd.x * 60000; e.radius = 60000; e.alt = e.pos.y;
+      { const rx = e.pos.x - e.center.x, rz = e.pos.z - e.center.z, rl = Math.hypot(rx, rz) || 1; e.dir = (-(rz / rl) * fwd.x + (rx / rl) * fwd.z) >= 0 ? 1 : -1; }   // patrol circle runs along our heading
       e.mslCD = 999; e.burstCD = 999; e.flaresLeft = 0;
       orient(e); writeFleet();
     },
@@ -6252,7 +6253,7 @@ const lockList = [];
     // Debug: put bogey i on the player's six at `dist` metres, nose on, pursuing.
     placeBehind(i, dist) {
       const e = enemies[i]; if (!e) return;
-      const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(S.quaternion);
+      const fwd = _fxV.set(0, 0, -1).applyQuaternion(S.quaternion);
       e.pos.copy(S.position).addScaledVector(fwd, -dist); e.fwd.copy(fwd); e.alive = true; e.wreck = null; e.hp = 100;
       resetAI(e); e.tac = e.mode = 'ENGAGE'; e.speed = S.velocity.length(); e.vel.copy(fwd).multiplyScalar(e.speed); e.prev.copy(e.pos); e.mslCD = 0; e.bLock = 0; orient(e); writeFleet();
     },
