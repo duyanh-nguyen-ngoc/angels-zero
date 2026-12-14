@@ -1,6 +1,39 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { dispersionOmega, buildWaveSpectrum, MACRO_SWELLS, OCEAN_WAVE_TABLE, getOceanPreset } from '../../src/ocean_spectrum.js';
+
+const oceanSrc = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '../../src/ocean.js'), 'utf8');
+
+function stormMultOf(text) {
+  const m = text.match(/\(1(?:\.0)? \+ ([\d.]+) \*/);
+  return m ? Number(m[1]) : null;
+}
+
+test('ocean clock parity: vertex/fragment/CPU storm multipliers identical and <= 1.2x', () => {
+  const vertTw = oceanSrc.match(/float tw = uTime \* \(1\.0 \+ ([\d.]+) \* uChop\);/g) || [];
+  assert.equal(vertTw.length, 2, `expected vertex+fragment tw sites, found ${vertTw.length}`);
+  const mults = vertTw.map(s => stormMultOf(s));
+  const cpu = oceanSrc.match(/waveT \+= dt \* \(1 \+ ([\d.]+) \* chop\)/);
+  assert.ok(cpu, 'CPU waveT site found');
+  const cpuMult = Number(cpu[1]);
+  for (const m of mults) assert.equal(m, cpuMult, 'GPU/CPU storm multiplier parity');
+  assert.ok(1 + cpuMult <= 1.2, `storm cap ${1 + cpuMult}x exceeds 1.2x`);
+  assert.equal(cpuMult, 0.15, 'physical 1.15x cap at chop=1');
+});
+
+test('ocean drift bounds: sDrift and foam scroll at physical Stokes speeds', () => {
+  const drifts = [...oceanSrc.matchAll(/sDrift = uWindDir \* tw \* ([\d.]+)/g)].map(m => Number(m[1]));
+  assert.equal(drifts.length, 2);
+  for (const d of drifts) assert.ok(d <= 2.0, `sDrift ${d} exceeds 2.0 m/s bound`);
+  const foam = oceanSrc.match(/U\.uFoamOff\.value\.set\(fract\(ox \/ 9 - waveT \* ([\d.]+) \*/);
+  assert.ok(foam, 'uFoamOff scroll site found');
+  assert.ok(Number(foam[1]) <= 0.012, `uFoamOff scroll ${foam[1]} exceeds 0.012`);
+  const detA = oceanSrc.match(/waveT \* ([\d.]+) \* wx\), fract\(oz \/ 19/);
+  assert.ok(detA && Number(detA[1]) <= 0.012);
+});
 
 test('dispersionOmega: gravity + capillary, positive and strictly increasing', () => {
   let prev = -1;
