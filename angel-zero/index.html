@@ -5207,7 +5207,7 @@ async function hotSwapCockpit() {
 function ensureCockpit() {
   if (!cockpitReady) cockpitReady = (async () => {
     const famF22 = AC.cockpitFamily === 'f22' || AC.id === 'F22A';
-    const m = famF22 ? await import('./src/cockpit_f22.js?v=19e78c93') : await import('./src/cockpit3d.js?v=af3081de');
+    const m = famF22 ? await import('./src/cockpit_f22.js?v=c5df3078') : await import('./src/cockpit3d.js?v=af3081de');
     cockpit = famF22 ? m.createCockpitF22(THREE, cockpitOpts) : m.createCockpit3D(THREE, cockpitOpts);
     cockpit.setFreeLook(freeLook.view);
     canopyGlass = createCanopyGlass(THREE, { parent: cockpit.rig, sunDir: SUN_DIR, fogColor: scene.fog.color, distortScene: nvg.distortScene });
