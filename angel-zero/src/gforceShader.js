@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO - display-referred greyout / tunnel / redout post pass.
 // Full-screen quad: no depth read/write and no logdepthbuf chunks by design
 // (the logdepth rule targets scene ShaderMaterials, not post-process quads).

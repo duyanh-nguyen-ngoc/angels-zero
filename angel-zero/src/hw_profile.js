@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — hardware capability tiers (v1.2.66 Frame-1 auto-tuning).
 //
 // detectHardwareTier(renderer, opts) classifies the actual GPU/CPU class once,
@@ -17,6 +18,11 @@ export const HW_PROFILES = {
 const SOFTWARE_RE = /swiftshader|llvmpipe|software|basic render driver|mesa offscreen/i;
 const WEAK_MOBILE_RE = /mali-[gmt]\d{2,3}|adreno [3-5]\d{2}|powervr|tegra/i;
 
+/**
+ * @param {any} renderer WebGLRenderer-like (may be null before GL exists)
+ * @param {{ gpuName?: string }} [opts]
+ * @returns {{ tier: string, dprCap: number, cloudSteps: number, postEnabled: boolean, reflectScale: number, skyRays: number, maxAniso: number, startLevel: number, gpuName: string, software: boolean, deviceMemory: number | null, cores: number | null }}
+ */
 export function detectHardwareTier(renderer, opts = {}) {
   let gpuName = opts.gpuName || '';
   try {
