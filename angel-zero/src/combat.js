@@ -24,6 +24,7 @@ import { createRWR } from './combat_rwr.js';
 import { createGuns } from './combat_guns.js';
 import { createCombatDirector } from './combat_missiles.js';
 import { createSamAaa } from './combat_sam_aaa.js';
+import { createBandits } from './combat_bandits.js';
 import { steerUrbanAvoidance, urbanSteerOut, citySphereOut, citySegmentBlocked } from './urban_ai.js';
 import { gorgeCentreX, gorgeSlope, gorgeHeading, gorgeDist, GORGE_GATE_Z, GORGE_GATE_N, GORGE_FLOOR_Y, GORGE_RIM_Y, GORGE_CRATER_Z, GORGE_CRATER_R, GORGE_CRATER_WALL_Y, GORGE_FORT, GORGE_ARC_M, GORGE_SPAWN_Z, GORGE_Z0, GORGE_RAMP_W, CEIL_M, GORGE_SC_X, GORGE_SC_ZA, GORGE_SC_ZB, GORGE_SC_HALF_W, GORGE_SC_ARCH_Z, GORGE_SC_ARCH_Y0, GORGE_SC_SKIP, GORGE_SC_SAVE_M } from './maps.js';
 
@@ -506,17 +507,9 @@ const droneStats = droneSwarm.stats;
   const flameGeoO = new THREE.ConeGeometry(0.55, 4.6, 12, 1, true); flameGeoO.rotateX(Math.PI / 2);
   const flameGeoC = new THREE.ConeGeometry(0.32, 2.6, 12, 1, true); flameGeoC.rotateX(Math.PI / 2);
   const WINGTIPS = [new THREE.Vector3(-6.6, -0.7, 4.4), new THREE.Vector3(6.6, -0.7, 4.4)];
-  const enemies = [];
   // Scratch for damage tells (no per-frame allocation).
   const _tailPos = new THREE.Vector3(), _sparkVel = new THREE.Vector3(), _sparkDir = new THREE.Vector3();
-  function releaseDamageTell(e) {
-    if (e && e.dmgTrail >= 0) {
-      if (env.dmgTrails) env.dmgTrails.release(e.dmgTrail);
-      e.dmgTrail = -1;
-    }
-    if (e) { e.sparkT = 0; e.sparkAcc = 0; }
-  }
-  function resetDamageTell(e) { releaseDamageTell(e); e.sparkSeed = rand() * 6.283; }
+  // releaseDamageTell/resetDamageTell are bound at the bandits seam below.
   function updateDamageTell(e, dt, now) {
     // Any respawn / heal above the threshold releases the slot on its first frame,
     // so every pool-reuse path stays clean without per-site bookkeeping.
@@ -688,46 +681,14 @@ const droneStats = droneSwarm.stats;
   const MERGE_R = 95, MERGE_CLEAR = 32, SEP_R = 65, RAM_R = 14, REACT_RANGE = 1800;
   const AI_FLR_CD = 10, AI_FLR_P = 0.45;
   const TAC_CODE = { PATROL: 'P', ENGAGE: 'E', EVADE_BREAK: 'B', BARREL_ROLL: 'R', EXTEND_CLIMB: 'X', RECOVER: 'V', DISENGAGE_ORBIT: 'O', CRIPPLED: 'C' };
-  const ai = { minClear: Infinity, clamps: 0, avoid: 0, merges: 0, minSep: Infinity, minWing: Infinity, breaks: 0, rolls: 0, splitS: 0,
-    extends: 0, flares: 0, spoofs: 0, rams: 0, impacts: 0, maxBank: 0, maxG: 0, abT: 0, trails: 0 };
   let aiFlareSalvo = 0, aiPassive = false;                     // aiPassive: debug terrain test (no engaging)
 
-  const TYPES = ['SU-30SM', 'MIG-29A', 'SU-35S', 'F-15J', 'SU-33', 'TYPHOON'];
-  function makeEnemy(i) {
-    return {
-      id: i, alive: false, mode: 'PATROL', tac: 'PATROL', tacT: 0, pos: new THREE.Vector3(), vel: new THREE.Vector3(), fwd: new THREE.Vector3(0, 0, -1),
-      quat: new THREE.Quaternion(), speed: 210, bank: 0, hp: 100, heading: 0, center: new THREE.Vector3(), radius: 2500, dir: 1, alt: 1000,
-      burst: 0, burstCD: 2 + rand() * 2, tracerAcc: 0, bLock: 0, mslCD: 10 + rand() * 10, evadeDir: 1,
-      wreck: null, label: 'BANDIT ' + String(i + 1).padStart(2, '0'),
-      type: TYPES[i % 6], ace: false, hpMax: 100,
-      acc: new THREE.Vector3(), prev: new THREE.Vector3(),
-      cruise: 210, abSpeed: 300, ab: 0, gNow: 1, reactT: null, threatTm: null,
-      rollPhase: 0, rollDir: 1, splitS: false, merge: 0, mergeDir: new THREE.Vector3(0, 1, 0), mergeRoll: 0,
-      flaresLeft: 2, flareCD: 0, trailAcc: 0, avoiding: false, noBreak: false,
-      rollRate: 125 * D2R, rollRateNow: 0, gMax: 6.4,
-      wingL: 30, wingR: 30, wingOffL: false, wingOffR: false, engHits: 0, engineFire: false, speedCap: 1,
-      crippled: null, crippleT: 0, crRoll: 0, sinkTarget: 25, rollVel: 0, dipV: 0,
-      ambush: false, ambushT: 0, buzzCD: 0,
-      dmgTrail: -1, sparkT: 0, sparkAcc: 0, sparkSeed: 0,
-      aircraftId: 'F15C', _tPool: -1, _tSlot: -1
-    };
-  }
-  for (let i = 0; i < WAVE_SIZE; i++) enemies.push(makeEnemy(i));
-  FURBALL_MAX = Math.min(8, enemies.length - 2);             // two pool slots reserved for the CRIMSON pair
-  const _fur = new THREE.Vector3();                          // recycler scratch (allocated once)
+  /* ---- enemy records: extracted to src/combat_bandits.js (Phase 8) ---- */
+  const bandits = createBandits({ THREE, rand, D2R, KT, WAVE_SIZE, WING_HP: 30, dmgTrails: env.dmgTrails });
+  const enemies = bandits.enemies, resetAI = bandits.resetAI,
+    orient = bandits.orient, TYPES = bandits.TYPES, ACE = bandits.ACE, BOMBER = bandits.BOMBER,
+    ai = bandits.ai, releaseDamageTell = bandits.releaseDamageTell;
 
-  function resetAI(e) {
-    resetDamageTell(e);
-    e.cruise = (360 + rand() * 80) * KT;                     // 360-440 kt cruise
-    e.abSpeed = (520 + rand() * 120) * KT;                   // 520-640 kt in afterburner
-    e.speed = e.cruise; e.ab = 0; e.gNow = 1; e.bank = 0; e.rollRateNow = 0;
-    e.rollRate = (110 + rand() * 30) * D2R; e.gMax = 6.0 + rand() * 0.8;   // airframe limits (makeAce overrides)
-    e.tac = e.mode = 'PATROL'; e.tacT = 0; e.reactT = null; e.threatTm = null; e.merge = 0; e.noBreak = false;
-    e.flaresLeft = rand() < 0.5 ? 1 : 2; e.flareCD = 0; e.trailAcc = 0; e.rollPhase = 0; e.avoiding = false;
-    Object.assign(e, { wingL: WING_HP, wingR: WING_HP, wingOffL: false, wingOffR: false, engHits: 0, engineFire: false, speedCap: 1,
-      crippled: null, crippleT: 0, rollVel: 0, dipV: 0, zoneLog: null,
-      aceFlight: false, duel: false, bfm: null, snapCD: 0, decoys: 0, chaffN: 0, decoyCD: 0, ambush: false, ambushT: 0 });
-  }
 
   /* ------------------------------------------------ mission phases + Ace */
   // Three-phase cycle: PHASE 1 and PHASE 2 are six-bandit waves; PHASE 3 is the
@@ -737,10 +698,8 @@ const droneStats = droneSwarm.stats;
   // 70-hit wings, takes missile hits as 150 HP damage instead of dying, and
   // catches fire only after 5 engine hits. Killing it pays ACE KILL; then the
   // cycle restarts at PHASE 1.
-  const ACE = { label: 'SOL-1', name: 'CRIMSON VULTURE', type: 'SU-35S', hp: 360, wing: 70, cruise: 470, ab: 760, flares: 6, msl: 150 };
-  // Strike bombers (PHASE 2): Su-34s on a straight run at ARCHIPELAGO AFB. They do not
-  // dogfight, soak two missile hits, and are drawn 1.35x the fighter airframe.
-  const BOMBER = { type: 'SU-34', hp: 260, msl: 130, cruise: 250, ab: 300, alt: 2100, scale: 1.35 };
+  // Strike bombers (PHASE 2) use BOMBER from combat_bandits.js (seam above).
+  const _fur = new THREE.Vector3();                          // recycler scratch (allocated once)
   const ACE_TINT = new THREE.Color(1.0, 0.22, 0.26), BASE_TINT = new THREE.Color(1, 1, 1);
   const CRIMSON_TINT = new THREE.Color(0x9e1b2c);
   const ACE_FLIGHT_HP = 1.6, ACE_FLIGHT_TURN = 1.25, ACE_DECOY_CD = 8, ACE_DECOY_N = 2, ACE_FLIGHT_BONUS = 2500;
@@ -1131,18 +1090,10 @@ const droneStats = droneSwarm.stats;
   const _t = new THREE.Vector3(), _a = new THREE.Vector3(), _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
   const _rt = new THREE.Vector3(), _u0 = new THREE.Vector3(), _p = new THREE.Vector3(), _lr = new THREE.Vector3(), _L = new THREE.Vector3();
   const _fh = new THREE.Vector3(), _s = new THREE.Vector3(), _w = new THREE.Vector3(), _mv = new THREE.Vector3(), _d = new THREE.Vector3();
-  const Z_AXIS = new THREE.Vector3(0, 0, 1), X_AXIS = new THREE.Vector3(1, 0, 0), ORIGIN = new THREE.Vector3();
+  // (Z_AXIS/X_AXIS/ORIGIN moved into combat_bandits.js with orient())
   // Reusable scratch for the per-frame AI vectors (no `new THREE.*` inside updateEnemy).
   const _toPn = new THREE.Vector3(), _pFwd = new THREE.Vector3(), _wn = new THREE.Vector3(), _md = new THREE.Vector3(), _psmQ = new THREE.Quaternion();
   const _eLead = new THREE.Vector3(), _eDir = new THREE.Vector3(), _eMuz = new THREE.Vector3(), _eVel = new THREE.Vector3();   // enemy gun scratch
-  function orient(e) {
-    _m4.lookAt(ORIGIN, e.fwd, UP);
-    e.quat.setFromRotationMatrix(_m4).multiply(_q.setFromAxisAngle(Z_AXIS, e.bank));
-    // Ace PSM reversal is a *visual* pitch offset on top of the flight quaternion;
-    // e.vel direction (and therefore the intercept) is deliberately unchanged.
-    if (e.psmPitch) e.quat.multiply(_psmQ.setFromAxisAngle(X_AXIS, e.psmPitch));
-    e.heading = (Math.atan2(e.fwd.x, -e.fwd.z) / D2R + 360) % 360;
-  }
   const wrapPi = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 const aceBFM = createAceBFM(THREE, {
