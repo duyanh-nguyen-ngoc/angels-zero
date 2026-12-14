@@ -1788,12 +1788,9 @@ export function createVFX(THREE, env) {
   const runway = env.runway || null;
   const cr = rng(31337);
   const ARENA = { x: 0, z: -3000, r: 12500 };
-  // Deck slab: two-tier cumulus 3,200-13,700 ft normally (flat ~975 m condensation
-  // base, towering turrets to ~4,175 m); in DAYLIGHT // CLOUD SEA it drops to the
-  // 2,200-9,700 ft band and opens soft sky windows over the arena. syncCamera()
-  // shrinks the deck sphere to 160 m at/above the base so the cloud sea stays
-  // visible from above (depth test), behind the jet and ahead of ocean/terrain.
-  const DECK_HI = [3000 * FT, 7800 * FT], DECK_SEA = [2000 * FT, 6200 * FT];
+  // Deck slab: two-tier cumulus 5,800-14,000 ft normally (cleanly above terrain peaks);
+  // in DAYLIGHT // CLOUD SEA it sits at 4,500-11,300 ft with soft sky windows over the arena.
+  const DECK_HI = [5800 * FT, 8200 * FT], DECK_SEA = [4500 * FT, 6800 * FT];
   let deckBase = DECK_HI[0], deckThick = DECK_HI[1];
   const DECK_SCALE = 9000;
   // Sea mode: the deck fills the whole band, with feathered sky windows (list set below).
@@ -1893,37 +1890,38 @@ export function createVFX(THREE, env) {
     const wdx = wl > 0.001 ? windOff.x / wl : 1, wdz = wl > 0.001 ? windOff.z / wl : 0;
     const sh = h * h * U_SHEAR * 220;
     const qx = x + wdx * sh, qz = z + wdz * sh;
-    const wu = (qx + windOff.x) / 22000, wv = (qz + windOff.z) / 22000;
+    const wu = (qx + windOff.x) / 14000, wv = (qz + windOff.z) / 14000;
     sampleVol(wu + deckMorph * 0.006, wv, 0.19);
     const wxR = _vol4[0], wxG = _vol4[1];
-    sampleVol(wu * 2.3 + 0.37, wv * 2.3 + 0.61, 0.57);
+    sampleVol(wu * 2.4 + 0.37, wv * 2.4 + 0.61, 0.57);
+    const wx2G = _vol4[1];
     const wCov = Math.min(1, Math.max(0, wxR * 0.72 + _vol4[0] * 0.28));
-    const wType = Math.min(1, Math.max(0, wxG * 0.65 + _vol4[1] * 0.35));
-    const seaTop = 0.26 + (0.52 - 0.26) * wType;
-    const baseSea = deckWin.k * ss(0, 0.08, h) * ss(seaTop, seaTop * 0.45, h) * ss(deckThr - 0.12, deckThr + 0.16, wCov);
-    const topH = 0.34 + (0.96 - 0.34) * Math.pow(wType, 1.40);
-    const hFrac = Math.min(1, Math.max(0, h / Math.max(topH, 0.08)));
-    const taperCov = wCov * 0.74 + wType * 0.34 - 0.12 * Math.pow(hFrac, 1.8);
-    const towerEnv = h <= topH ? ss(0, 0.08, hFrac) * ss(1.0, 0.86, hFrac) * ss(deckThr - 0.04, deckThr + 0.18, taperCov) : 0;
-    const smK = 0.12, smH = Math.min(1, Math.max(0, 0.5 + 0.5 * (towerEnv - baseSea * 0.92) / smK));
-    const env = baseSea * 0.92 * (1 - smH) + towerEnv * smH + smK * smH * (1 - smH);
-    if (env <= 0.005) return 0;
-    const spx = (qx + windOff.x) / 2000, spy = y / 2000 - cloudTime * 0.008, spz = (qz + windOff.z) / 2000;
+    const wType = Math.min(1, Math.max(0, wxG * 0.68 + wx2G * 0.32));
+    const thr = deckWin.k > 0.5 ? deckThr - 0.16 : deckThr - 0.08;
+    const cov = ss(thr, thr + 0.34, wCov);
+    if (cov <= 0.005) return 0;
+    const spx = (qx + windOff.x) / 1800, spy = y / 1800 - cloudTime * 0.008, spz = (qz + windOff.z) / 1800;
     sampleVol(spx + 0.31, spy + 0.17, spz + deckMorph * 0.012);
-    const w1G = _vol4[1], w1B = _vol4[2], w1A = _vol4[3];
+    const w1R = _vol4[0], w1G = _vol4[1], w1B = _vol4[2], w1A = _vol4[3];
+    const wHeight = 0.24 + (0.98 - 0.24) * Math.pow(wType, 1.65);
+    const localTop = Math.min(0.98, Math.max(0.18, wHeight * (0.42 + 0.72 * w1R) + (wx2G - 0.5) * 0.26));
+    if (h >= localTop) return 0;
+    const hFrac = h / localTop;
+    const hGrad = ss(0, 0.11, hFrac) * Math.pow(1 - hFrac, 0.60);
     const macroW = w1G * 0.625 + w1B * 0.25 + w1A * 0.125;
     const dOff = 0.14 * hFrac;
-    sampleVol((spx + (w1G - 0.5) * dOff) * 2.25 + 0.19, (spy + (w1B - 0.5) * dOff) * 2.25 + 0.43, (spz + (w1A - 0.5) * dOff) * 2.25 + 0.07);
+    sampleVol((spx + (w1G - 0.5) * dOff) * 2.15 + 0.19, (spy + (w1B - 0.5) * dOff) * 2.15 + 0.43, (spz + (w1A - 0.5) * dOff) * 2.15 + 0.07);
     const medW = _vol4[1] * 0.625 + _vol4[2] * 0.25 + _vol4[3] * 0.125;
-    sampleVol((spx + (w1G - 0.5) * dOff) * 3.8 + 0.13, (spy + (w1B - 0.5) * dOff) * 3.8 + 0.41, (spz + (w1A - 0.5) * dOff) * 3.8 + cloudTime * 0.004);
+    sampleVol((spx + (w1G - 0.5) * dOff) * 4.1 + 0.13, (spy + (w1B - 0.5) * dOff) * 4.1 + 0.41, (spz + (w1A - 0.5) * dOff) * 4.1 + cloudTime * 0.004);
     const fineW = _vol4[1] * 0.625 + _vol4[2] * 0.25 + _vol4[3] * 0.125;
-    const puff = 0.42 * macroW + 0.38 * medW + 0.20 * fineW;
-    const ridge = ss(0.18, 0.78, puff);
-    const shape = ss(0.14, 0.68, Math.min(1, Math.max(0, env - (1 - ridge) * 0.85 * (1 - env * 0.28))));
+    const puff = 0.56 * macroW + 0.30 * medW + 0.14 * fineW;
+    const env = cov * hGrad;
+    const coreGate = ss(0.06, 0.28, env);
+    const shape = ss(0.14, 0.66, Math.min(1, Math.max(0, env * (0.58 + 0.92 * puff) - (1 - puff) * 0.32 * coreGate)));
     if (shape <= 0.004) return 0;
-    const erode = (1 - (0.45 * medW + 0.55 * fineW)) * 0.26 * U_EROSION * (1 - shape * 0.55) * (0.25 + 0.75 * h);
+    const erode = (1 - (0.50 * medW + 0.50 * fineW)) * 0.22 * U_EROSION * (1 - shape * 0.60) * (0.25 + 0.75 * hFrac);
     const d = Math.min(1, Math.max(0, shape - erode));
-    return Math.min(1, Math.max(0, d * 1.45)) * hole;
+    return Math.min(1, Math.max(0, d * 1.65)) * hole;
   }
   const isGL2 = !!(renderer && renderer.capabilities && renderer.capabilities.isWebGL2);
   const cloudVolTex = isGL2 ? createCloudVolumeTexture(THREE, VOL_N, 1337, volData) : null;
@@ -1936,7 +1934,7 @@ export function createVFX(THREE, env) {
       uCap: { value: 8 },
       uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) },
       uTop: { value: new THREE.Color(0xffffff) }, uBelly: { value: new THREE.Color(0x6e89a8) }, uGain: { value: 1 }, uFlash: { value: 0 },
-      uCamFwd: { value: new THREE.Vector3(0, 0, -1) }, uFrame: { value: 0 }, uCloudSteps: { value: 32 }
+      uCamFwd: { value: new THREE.Vector3(0, 0, -1) }, uFrame: { value: 0 }, uCloudSteps: { value: 48 }
     }]),
     vertexShader: `
       #include <common>
@@ -2659,8 +2657,8 @@ export function createVFX(THREE, env) {
     setWind(x, z) { windDriven = true; windOff.set(x, 0, z); deckMat.uniforms.uWind.value.copy(windOff); },
     get windOffset() { return windOff; },
     setCloudQuality(high) { vaporMax = high ? VAPOR_N : 8; },
-    // v1.2.66: raymarched deck step budget (hardware tier / gfx level), 4..80.
-    setCloudSteps(n) { deckMat.uniforms.uCloudSteps.value = Math.max(4, Math.min(80, Math.floor(n) || 32)); },
+    // v1.2.66: raymarched deck step budget (hardware tier / gfx level), 8..80 (real GPU floor 48).
+    setCloudSteps(n) { const s = Math.floor(n) || 48; deckMat.uniforms.uCloudSteps.value = Math.max(8, Math.min(80, s >= 24 ? Math.max(48, s) : s)); },
     dispose() {
       if (cloudVolTex) cloudVolTex.dispose();
       noiseTex.dispose();
@@ -2731,6 +2729,7 @@ export function createVFX(THREE, env) {
     get coneOpacity() { return machConeInner.material.uniforms.uOp.value; },
     get sprayCount() { return sprayP.filter(q => q.on).length; },
     syncCamera,
-    clouds
+    clouds,
+    deckMat
   };
 }
