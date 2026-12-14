@@ -33,6 +33,7 @@
 <link rel="modulepreload" href="./src/clutter.js?v=0d2f114b" />
 <link rel="modulepreload" href="./src/combat_naval.js?v=c42c50ce" />
 <link rel="modulepreload" href="./src/damagefx.js?v=8ec48938" />
+<link rel="modulepreload" href="./src/debug_tuning.js?v=02838bf1" />
 <link rel="modulepreload" href="./src/difficulty.js?v=99f3cb09" />
 <link rel="modulepreload" href="./src/drones.js?v=5887898c" />
 <link rel="modulepreload" href="./src/eject.js?v=956f2679" />
@@ -78,8 +79,8 @@
 <link rel="modulepreload" href="./src/ui_debrief_replay.js?v=36e03737" />
 <link rel="modulepreload" href="./src/ui_radio.js?v=cb2912af" />
 <link rel="modulepreload" href="./src/ui_social.js?v=e5bb9afe" />
-<link rel="modulepreload" href="./src/version.js?v=728bcbf7" />
-<link rel="modulepreload" href="./src/vfx.js?v=21e1e4f0" />
+<link rel="modulepreload" href="./src/version.js?v=8ffe432a" />
+<link rel="modulepreload" href="./src/vfx.js?v=050c76d8" />
 <link rel="modulepreload" href="./src/weather.js?v=1c9fbbb2" />
 <link rel="modulepreload" href="./src/wetdeck.js?v=085746d7" />
 <link rel="modulepreload" href="./src/wingmen.js?v=5fdcf826" />
@@ -488,7 +489,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // Bump the ?v= build tag on every release so CDN edges never mix module versions.
-import { createVFX } from './src/vfx.js?v=21e1e4f0';
+import { createVFX } from './src/vfx.js?v=050c76d8';
 import { createAmbient } from './src/ambient.js?v=d9b374a4';
 import { createStormFX } from './src/stormfx.js?v=48357d51';
 import { createWetDeck } from './src/wetdeck.js?v=085746d7';
@@ -521,7 +522,7 @@ import { createDebriefReplay } from './src/ui_debrief_replay.js';
 import { createRadioUI } from './src/ui_radio.js';
 import { DIFFICULTY_PRESETS, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from './src/difficulty.js?v=99f3cb09';
 import { SPW, SQUADRON, MODES, ROLES, ROLE_LABELS, LOADOUTS, LOADOUT_ORDER, loadLoadout, saveLoadout, loadSPW, saveSPW, loadLivery, saveLivery, loadMode, saveMode, loadRoles, saveRoles } from './src/loadout.js?v=7ca34302';
-import { BUILD_VERSION } from './src/version.js?v=728bcbf7';
+import { BUILD_VERSION } from './src/version.js?v=8ffe432a';
 import { RADIO_LINES, RADIO_BY_EVENT, RADIO_SPEAKERS, RADIO_HERO, RADIO_EVENTS } from './src/radioScript.js?v=2f05327f';
 import { createTelemetry, EV, EV_MAX } from './src/telemetry.js?v=5a0b684b';
 import { createRadioQueue } from './src/radioQueue.js?v=26851b63';
@@ -6586,8 +6587,7 @@ if (DEBUG) {
     get waveoff() { return waveoff; }, triggerWaveOff, onBuzz,
     get headLook() { return cockpit.headLook || null; },
     buzz: { tower: 0, jet: 0 },
-    radioEvent, get radioEvents() { return Object.keys(RADIO_BY_EVENT); }, get radioQueue() { return rq; }, radioPlay, clearBox };
-}
+    radioEvent, get radioEvents() { return Object.keys(RADIO_BY_EVENT); }, get radioQueue() { return rq; }, radioPlay, clearBox }; import('./src/debug_tuning.js').then(m => m.initDebugTuning(window.__az)).catch(() => {}); }
 /* ============================================================================
    BORDERLESS STANDBY HANGAR MENU
    Keyboard / mouse drive the legacy buttons through .click() so every existing
