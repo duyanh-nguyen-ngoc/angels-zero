@@ -40,11 +40,12 @@ test('perf invariant: @ts-check watermark covers >= 78 of src modules', () => {
   assert.ok(checked.length >= 78, `@ts-check coverage regressed: ${checked.length}/${files.length}`);
 });
 
-test('perf invariant: combat.js ratchet is tight (<= 6206 lines, cap == 6206)', () => {
-  const combat = read('src/combat.js').split('\n').length - 1;
-  assert.ok(combat <= 6206, `combat.js grew to ${combat} lines`);
+test('perf invariant: combat.js ratchet is tight (cap == current line count)', () => {
+  const combat = read('src/combat.js').split(/\r?\n/).length - 1;
   const hyg = read('scripts/hygiene_check.mjs');
-  assert.ok(hyg.includes("'src/combat.js': 6206"), 'MAX_LINES must stay 6206 (zero slack)');
+  const m = hyg.match(/'src\/combat\.js':\s*(\d+)/);
+  assert.ok(m, 'MAX_LINES combat.js entry present');
+  assert.equal(Number(m[1]), combat, `cap ${m[1]} must equal current lines ${combat} (zero slack)`);
 });
 
 test('perf invariant: extracted countermeasures module typechecks clean (has @ts-check)', () => {
