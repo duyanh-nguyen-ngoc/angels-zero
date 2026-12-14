@@ -1936,7 +1936,7 @@ export function createVFX(THREE, env) {
       uCap: { value: 8 },
       uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) },
       uTop: { value: new THREE.Color(0xffffff) }, uBelly: { value: new THREE.Color(0x6e89a8) }, uGain: { value: 1 }, uFlash: { value: 0 },
-      uCamFwd: { value: new THREE.Vector3(0, 0, -1) }, uFrame: { value: 0 }, uCloudSteps: { value: 32 }
+      uCamFwd: { value: new THREE.Vector3(0, 0, -1) }, uFrame: { value: 0 }, uCloudSteps: { value: 48 }
     }]),
     vertexShader: `
       #include <common>
@@ -2659,8 +2659,8 @@ export function createVFX(THREE, env) {
     setWind(x, z) { windDriven = true; windOff.set(x, 0, z); deckMat.uniforms.uWind.value.copy(windOff); },
     get windOffset() { return windOff; },
     setCloudQuality(high) { vaporMax = high ? VAPOR_N : 8; },
-    // v1.2.66: raymarched deck step budget (hardware tier / gfx level), 4..80.
-    setCloudSteps(n) { deckMat.uniforms.uCloudSteps.value = Math.max(4, Math.min(80, Math.floor(n) || 32)); },
+    // v1.2.66: raymarched deck step budget (hardware tier / gfx level), 8..80 (real GPU floor 48).
+    setCloudSteps(n) { const s = Math.floor(n) || 48; deckMat.uniforms.uCloudSteps.value = Math.max(8, Math.min(80, s >= 24 ? Math.max(48, s) : s)); },
     dispose() {
       if (cloudVolTex) cloudVolTex.dispose();
       noiseTex.dispose();

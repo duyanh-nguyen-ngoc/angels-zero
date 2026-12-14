@@ -261,24 +261,24 @@ export function buildCloudDeckFragmentGLSL(opts = {}) {
           t0 = max(min(ta, tb), 0.0); t1 = min(max(ta, tb), 40000.0);
         }
         if (t1 <= t0) discard;
-        float len = min(t1 - t0, 16500.0);
+        float len = min(t1 - t0, 18000.0);
         const int STEPS_MAX = 80;
         int steps = clamp(uCloudSteps, 1, STEPS_MAX);
-        const float GROW = 1.012;
+        const float GROW = 1.008;
         float stepL = len * (GROW - 1.0) / (pow(GROW, float(steps)) - 1.0);
         gLod = 0.0;
         float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)) + uFrame * 0.618034));
-        float t = t0 + stepL * (jit * 0.12);
+        float t = t0 + stepL * jit;
         float T = 1.0, tHit = -1.0;
         vec3 col = vec3(0.0);
         float cosT = dot(rd, uSun);
         float phase = 0.14 + 0.35 * hg(cosT, 0.65) + 0.06 * hg(cosT, 0.89) + 0.11 * hg(cosT, -0.32);
         vec3 sunL = uSun.y > -0.05 ? uSun : vec3(0.0, 1.0, 0.0);
         for (int i = 0; i < STEPS_MAX; i++) {
-          if (i >= steps) break;
+          if (i >= steps || t > t0 + len) break;
           vec3 p = ro + rd * t;
           gLod = clamp(log2(max(t, 1.0) / 4500.0), 0.0, 2.5);
-          float near = smoothstep(${near0.toFixed(1)}, ${near1.toFixed(1)}, t) * (1.0 - smoothstep(12000.0, 16000.0, t));
+          float near = smoothstep(${near0.toFixed(1)}, ${near1.toFixed(1)}, t) * (1.0 - smoothstep(13000.0, 17500.0, t));
           float d = deckDensity3D(p) * near;
           if (d > 0.006) {
             if (tHit < 0.0) tHit = t;
@@ -307,12 +307,15 @@ export function buildCloudDeckFragmentGLSL(opts = {}) {
             vec3 shadowTint = mix(uBelly * vec3(0.45, 0.62, 1.05), vec3(0.52, 0.66, 0.90), 0.30);
             vec3 amb = mix(shadowTint, uTop * vec3(0.72, 0.80, 0.94), clamp(h * 0.58 + 0.42 * openSky, 0.0, 1.0));
             vec3 S = amb * (0.28 + 0.36 * openSky) + uSunCol * ms * (0.18 + phase * 1.65) * shoulder * 1.38 + vec3(0.75, 0.8, 1.0) * uFlash * 0.6;
-            float a = 1.0 - exp(-d * 0.016 * stepL);
+            float inStep = min(stepL * 0.55, 130.0);
+            float a = 1.0 - exp(-d * 0.017 * inStep);
             col += T * a * S;
             T *= 1.0 - a;
             if (T < 0.02) break;
+            t += inStep;
+          } else {
+            t += stepL * 1.45;
           }
-          t += stepL;
           stepL *= GROW;
         }
         // High-altitude wispy cirrus streaks above the cumulus deck (Refs #1, #2, #5).
