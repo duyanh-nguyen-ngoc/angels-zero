@@ -1788,10 +1788,12 @@ export function createVFX(THREE, env) {
   const runway = env.runway || null;
   const cr = rng(31337);
   const ARENA = { x: 0, z: -3000, r: 12500 };
-  // Deck slab: 12,500-17,000 ft normally; in DAYLIGHT // CLOUD SEA it drops to the
-  // 5,800-8,500 ft cloud-sea band and opens a soft hole over the arena (where the
-  // instanced cloud-sea banks take over), so the sea runs on to the horizon haze.
-  const DECK_HI = [12500 * FT, 4500 * FT], DECK_SEA = [5500 * FT, 4500 * FT];
+  // Deck slab: two-tier cumulus 3,200-13,700 ft normally (flat ~975 m condensation
+  // base, towering turrets to ~4,175 m); in DAYLIGHT // CLOUD SEA it drops to the
+  // 2,200-9,700 ft band and opens soft sky windows over the arena. syncCamera()
+  // shrinks the deck sphere to 160 m at/above the base so the cloud sea stays
+  // visible from above (depth test), behind the jet and ahead of ocean/terrain.
+  const DECK_HI = [3200 * FT, 10500 * FT], DECK_SEA = [2200 * FT, 7500 * FT];
   let deckBase = DECK_HI[0], deckThick = DECK_HI[1];
   const DECK_SCALE = 9000;
   // Sea mode: the deck fills the whole band, with feathered sky windows (list set below).
@@ -1889,30 +1891,30 @@ export function createVFX(THREE, env) {
     if (hole <= 0) return 0;
     const wl = Math.hypot(windOff.x, windOff.z);
     const wdx = wl > 0.001 ? windOff.x / wl : 1, wdz = wl > 0.001 ? windOff.z / wl : 0;
-    const sh = h * h * U_SHEAR * 320;
-    const qx = x + wdx * sh + Math.sin(y * 0.0016 + cloudTime * 0.05) * 54 * h;
-    const qz = z + wdz * sh + Math.cos(x * 0.0009 - cloudTime * 0.04) * 54 * h;
+    const sh = h * h * U_SHEAR * 220;
+    const qx = x + wdx * sh, qz = z + wdz * sh;
     const u = (qx + windOff.x) / DECK_SCALE, v = (qz + windOff.z) / DECK_SCALE;
-    const spx = u * 1.5, spy = v * 1.5, spz = h * 2.2;
-    sampleVol(spx * 0.11, spy * 0.11, spz * 0.11 + deckMorph * 0.02);
-    const pAx = spx + (_vol4[1] - 0.5) * 1.7, pAy = spy + (_vol4[2] - 0.5) * 1.7, pAz = spz + (_vol4[3] - 0.5) * 1.7;
-    sampleVol(pAx * 0.23 + 0.37, pAy * 0.23 + 0.37, pAz * 0.23 + 0.37);
-    const pBx = pAx + (_vol4[1] - 0.5) * 1.15, pBy = pAy + (_vol4[2] - 0.5) * 1.15, pBz = pAz + (_vol4[3] - 0.5) * 1.15;
-    sampleVol(pBx * 0.11, pBy * 0.11, pBz * 0.11);
-    const billow = _vol4[1] * 0.64 + _vol4[2] * 0.265 + _vol4[3] * 0.095 - 0.485;
-    const finG = _vol4[1];
-    sampleVol(u * 0.8, v * 0.8, h * 0.9);
-    const macR = _vol4[0];
-    const s = 0.55 * macR + 0.45 * (billow + 0.5);
-    const tRaw = Math.min(1, Math.max(0, 0.65 * macR + 0.35 * finG));
-    const turret = Math.pow(tRaw, 1.65);
-    const lift = deckThr + 0.28 * h * h - 0.30 * turret * ss(0.12, 0.88, h);
+    const spx = u * 1.4, spy = v * 1.4, spz = h * 1.6 - cloudTime * 0.008;   // thermal convection (mirrors deckDensity3D)
+    sampleVol(spx * 0.55 + deckMorph * 0.015, spy * 0.55, spz * 0.55);
+    const macR = _vol4[0], macG = _vol4[1], macB = _vol4[2], macA = _vol4[3];
+    const pAx = spx * 1.35 + (macG - 0.5) * 0.08, pAy = spy * 1.35 + (macB - 0.5) * 0.08, pAz = spz * 1.35 + (macA - 0.5) * 0.08;
+    sampleVol(pAx + 0.37, pAy + 0.19, pAz + deckMorph * 0.02);
+    const w1G = _vol4[1], w1B = _vol4[2], w1A = _vol4[3];
+    const cellW1 = w1G * 0.64 + w1B * 0.265 + w1A * 0.095 - 0.485;
+    const pBx = spx * 2.8 + (w1G - 0.5) * 0.05, pBy = spy * 2.8 + (w1B - 0.5) * 0.05, pBz = spz * 2.8 + (w1A - 0.5) * 0.05;
+    sampleVol(pBx, pBy, pBz);
+    const cellFin = _vol4[1] * 0.64 + _vol4[2] * 0.265 + _vol4[3] * 0.095 - 0.485;
+    const billow = 0.62 * cellW1 + 0.38 * cellFin;
+    const s = 0.58 * macR + 0.42 * (billow + 0.5);
+    const tRaw = Math.min(1, Math.max(0, macR * 0.72 + w1G * 0.28));
+    const turret = Math.pow(tRaw, 2.2);
+    const lift = deckThr + 0.34 * h * h - 0.48 * turret * ss(0.10, 0.92, h);
     const cov = ss(lift, lift + 0.16, s);
     if (cov <= 0) return 0;
-    let d = cov * ss(0, 0.16, h) * ss(1.0, 0.78, h);
+    let d = cov * ss(0, 0.10, h) * ss(1.0, 0.78, h);
     if (d > 0.01 && d < 0.45) {
       sampleVol(pBx * 0.85, pBy * 0.85, pBz * 0.85 + cloudTime * 0.004);
-      d -= (0.5 - _vol4[3]) * 0.5 * U_EROSION * (1 - 0.25 * h);
+      d -= (0.5 - _vol4[3]) * 0.24 * U_EROSION * (1 - 0.25 * h);
     }
     return Math.min(1, Math.max(0, d * 1.75)) * hole;
   }
@@ -2201,31 +2203,9 @@ export function createVFX(THREE, env) {
   const clouds = new THREE.Mesh(cloudGeo, cloudMat);
   clouds.frustumCulled = false; clouds.renderOrder = 2;
   clouds.castShadow = false; clouds.receiveShadow = false;
+  clouds.visible = false;   // legacy 2D billboard puffs retired (3D volumetric deck owns the sky)
   scene.add(clouds);
-  const order = new Uint32Array(NP).map((_, i) => i), dist = new Float32Array(NP);
-  let sortTimer = 0;
-  function sortClouds(dt, force) {
-    sortTimer -= dt;
-    if (sortTimer > 0 && !force) return;
-    sortTimer = 0.2;
-    const p = camera.position;
-    let activeCount = 0;
-    for (let i = 0; i < NP; i++) {
-      const q = puffs[i], b = banks[q.bi];
-      if (!b.on) continue;
-      dist[i] = (q.x + b.wx - p.x) ** 2 + (q.y - p.y) ** 2 + (q.z + b.wz - p.z) ** 2;
-      order[activeCount++] = i;
-    }
-    order.subarray(0, activeCount).sort((a, b) => dist[b] - dist[a]);
-    for (let k = 0; k < activeCount; k++) {
-      const q = puffs[order[k]], b = banks[q.bi];
-      aOff.array[k * 3] = q.x + b.wx; aOff.array[k * 3 + 1] = q.y; aOff.array[k * 3 + 2] = q.z + b.wz;
-      aData.array[k * 4] = q.s; aData.array[k * 4 + 1] = q.h; aData.array[k * 4 + 2] = q.rot; aData.array[k * 4 + 3] = q.tile;
-      aExt.array[k * 2] = q.str; aExt.array[k * 2 + 1] = q.al * (b.edgeAlpha === undefined ? 1 : b.edgeAlpha);
-    }
-    cloudGeo.instanceCount = activeCount;
-    aOff.needsUpdate = true; aData.needsUpdate = true; aExt.needsUpdate = true;
-  }
+  function sortClouds() { clouds.visible = false; }   // no-op: billboard puffs retired
   sortClouds(0, true);
 
   let coverage = 1;
@@ -2241,7 +2221,7 @@ export function createVFX(THREE, env) {
       if (b.dbg) continue;
       b.on = cloudSea ? !!b.sea : !b.sea && b.rank < 0.5 + 0.5 * k;    // CLEAR ~65 %, SCATTERED ~86 %, overcast all
     }
-    // Sea mode: the deck drops to 3,500-5,800 ft beyond the arena with a broken-cumulus threshold.
+    // Sea mode: the deck drops to the 2,200-9,700 ft band beyond the arena with a broken-cumulus threshold.
     // v1.2.1: higher thresholds keep ~65-75 % of the sky open blue (CLEAR 0.53 / SCATTERED 0.37 / OVERCAST 0.26).
     deckThr = cloudSea ? 0.44 : 0.64 - 0.38 * k;
     [deckBase, deckThick] = cloudSea ? DECK_SEA : DECK_HI;
@@ -2374,8 +2354,9 @@ export function createVFX(THREE, env) {
     deckMat.uniforms.uSun.value.copy(SUN).normalize();
     deckMat.uniforms.uCamFwd.value.copy(camera.getWorldDirection(_cf));
     cloudMat.uniforms.uSunV.value.copy(_sv.copy(SUN).normalize().transformDirection(camera.matrixWorldInverse));
-    const above = camera.position.y > deckBase + deckThick * 0.5;
-    deck.renderOrder = above ? 3 : 1; clouds.renderOrder = 2;
+    const aboveBase = camera.position.y >= deckBase - 120;
+    deck.scale.setScalar(aboveBase ? 160 / 38000 : 1);   // 160 m sphere: behind the jet, ahead of ocean/terrain
+    deck.renderOrder = aboveBase ? 3 : 1;
   }
   function updateWind(dt) {
     cloudTime += dt;

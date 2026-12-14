@@ -71,6 +71,9 @@ test('buildCloudDeckFragmentGLSL carries the shader contract', () => {
   assert.ok(!glsl.includes('* 1.15'), 'liquid domain-warp * 1.15 must not return');
   assert.ok(glsl.includes('(mac.gba - 0.5) * 0.08'), 'subtle cumulus warp missing');
   assert.ok(glsl.includes('tau *= 0.0065'), 'tau optical-depth scaling missing');
+  assert.ok(glsl.includes('sp.y -= uTime *'), 'upward thermal convection missing');
+  assert.ok(glsl.includes('pow(clamp(mac.r * 0.72 + w1.g * 0.28'), 'emergent turret shaping missing');
+  assert.ok(glsl.includes('smoothstep(0.004, 0.025, -rd.y)'), 'above-deck grazing fade missing');
   const fb = buildCloudDeckFragmentGLSL({ isGL2: false });
   assert.ok(!fb.includes('sampler3D'), 'WebGL1 fallback must not declare sampler3D');
   assert.ok(fb.includes('#include <logdepthbuf_fragment>'), 'fallback keeps logdepthbuf');
