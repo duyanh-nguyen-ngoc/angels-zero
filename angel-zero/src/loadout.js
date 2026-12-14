@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — persistent special-weapon choice + squadron paint catalogue.
 // Two small localStorage keys, validated on read: a corrupt / foreign value or a
 // storage exception (private mode, blocked site data) falls back to the defaults.

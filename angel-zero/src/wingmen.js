@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — wingman bank-to-turn flight (extracted from index.html).
 // Zero per-frame allocations: one reused state object and module scratch.
 export function createWingmenFlight(THREE, env) {

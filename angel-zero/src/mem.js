@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — deterministic GPU/CPU disposal helpers.
 //
 // disposeObject3D(root, opts): walk an Object3D subtree and dispose every

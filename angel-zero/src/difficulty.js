@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — difficulty presets (Start Briefing selector, persisted in localStorage).
 // Angles in degrees here; src/combat.js converts with D2R. ACE = pre-s51a tuning
 // (plus the CombatDirector cap / stagger).

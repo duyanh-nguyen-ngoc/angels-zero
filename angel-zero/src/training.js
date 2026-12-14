@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — guided 6-step flight & weapons qualification.
 // Zero allocations per frame: one preallocated state object, scalar timers only.
 

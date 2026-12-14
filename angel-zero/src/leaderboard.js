@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — lightweight leaderboard client with a clean local fallback.
 // The Pages Function API is optional: on python server.py / headless CI the
 // network call simply fails quietly and the personal top-10 board is used.
