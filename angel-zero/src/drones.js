@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — pooled OSM-style agile drone swarm (extracted from combat.js).
 // Zero per-frame allocations: typed-array pool, one shared material/geometry.
 export function createDroneSwarm(THREE, env) {

@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — Gamepad API + mobile touch controls.
 // Zero per-frame allocations: one reused state object, scalar timers only.
 // Desktop mouse/keyboard behaviour is untouched unless a stick is deflected or touch is active.

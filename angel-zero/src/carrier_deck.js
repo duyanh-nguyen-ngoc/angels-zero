@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — Living Carrier Deck & Naval Polish:
 // Articulated US Navy deck crew with animated catapult shooter launch pose,
 // working Fresnel Lens Optical Landing System ("Meatball") with live 3.5 deg

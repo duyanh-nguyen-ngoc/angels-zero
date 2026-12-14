@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — physical 3D bubble canopy glass (1st-person cockpit).
 //
 // A curved acrylic shell around the pilot, built in the cockpit-rig frame (eye at

@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — randomized dynamic weather.
 // Four states rolled with the time of day on every sortie / restart (or picked
 // with the briefing's [ CYCLE WEATHER ] button):

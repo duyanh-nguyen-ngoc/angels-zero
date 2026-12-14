@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — YouTube / YouTube Music playlist player.
 // Thin wrapper around the IFrame Player API. No Web Audio node is created here:
 // music is a separate <iframe> element, so all jet / radio / VWS SFX stay intact.
