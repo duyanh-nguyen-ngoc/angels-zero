@@ -52,28 +52,31 @@ function rotVec(qx, qy, qz, qw, vx, vy, vz, o) {
 export function cameraToCloudLab(pos, quat, fovDeg, out) {
   rotVec(quat.x, quat.y, quat.z, quat.w, 0, 0, -1, _f);       // three.js forward
   rotVec(quat.x, quat.y, quat.z, quat.w, 1, 0, 0, _r);        // three.js right
-  // r_ref = normalize(f x worldUp(0,1,0)) = normalize((-f.z, 0, f.x))
-  let rx = -_f[2]; const ry = 0; let rz = _f[0];
-  const rl = Math.hypot(rx, rz) || 1;
-  rx /= rl; rz /= rl;
-  _rr[0] = rx; _rr[1] = ry; _rr[2] = rz;
-  // u_ref = r_ref x f
-  _uu[0] = _rr[1] * _f[2] - _rr[2] * _f[1];
-  _uu[1] = _rr[2] * _f[0] - _rr[0] * _f[2];
-  _uu[2] = _rr[0] * _f[1] - _rr[1] * _f[0];
-  out.position[0] = pos.x / 1000;
-  out.position[1] = pos.y / 1000;
+  // Mirror X to convert right-handed Three.js to cloud-lab's left-handed frame
+  // so turning right and banking right match 1:1.
+  const fx = -_f[0], fy = _f[1], fz = _f[2];
+  const rx = -_r[0], ry = _r[1], rz = _r[2];
+  const yaw = Math.atan2(fx, fz);
+  const cy = Math.cos(yaw), sy = Math.sin(yaw);
+  // Left-handed cloud-lab screen-right reference: r_ref = (cos(yaw), 0, -sin(yaw))
+  _rr[0] = cy; _rr[1] = 0; _rr[2] = -sy;
+  // u_ref = cross(f, r_ref)
+  _uu[0] = fy * _rr[2] - fz * _rr[1];
+  _uu[1] = fz * _rr[0] - fx * _rr[2];
+  _uu[2] = fx * _rr[1] - fy * _rr[0];
+  out.position[0] = -pos.x / 1000;
+  out.position[1] = _clamp(0.15 + (pos.y / 1000) * 0.65, 0.15, 6.5);
   out.position[2] = pos.z / 1000;
-  out.yaw = Math.atan2(_f[0], _f[2]);
-  out.pitch = Math.asin(_clamp(_f[1], -1, 1));
-  out.roll = Math.atan2(_r[0] * _uu[0] + _r[1] * _uu[1] + _r[2] * _uu[2], _r[0] * _rr[0] + _r[1] * _rr[1] + _r[2] * _rr[2]);
+  out.yaw = yaw;
+  out.pitch = Math.asin(_clamp(fy, -1, 1));
+  out.roll = Math.atan2(rx * _uu[0] + ry * _uu[1] + rz * _uu[2], rx * _rr[0] + ry * _rr[1] + rz * _rr[2]);
   out.fov = fovDeg;
   return out;
 }
 
 /**
  * Convert a Three.js sun direction (unit, pointing toward the sun) into
- * cloud-lab bearing/elevation degrees (bearing azimuth from +Z toward +X).
+ * cloud-lab bearing/elevation degrees (mirrored X to match camera frame).
  * @param {{ x: number, y: number, z: number }} sunDir
  * @param {CloudLabSunState} out mutated result
  * @returns {CloudLabSunState} the same out object
@@ -81,20 +84,21 @@ export function cameraToCloudLab(pos, quat, fovDeg, out) {
 export function sunToCloudLab(sunDir, out) {
   const len = Math.hypot(sunDir.x, sunDir.y, sunDir.z) || 1;
   const y = _clamp(sunDir.y / len, -1, 1);
-  out.bearing = Math.atan2(sunDir.x, sunDir.z) * 180 / Math.PI;
+  out.bearing = Math.atan2(-sunDir.x, sunDir.z) * 180 / Math.PI;
   out.elevation = Math.max(-35, Math.min(89, Math.asin(y) * 180 / Math.PI));
   return out;
 }
 
 /**
- * Map ANGELS ZERO weather/coverage + sun elevation to cloud-lab catalog keys.
+ * Map ANGELS ZERO weather/coverage + sun elevation to infinite 360-deg
+ * MIRRORED_REPEAT cloud-lab catalog keys (sea / stratocumulus).
  * @param {number} coverage 0..1 cloud coverage
  * @param {boolean} cloudSea cloud-sea mode
  * @param {number} sunY sun direction Y (1 = zenith, negative = below horizon)
  * @returns {CloudLabPresetPick}
  */
 export function pickCloudLabPreset(coverage, cloudSea, sunY) {
-  const cloud = cloudSea ? 'sea' : coverage >= 0.72 ? 'cumulonimbus' : coverage >= 0.35 ? 'cumulus' : 'stratocumulus';
+  const cloud = (cloudSea || coverage >= 0.45) ? 'sea' : 'stratocumulus';
   let lighting;
   if (sunY < 0) lighting = 'moon';
   else if (sunY < 0.1) lighting = coverage > 0.6 ? 'ember' : 'gold';
@@ -128,7 +132,7 @@ export function createCloudLabBridge(THREE, env) {
   const canvas = typeof document !== 'undefined' ? document.createElement('canvas') : null;
   const camState = { position: [0, 0.1, 0], yaw: 0, pitch: 0, roll: 0, fov: 60 };
   const sunState = { bearing: 0, elevation: 20 };
-  const drawOpts = { cloud: 'cumulus', lighting: 'alpine', seed: 18, bearing: 0, elevation: 20 };
+  let drawOpts = { cloud: 'sea', lighting: 'alpine', seed: 18, bearing: 0, elevation: 20 };
   let clouds = null;
   let tex = null;
   let skyMesh = null;
@@ -136,9 +140,9 @@ export function createCloudLabBridge(THREE, env) {
   let ready = false;
   let failed = false;
   let disposed = false;
-  let capW = 960, capH = 540;
+  let capW = 854, capH = 480;
   if (typeof window !== 'undefined' && window.innerWidth) {
-    capW = Math.min(960, Math.max(320, Math.round(window.innerWidth * 0.5)));
+    capW = Math.min(854, Math.max(320, Math.round(window.innerWidth * 0.5)));
     capH = Math.round(capW * 9 / 16);
   }
   if (software) { capW = 480; capH = 270; }
@@ -161,6 +165,7 @@ export function createCloudLabBridge(THREE, env) {
       const modUrl = new URL('./vendor/cloud-lab/index.mjs', window.location.href).href;
       const mod = await import(/* @vite-ignore */ modUrl);
       if (disposed) return;
+      drawOpts = mod.scene({ cloud: drawOpts.cloud, lighting: drawOpts.lighting, seed: 18 });
       clouds = await mod.createCloudRenderer(canvas);
       if (disposed) { clouds.dispose(); clouds = null; return; }
       tex = new THREE.CanvasTexture(canvas);
@@ -191,19 +196,11 @@ export function createCloudLabBridge(THREE, env) {
     update(dt, simTime, camera, sunDir) {
       if (!ready || !clouds || !camera || !sunDir) return;
       cameraToCloudLab(camera.position, camera.quaternion, camera.fov, camState);
-      // Wrap the horizontal km position into the cloud volume neighbourhood.
-      for (const ax of [0, 2]) {
-        let v = camState.position[ax];
-        v = ((v + 9.5) % 19 + 19) % 19 - 9.5;
-        camState.position[ax] = v;
-      }
-      if (camState.position[1] < 0.05) camState.position[1] = 0.05;
-      if (camState.position[1] > 12) camState.position[1] = 12;
       sunToCloudLab(sunDir, sunState);
       // Quantize to 1deg steps: the engine re-bakes its lighting volume when these change.
       drawOpts.bearing = Math.round(sunState.bearing);
       drawOpts.elevation = Math.round(sunState.elevation);
-      clouds.draw(drawOpts, camState, simTime, { quality: 0, accumulate: false });
+      clouds.draw(drawOpts, camState, simTime, { quality: 1, accumulate: false });
       if (tex) tex.needsUpdate = true;
     },
     resize,
