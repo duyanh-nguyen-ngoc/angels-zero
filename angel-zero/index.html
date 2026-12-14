@@ -31,9 +31,9 @@
 <link rel="modulepreload" href="./src/clipmap.js?v=bd51d070" />
 <link rel="modulepreload" href="./src/cloud_moisture.js?v=1ea4564d" />
 <link rel="modulepreload" href="./src/clutter.js?v=0d2f114b" />
-<link rel="modulepreload" href="./src/combat_naval.js?v=c42c50ce" />
+<link rel="modulepreload" href="./src/combat_naval.js?v=7a958b39" />
 <link rel="modulepreload" href="./src/damagefx.js?v=8ec48938" />
-<link rel="modulepreload" href="./src/debug_tuning.js?v=02838bf1" />
+<link rel="modulepreload" href="./src/debug_tuning.js?v=9af58a45" />
 <link rel="modulepreload" href="./src/difficulty.js?v=99f3cb09" />
 <link rel="modulepreload" href="./src/drones.js?v=5887898c" />
 <link rel="modulepreload" href="./src/eject.js?v=956f2679" />
@@ -60,7 +60,7 @@
 <link rel="modulepreload" href="./src/missions.js?v=8eb9faf7" />
 <link rel="modulepreload" href="./src/noise.js?v=6d065a5a" />
 <link rel="modulepreload" href="./src/nvg.js?v=2cfdb807" />
-<link rel="modulepreload" href="./src/ocean.js?v=43954737" />
+<link rel="modulepreload" href="./src/ocean.js?v=bed9df25" />
 <link rel="modulepreload" href="./src/profile.js?v=fc9070fe" />
 <link rel="modulepreload" href="./src/profile_sync.js?v=d5d280e9" />
 <link rel="modulepreload" href="./src/radio.js?v=8d5eff09" />
@@ -495,7 +495,7 @@ import { createStormFX } from './src/stormfx.js?v=48357d51';
 import { createWetDeck } from './src/wetdeck.js?v=085746d7';
 import { createBlastFX } from './src/blastfx.js?v=82413e46';
 import { createHUD } from './src/hud.js?v=e59224e0';
-import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=7384de53';
+import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=b24021da';
 import { shaped } from './src/input_math.js';
 import { createGameState } from './src/state.js?v=9c4db3a9';
 import { createEjection } from './src/eject.js?v=956f2679';
@@ -533,7 +533,7 @@ import { encodeReplay, decodeReplay, buildReplayUrl, createSortieRecorder, REC_S
 import { fetchLeaderboard, submitScore } from './src/leaderboard.js?v=e16399c7';
 import { collectPilotSnapshot, applyPilotSnapshot, exportPilotCode, importPilotCode, generateSyncId, getSyncId, setSyncId, isSyncEnabled, setSyncEnabled, pushCloudProfile, pullCloudProfile, syncNow, setRefreshCallback } from './src/profile_sync.js?v=d5d280e9';
 import { createInputExt } from './src/input_ext.js?v=26ef7592';
-import { createOcean } from './src/ocean.js?v=43954737';
+import { createOcean } from './src/ocean.js?v=bed9df25';
 import { createWingmenFlight } from './src/wingmen.js?v=5fdcf826';
 import { createFlightPhysics } from './src/flight.js?v=4cb0105b';
 import { createGForce } from './src/gforce.js?v=c7f53b6d';
@@ -3917,7 +3917,7 @@ function updateCameraAndVisuals(dt, now) {
   // --- sea-skim rooster tail + jet-wash water pickup ---
   const seaY = oceanSys.waveHeight(state.position.x, state.position.z);
   const skimAlt = Math.max(0, state.position.y - seaY), skimKt = state.speed * 1.94384;
-  skimTgt = THREE.MathUtils.clamp(1 - skimAlt / 55, 0, 1) * THREE.MathUtils.clamp((skimKt - 110) / 220, 0, 1);
+  skimTgt = THREE.MathUtils.clamp(1 - skimAlt / 85, 0, 1) * THREE.MathUtils.clamp((skimKt - 110) / 220, 0, 1);
   skimTgt = Math.min(1, skimTgt * (1 + 0.75 * THREE.MathUtils.clamp((25 - skimAlt) / 25, 0, 1)) * (1 + 0.35 * (state.afterburner || 0)));
   if (appMode !== 'PLAY' || flightMode !== 'FLY' || carrier.phase || autoland.on || autoland.ph) skimTgt = 0;
   if (world.heightAt(state.position.x, state.position.z) >= 0.5) skimTgt = 0;

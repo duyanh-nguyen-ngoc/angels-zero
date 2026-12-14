@@ -483,6 +483,7 @@ export function createCombatNaval(deps) {
     buildAlliedCarrier, mountJbd, updateJbd, allyCollision, carrierActive,
     placeCarrier, updateAlly, placeAllyLights, fastBounds,
     makeWake, parkCarrierGpu, parkStagedGpu, disposeShip,
-    wakeSlot, fillWakeShips, forEachShipRoot
+    wakeSlot, fillWakeShips, forEachShipRoot,
+    _allyScratch, _lpLocal, _allyInvQ, _allyBox, _allySize, _allyCenter, _ray, _rayDown, _rayOrigin, _fbBox
   };
 }
