@@ -1,4 +1,9 @@
 // @ts-check
+/**
+ * YouTube IFrame API globals (injected by the API loader at runtime).
+ * @typedef {Window & { YT?: any, onYouTubeIframeAPIReady?: () => void }} YtWindow
+ */
+/** @type {YtWindow} */ const _win = window;
 // ANGELS ZERO — YouTube / YouTube Music playlist player.
 // Thin wrapper around the IFrame Player API. No Web Audio node is created here:
 // music is a separate <iframe> element, so all jet / radio / VWS SFX stay intact.
@@ -70,7 +75,7 @@ export function createYouTubeMusic(opts = {}) {
 
   // ---------------------------------------------------------------- API loading
   function apiReady() {
-    if (!window.YT || !window.YT.Player) { info.status = 'API FAIL'; emit(); return; }
+    if (!_win.YT || !_win.YT.Player) { info.status = 'API FAIL'; emit(); return; }
     const host = document.createElement('div');
     host.id = 'azYtPlayer';
     host.style.cssText = 'position:fixed;left:-2px;top:-2px;width:2px;height:2px;opacity:0.001;pointer-events:none;z-index:-1;';
@@ -79,7 +84,7 @@ export function createYouTubeMusic(opts = {}) {
     if (location.protocol === 'http:' || location.protocol === 'https:') {
       playerVars.origin = location.origin;
     }
-    player = new window.YT.Player(host, {
+    player = new _win.YT.Player(host, {
       width: '2', height: '2',
       playerVars,
       events: {
@@ -98,7 +103,7 @@ export function createYouTubeMusic(opts = {}) {
           emit();
         },
         onStateChange: e => {
-          const YTS = window.YT.PlayerState;
+          const YTS = _win.YT.PlayerState;
           info.playing = e.data === YTS.PLAYING;
           info.status = e.data === YTS.PLAYING ? 'YT PLAY'
             : e.data === YTS.PAUSED ? 'YT PAUSED'
@@ -141,15 +146,15 @@ export function createYouTubeMusic(opts = {}) {
   }
   function loadApi() {
     if (noBgm || player) return;
-    if (window.YT && window.YT.Player) { apiReady(); return; }
+    if (_win.YT && _win.YT.Player) { apiReady(); return; }
     if (apiLoading) return;
     apiLoading = true;
     const tag = document.createElement('script');
     tag.src = 'https://www.youtube.com/iframe_api';
     const first = document.getElementsByTagName('script')[0];
     (first ? first.parentNode : document.head).insertBefore(tag, first);
-    const prev = window.onYouTubeIframeAPIReady;
-    window.onYouTubeIframeAPIReady = () => { if (prev) prev(); apiLoading = false; apiReady(); };
+    const prev = _win.onYouTubeIframeAPIReady;
+    _win.onYouTubeIframeAPIReady = () => { if (prev) prev(); apiLoading = false; apiReady(); };
   }
 
   // ---------------------------------------------------------------- state / emit
