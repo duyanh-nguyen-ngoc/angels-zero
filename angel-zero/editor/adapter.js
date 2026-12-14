@@ -4,7 +4,7 @@
 
 import {
   MAPS,
-  GORGE_FORT,
+  _GORGE_FORT,
   GORGE_GATE_Z,
   GORGE_X0,
   GORGE_Z0,

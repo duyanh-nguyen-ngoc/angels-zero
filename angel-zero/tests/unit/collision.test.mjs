@@ -11,7 +11,7 @@ import { sweptSurfaceHit, createHullCollision } from '../../src/collision.js';
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const ID = new THREE.Quaternion();
 const NOSEA = { terrainHeight: (x, z) => terrain(x, z), waterHeight: () => -Infinity, isExempt: () => false };
-function terrain(x, z) {
+function terrain(x, _z) {
   const d = Math.abs(x);
   if (d < 10) return 100 - (100 * d) / 10;   // 20 m wide triangular ridge, crest y=100 at x=0
   return 0;

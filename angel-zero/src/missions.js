@@ -116,10 +116,10 @@ export function missionConfig(m) {
 
 const read = () => {
   try { const v = localStorage.getItem(MISSION_KEY); return MISSIONS[v] ? v : MISSION_ORDER[0]; }
-  catch (e) { return MISSION_ORDER[0]; }
+  catch (_e) { return MISSION_ORDER[0]; }
 };
 export const loadMission = read;
 export function saveMission(id) {
   if (!MISSIONS[id]) return false;
-  try { localStorage.setItem(MISSION_KEY, id); return true; } catch (e) { return false; }
+  try { localStorage.setItem(MISSION_KEY, id); return true; } catch (_e) { return false; }
 }

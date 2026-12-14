@@ -33,42 +33,42 @@
 // what is on screen (scripts/terrain_parity.mjs checks it).
 
 export { WORLD, RWY, CORE } from './geography.js?v=830fb57f';
-const FT = 0.3048;
-import { WORLD, RWY, CORE, createGeography } from './geography.js?v=830fb57f';
+const _FT = 0.3048;
+import { WORLD, RWY, _CORE, createGeography } from './geography.js?v=830fb57f';
 
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loadTerrainPack, evictTerrainPack, createSampler } from './terrainpack.js?v=e92951bc';
-import { createClipmap, CM_VERTEX_PARS, CM_VERTEX_BODY, TERRAIN_HEIGHT_GLSL } from './clipmap.js?v=bd51d070';
+import { loadTerrainPack, evictTerrainPack, createSampler } from './terrainpack.js?v=9d7402c0';
+import { createClipmap, CM_VERTEX_PARS, CM_VERTEX_BODY, TERRAIN_HEIGHT_GLSL } from './clipmap.js?v=93564fa2';
 import { gorgePropSites } from './gorgesites.js?v=609f41e0';
-import { createClutter } from './clutter.js?v=0d2f114b';
-import { disposeObject3D } from './mem.js?v=7e7000b7';
+import { createClutter } from './clutter.js?v=81c58b24';
+import { disposeObject3D } from './mem.js?v=a75767d2';
 import { createArchipelagoTheatre } from './theatres/archipelago.js?v=00dd164b';
 import { createGorgeTheatre } from './theatres/gorge.js?v=592a0818';
 import { createStraitTheatre } from './theatres/strait.js?v=54822bc6';
 import { generateHarborCity } from './harbor_city_gen.js?v=0f3fbae2';
 import { createCityCollider } from './city_collider.js?v=4c6b79a8';
 import { createManhattanTheatre } from './theatres/manhattan.js?v=c25d9cb5';
-import { gorgeCentreX, gorgeSlope, gorgeHeading, gorgeDist, GORGE_FLOOR_Y, GORGE_RIM_Y, GORGE_CRATER_R,
-  GORGE_CRATER_WALL_Y, GORGE_CRATER_Z, GORGE_GATE_Z, GORGE_GATE_N, GORGE_FORT, CEIL_M,
-  GORGE_BBOX, GORGE_HALF_W, GORGE_RAMP_W, SEA_FLOOR_Y, RUNWAY_BBOX,
-  GORGE_SC_X, GORGE_SC_ZA, GORGE_SC_ZB, GORGE_SC_HALF_W, GORGE_SC_RAMP_W, GORGE_SC_FLOOR_Y,
-  GORGE_SC_ARCH_Z, GORGE_SC_ARCH_Y0, GORGE_SC_ARCH_Y1, GORGE_SC_ARCH_W, GORGE_SC_ARCH_D } from './maps.js?v=488d6c94';
+import { gorgeCentreX, _gorgeSlope, _gorgeHeading, gorgeDist, GORGE_FLOOR_Y, GORGE_RIM_Y, GORGE_CRATER_R,
+  _GORGE_CRATER_WALL_Y, GORGE_CRATER_Z, _GORGE_GATE_Z, _GORGE_GATE_N, GORGE_FORT, _CEIL_M,
+  GORGE_BBOX, _GORGE_HALF_W, _GORGE_RAMP_W, SEA_FLOOR_Y, RUNWAY_BBOX,
+  _GORGE_SC_X, _GORGE_SC_ZA, _GORGE_SC_ZB, _GORGE_SC_HALF_W, _GORGE_SC_RAMP_W, _GORGE_SC_FLOOR_Y,
+  _GORGE_SC_ARCH_Z, _GORGE_SC_ARCH_Y0, _GORGE_SC_ARCH_Y1, _GORGE_SC_ARCH_W, _GORGE_SC_ARCH_D } from './maps.js?v=488d6c94';
 
 export function createWorld(THREE, env) {
   const { scene, createNoise2D, fbm } = env;
   const clamp = THREE.MathUtils.clamp;
   // Smoothstep that also works with reversed edges (a > b): 1 at a .. 0 at b.
-  const ss = (x, a, b) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-  const nCoast = createNoise2D(4242), nHill = createNoise2D(991), nDet = createNoise2D(7);
-  const nRidge = createNoise2D(1337), nSea = createNoise2D(2718), nVeg = createNoise2D(31);
+  const _ss = (x, a, b) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const _nCoast = createNoise2D(4242), _nHill = createNoise2D(991), _nDet = createNoise2D(7);
+  const _nRidge = createNoise2D(1337), _nSea = createNoise2D(2718), nVeg = createNoise2D(31);
 
   /* ---------------------------------------------- geography (Terrain v2) */
   // Every theatre's analytic relief lives in src/geography.js (shared with the offline
   // baker). The runtime renders and collides against the BAKED packs; the analytic
   // functions remain only for strait / gorge prop placement on erosion-protected sites.
   const G = createGeography({ createNoise2D, fbm });
-  const { analyticHeight, gorgeHeight, straitHeight, BRIDGES, DECK_TOP, DECK_UNDER, TOWER_TOP, REEF,
-    canyonX, canyonHalf, capsule, ridged, inApproach } = G;
+  const { analyticHeight, gorgeHeight, straitHeight, DECK_TOP, DECK_UNDER, TOWER_TOP,
+    canyonX, canyonHalf, capsule, inApproach } = G;
 
   /* ------------------------------------------- baked terrain packs + heightAt */
   // packs[mode] = decoded baked pack; samplers[mode] = exact CPU twin of the clipmap VS.
@@ -98,7 +98,7 @@ export function createWorld(THREE, env) {
   // heightAt(x, z): baked 2048^2 bilinear + crag (near the viewer) + horizon outside the core;
   // identical to what the clipmap draws. Ocean-only maps answer the open-ocean floor.
   function heightAt(x, z) { return oceanMode ? SEA_FLOOR_Y : sampler.heightAt(x, z); }
-  const OCEAN_HEIGHT = () => SEA_FLOOR_Y;
+  const _OCEAN_HEIGHT = () => SEA_FLOOR_Y;
 
   /* -------------------------------------------------- terrain mesh */
   // v1.2.1 seamless RGB detail atlas (built once at boot):
@@ -1637,9 +1637,9 @@ export function createWorld(THREE, env) {
   scene.add(lightPts);
 
   /* --------------------------------------------------------------- frame */
-  let night = 0;
+  let _night = 0;
   function update(dt, t, nightLevel, renderer, camera) {
-    night = nightLevel;
+    _night = nightLevel;
     TERRAIN_U.uCloudOff.value.copy(FARM_U.uCloudOff.value);   // wind-synced cloud shadows (in-place, zero alloc)
     if (cityTheatre && cityTheatre.mounted) cityTheatre.updateLighting(FARM_U.uSun.value.y, nightLevel, t);
     lightMat.uniforms.uTime.value = t;

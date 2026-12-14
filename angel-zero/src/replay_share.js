@@ -51,7 +51,7 @@ async function deflate(bytes) {
     const cs = new CompressionStream('deflate-raw');
     const stream = new Blob([bytes]).stream().pipeThrough(cs);
     return { flag: 1, bytes: new Uint8Array(await new Response(stream).arrayBuffer()) };
-  } catch (e) { return { flag: 0, bytes }; }
+  } catch (_e) { return { flag: 0, bytes }; }
 }
 async function inflate(bytes, flag) {
   if (flag === 0) return bytes;
@@ -172,7 +172,7 @@ export async function decodeReplay(token) {
     }
     if (o !== bytes.length) return null;               // reject trailing garbage
     return { meta: { v: VERSION, callsign, mission, aircraft, rank, score, kills, timeS, outcome }, trace, events };
-  } catch (e) { return null; }
+  } catch (_e) { return null; }
 }
 
 export function buildReplayUrl(encoded) {

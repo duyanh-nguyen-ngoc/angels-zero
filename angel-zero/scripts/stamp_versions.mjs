@@ -62,7 +62,7 @@ const assetGlbs = [
   'assets/f22_cockpit.glb',
   'assets/models/uss_enterprise.glb',
 ];
-const vendorAddons = [
+const _vendorAddons = [
   'vendor/three/build/three.module.min.js',
   'vendor/three/examples/jsm/environments/RoomEnvironment.js',
   'vendor/three/examples/jsm/libs/meshopt_decoder.module.js',

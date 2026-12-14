@@ -89,7 +89,7 @@ function decodeInWorker(meta, hBuf, sBuf, hzBuf) {
       _workerPending.set(id, { resolve, reject });
       _worker.postMessage({ id, meta, hBuf, sBuf, hzBuf }, xfer);
     });
-  } catch (e) { return null; }
+  } catch (_e) { return null; }
 }
 export function loadTerrainPack(map, base = 'assets/terrain', tag = '') {
   if (_packCache.has(map)) return _packCache.get(map);

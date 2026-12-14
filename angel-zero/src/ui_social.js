@@ -12,10 +12,10 @@ export function createSocialUI(deps) {
   const dbSocialMsg = document.getElementById('dbSocialMsg');
   const lbOverlay = document.getElementById('lbOverlay');
   let sharedReplay = null;
-  try { dbCallsign.value = localStorage.getItem('az_callsign') || 'WARDEN-1'; } catch (e) { dbCallsign.value = 'WARDEN-1'; }
+  try { dbCallsign.value = localStorage.getItem('az_callsign') || 'WARDEN-1'; } catch (_e) { dbCallsign.value = 'WARDEN-1'; }
   dbCallsign.addEventListener('change', () => {
     dbCallsign.value = (dbCallsign.value.toUpperCase().replace(/[^A-Z0-9\-_]/g, '') || 'WARDEN-1').slice(0, 14);
-    try { localStorage.setItem('az_callsign', dbCallsign.value); } catch (e) { /* storage unavailable */ }
+    try { localStorage.setItem('az_callsign', dbCallsign.value); } catch (_e) { /* storage unavailable */ }
   });
   async function flashSocial(text) {
     dbSocialMsg.textContent = text;
@@ -47,9 +47,9 @@ export function createSocialUI(deps) {
       }, pts, evs);
       const url = buildReplayUrl(token);
       try { await navigator.clipboard.writeText(url); flashSocial('COPIED REPLAY LINK!'); }
-      catch (err) { window.prompt('COPY REPLAY LINK:', url); }
+      catch (_err) { window.prompt('COPY REPLAY LINK:', url); }
       if (DEBUG) console.log('[ANGELS_ZERO] replay link', url);
-    } catch (err) { flashSocial('SHARE FAILED'); }
+    } catch (_err) { flashSocial('SHARE FAILED'); }
   });
   document.getElementById('dbSubmitScore').addEventListener('click', async e => {
     e.stopPropagation();
@@ -157,7 +157,7 @@ export function createSocialUI(deps) {
     e.stopPropagation();
     const code = await exportPilotCode();
     try { await navigator.clipboard.writeText(code); psFlash('COPIED!'); }
-    catch (err) { window.prompt('COPY PILOT CODE:', code); }
+    catch (_err) { window.prompt('COPY PILOT CODE:', code); }
   });
   document.getElementById('psRestoreCode').addEventListener('click', async e => {
     e.stopPropagation();
@@ -181,7 +181,7 @@ export function createSocialUI(deps) {
     try {
       const res = applyPilotSnapshot(JSON.parse(await f.text()));
       psFlash(res.ok ? 'IMPORTED ' + res.keys + ' KEYS' : 'FAILED: ' + (res.reason || 'invalid'));
-    } catch (err) { psFlash('INVALID FILE'); }
+    } catch (_err) { psFlash('INVALID FILE'); }
     psFile.value = '';
   });
   document.getElementById('psImportJson').addEventListener('click', e => { e.stopPropagation(); psFile.click(); });

@@ -9,15 +9,15 @@
 
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { sweptClosestSq, createInputBuffer } from './missile_guidance.js';
-import { createDroneSwarm } from './drones.js?v=5887898c';
-import { createAceBFM } from './ace_bfm.js?v=62f3462e';
-import { DIFFICULTY_PRESETS } from './difficulty.js?v=99f3cb09';
-import { SPW } from './loadout.js?v=7ca34302';
-import { missionConfig } from './missions.js?v=8eb9faf7';
-import { createCombatNaval } from './combat_naval.js?v=7a958b39';
-import { disposeObject3D } from './mem.js?v=7e7000b7';
+import { createDroneSwarm } from './drones.js?v=9330134b';
+import { createAceBFM } from './ace_bfm.js?v=03e26d99';
+import { DIFFICULTY_PRESETS } from './difficulty.js?v=87c2c2de';
+import { SPW } from './loadout.js?v=49016b0c';
+import { missionConfig } from './missions.js?v=3e51f3f1';
+import { createCombatNaval } from './combat_naval.js?v=d3e18206';
+import { disposeObject3D } from './mem.js?v=a75767d2';
 import { steerUrbanAvoidance, urbanSteerOut, citySphereOut, citySegmentBlocked } from './urban_ai.js?v=c0803c21';
-import { gorgeCentreX, gorgeSlope, gorgeHeading, gorgeDist, GORGE_GATE_Z, GORGE_GATE_N, GORGE_FLOOR_Y, GORGE_RIM_Y, GORGE_CRATER_Z, GORGE_CRATER_R, GORGE_CRATER_WALL_Y, GORGE_FORT, GORGE_ARC_M, GORGE_SPAWN_Z, GORGE_Z0, GORGE_RAMP_W, CEIL_M, GORGE_SC_X, GORGE_SC_ZA, GORGE_SC_ZB, GORGE_SC_HALF_W, GORGE_SC_ARCH_Z, GORGE_SC_ARCH_Y0, GORGE_SC_ARCH_W, GORGE_SC_SKIP, GORGE_SC_SAVE_M } from './maps.js?v=488d6c94';
+import { gorgeCentreX, gorgeSlope, gorgeHeading, gorgeDist, GORGE_GATE_Z, GORGE_GATE_N, GORGE_FLOOR_Y, GORGE_RIM_Y, GORGE_CRATER_Z, GORGE_CRATER_R, GORGE_CRATER_WALL_Y, GORGE_FORT, GORGE_ARC_M, GORGE_SPAWN_Z, GORGE_Z0, GORGE_RAMP_W, CEIL_M, GORGE_SC_X, GORGE_SC_ZA, GORGE_SC_ZB, GORGE_SC_HALF_W, GORGE_SC_ARCH_Z, GORGE_SC_ARCH_Y0, _GORGE_SC_ARCH_W, GORGE_SC_SKIP, GORGE_SC_SAVE_M } from './maps.js?v=488d6c94';
 
 const NM = 1852, FT = 0.3048, G0 = 9.81;
 // Allied CVN model: same 360 m deck as the procedural ship, re-anchored to the GLB.
@@ -36,13 +36,13 @@ export const CAT_BOW = [{ x: -6, z: CAT_Z0, yaw: 0, key: 'bow0' }, { x: 6, z: CA
 export const CAT_WAIST = [{ x: -22, z: CAT_Z0, yaw: -9, key: 'waist0' }];
 export const WING_CAT_DT = [0.6, 1.3];
 // Crippled-bandit damage tells: dark oil ribbons + intermittent hot-orange sparks.
-const DMG_SMOKE_FRAC = 0.5, DMG_TRAIL_N = 8;
+const DMG_SMOKE_FRAC = 0.5, _DMG_TRAIL_N = 8;
 const SPARK_RATE = 6, SPARK_LIFE = 0.35, SPARK_V = 40, SPARK_DUTY = 0.35, SPARK_MAX_R = 3000;
 const CAT_JBD_UP = -55 * Math.PI / 180;
 const CAT_TRAP_X = 22;
-const CARRIER_TRAP_DY = 5.5;                             // ray fallback when a deck hit misses
+const _CARRIER_TRAP_DY = 5.5;                             // ray fallback when a deck hit misses
 // Strike campaign: four jammer bunkers, one-shot-per-sortie, altitude-gated EW field.
-const STRIKE_N = 4, STRIKE_HP_K = 2.2, STRIKE_SPLASH = 110, STRIKE_PTS = 1200, JAM_ALT = 500 * FT, JAM_R = 2800;
+const STRIKE_N = 4, STRIKE_HP_K = 2.2, _STRIKE_SPLASH = 110, STRIKE_PTS = 1200, JAM_ALT = 500 * FT, JAM_R = 2800;
 // Staged naval escalation / trench run / guns-only duel.
 const SHIP_HP = { DDG: 3, CG: 5, CV_FLAG: 10 }, SHIP_SCALE = { DDG: 1, CG: 1.25, CV_FLAG: 1.9 }, SHIP_SAM_CD = 9;
 const AMB_SPAWN_D = 6000, AMB_SPAWN_ALT = 2500, AMB_MAX = 3;
@@ -54,8 +54,8 @@ const FLAG_SALVO_MIN = 18, FLAG_SALVO_MAX = 22, FLAG_TELE_S = 3.0;
 const FLAG_SALVO_N = 6, FLAG_SPREAD_DEG = 14, FLAG_VLS_STAGGER = 0.15;
 const AA_RANGE = 3200, AA_ALT = 3000, AA_CD = 1.4, AA_DMG = 0.015;
 const CANYON_SAM_MAX = 24, CEIL_ARM_DELAY = 8.0, CEIL_HYST_M = 10;
-const CEIL_WARN_S = 3.5, CEIL_SALVO_MIN = 4, CEIL_SALVO_MAX = 6, CEIL_SALVO_CD = 1.8, CEIL_STAGGER = 0.12;
-const CEIL_SAM_MIN_D = 250, CEIL_MASK_M = CEIL_M - 30;
+const CEIL_WARN_S = 3.5, _CEIL_SALVO_MIN = 4, _CEIL_SALVO_MAX = 6, _CEIL_SALVO_CD = 1.8, CEIL_STAGGER = 0.12;
+const _CEIL_SAM_MIN_D = 250, _CEIL_MASK_M = CEIL_M - 30;
 const CANYON_GATE_N = GORGE_GATE_N;
 const CLIMB_WALL_T = 10, CLIMB_SALVO_MIN = 4, CLIMB_SALVO_MAX = 5, CLIMB_SALVO_CD = 2.4, SAM_V = 480, SAM_G = 13, SAM_BRUTAL_V = 600, SAM_BRUTAL_G = 20, SAM_LIFE = 14, SAM_SITE_PER_GATE = 2, CRATER_SITE_N = 8;
 // One-engine recovery + mid-mission ace intrusion.
@@ -64,7 +64,7 @@ const INTR_COMBO = 4, INTR_CUT_S = 1.5, INTR_HP = 160, INTR_DROP_DY = 1800, INTR
 const ENEMY_GUN = { range: 900, cone: 0.99813, burst: 0.6, cd: 1.4, rps: 50, dmg: 0.006, spread: 0.6 * 0.01745 };
 const ACE_DUEL_HP = 100;                       // same airframe HP as any fighter (no boss pool)
 // Duel AI: gun-defence trigger (player nose within 14 deg inside 1.5 km) and loop entry speed.
-const DUEL_THREAT_R = 1500, DUEL_THREAT_COS = Math.cos(14 * Math.PI / 180), DUEL_LOOP_V = 215;
+const _DUEL_THREAT_R = 1500, _DUEL_THREAT_COS = Math.cos(14 * Math.PI / 180), _DUEL_LOOP_V = 215;
 // Ace BFM / BFM energy states and smart countermeasures.
 const YOYO_PITCH = 0.52, YOYO_T = 2.4, YOYO_E_MARGIN = -300, YOYO_AOFF = 50 * Math.PI / 180, YOYO_CLOSE = 60;
 const SCIS_R = 1400, SCIS_PLAYER_COS = Math.cos(20 * Math.PI / 180), SCIS_FLIP_T = [1.2, 1.6], SCIS_G = 8.5, SCIS_V = 230;
@@ -131,11 +131,11 @@ export function createCombat(THREE, env) {
   const LOCK_DECAY = 0.8;   // seeker half-angle / lock time: DIFF.seekerHalf / DIFF.lockTime
   // WARDEN orders + wounded-wingman save. All scalars / preallocated state.
   const WING_ORDERS = ['FORM', 'COVER', 'FOCUS', 'CLEAR'];
-  const WING_ROLES = ['CAP', 'STRIKE'];
+  const _WING_ROLES = ['CAP', 'STRIKE'];
   const SHORTCUT_PTS = 1200, SEAD_CD = 12;
   const ORDER_TEXT = ['WARDEN, FORM ON ME', 'WARDEN, COVER MY SIX', 'WARDEN, FOCUS MY TARGET', 'WARDEN, CLEAR THE SKIES'];
   const COVER_R = 2500, COVER_REAR_COS = Math.cos(110 * Math.PI / 180), ORDER_BADGE_S = 2.0;
-  const LIMP_HP_FRAC = 0.35, LIMP_SPD = 113, LIMP_PURSUERS = 2, LIMP_SAVE_PTS = 1500, LIMP_MIN_T = 60;
+  const LIMP_HP_FRAC = 0.35, _LIMP_SPD = 113, LIMP_PURSUERS = 2, LIMP_SAVE_PTS = 1500, LIMP_MIN_T = 60;
   // Solar IR seeker blind + gun shootdown. All scratch is module-level.
   const SUN_BLIND_COS = Math.cos(12 * Math.PI / 180), SUN_SEEKER_COS = Math.cos(18 * Math.PI / 180);
   const SUN_BLIND_HOLD = 0.5, SUN_MIN_Y = 0.05, SUN_CLOUD_MAX = 0.2;
@@ -592,7 +592,7 @@ const droneStats = droneSwarm.stats;
 const _ricN = new THREE.Vector3(), _ricUp = new THREE.Vector3(0, 1, 0);
   const _gBore = new THREE.Vector3(), _gDir = new THREE.Vector3(), _gVel = new THREE.Vector3(), _gSpawn = new THREE.Vector3();
   function gunIdle() { muzzle.visible = muzzleStreak.visible = false; muzzleT = 0; muzzleLight.intensity = 0; C.gunFiring = false; }
-  function updateGunHeat(dt, triggerHeld) {
+  function updateGunHeat(dt, _triggerHeld) {
     if (C.gunFiring) C.gunHeat = Math.min(1, C.gunHeat + dt / GUN_HEAT_T);
     else C.gunHeat = Math.max(0, C.gunHeat - (GUN_COOL + 0.12 * clamp((S.speed - 150) / 200, 0, 1)) * dt);
     if (!C.gunOverheat && C.gunHeat >= 1) {
@@ -1066,7 +1066,7 @@ const _ricN = new THREE.Vector3(), _ricUp = new THREE.Vector3(0, 1, 0);
     root.updateWorldMatrix(true, false);
     // Four carrier-local corners: off the bow quarter, island pass, astern, loop.
     const pts = SCR_PATH;
-    const deckY = (a.deckYLocal && a.deckYLocal.bow0) || a.deckY || 19;
+    const _deckY = (a.deckYLocal && a.deckYLocal.bow0) || a.deckY || 19;
     const local = (i, x, y, z) => { const k = (base + i) * 3; pts[k] = x; pts[k + 1] = y; pts[k + 2] = z; };
     local(0, (e.scriptSlot ? 1 : -1) * 260, 180, -5000);
     local(1, (e.scriptSlot ? 1 : -1) * 220, 180, -220);
@@ -2492,7 +2492,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     return out.sort(_rcByScore);
   }
   // Kept for the old debug hooks: best bandit inside the 22 deg sight cone.
-  function boresightTarget(exclude) {
+  function _boresightTarget(exclude) {
     const c = radarCandidates(SIGHT_HALF).filter(x => x.e !== exclude);
     return c.length ? c[0].e : null;
   }
@@ -3061,7 +3061,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
   }
   // High-risk trench shortcut: swept z-plane crossings, no per-frame allocation.
   let _scLoggedSecond = -1;
-  function updateCanyonShortcut(dt) {
+  function updateCanyonShortcut(_dt) {
     const sc = C.sc;
     if (!sc || C.mcfg.gatesPath !== 'CANYON' || C.rtb || C.climb.on) return;
     const pz = sc.pz, x = S.position.x, y = S.position.y, z = S.position.z;
@@ -3100,7 +3100,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
   // Gate frames face down the trench; matrices are static, so they are written once.
   const _cgM = new THREE.Matrix4(), _cgP = new THREE.Vector3(), _cgQ = new THREE.Quaternion(), _cgS = new THREE.Vector3(58 / 30, 3.0, 58 / 30);
   let canyonGatesBuilt = false;
-  function updateCanyonGates(dt, now) {
+  function updateCanyonGates(_dt, _now) {
     const active = !!(C.mcfg.gatesPath === 'CANYON' && C.mcfg.ceiling);
     canyonGates.visible = active;
     if (!active) return;
@@ -3160,7 +3160,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
       spawned++;
     }
   }
-  function updateCeiling(dt, now) {
+  function updateCeiling(dt, _now) {
     const cfg = C.mcfg.ceiling;
     if (!cfg || !C.ceil.live || !C.samSitesOn || C.rtb || C.climb.on) return;
     const missionT = env.getMissionT ? env.getMissionT() : 0;
@@ -3266,7 +3266,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
         ' launched=' + C.samLaunched + ' blocked=' + (C.samLive >= CANYON_SAM_MAX ? 1 : 0));
     }
   }
-  function updateClimb(dt, now) {
+  function updateClimb(dt, _now) {
     if (!C.climb.on) return;
     C.climb.t -= dt;
     C.climb.salvoT -= dt;
@@ -5156,7 +5156,7 @@ const lockList = [];
     if (playerActiveNow && !C.dead && S.position.distanceTo(p) < DIFF.flakRadius) { damagePlayer(DIFF.flakDmg); C.hitFlash = 0.12; }
   }
   const PLAYER_TGT = { pos: S.position, vel: S.velocity, alive: true, isPlayer: true };
-  function samsInAir() { let n = 0; for (const m of missiles) if (m.active && m.sam) n++; return n; }
+  function _samsInAir() { let n = 0; for (const m of missiles) if (m.active && m.sam) n++; return n; }
   // Surface-to-air launch from a mount: boost up and toward the player.
   function surfaceSAM(from, label, aim, lockDelay, brutal = false) {
     if (C.samLive >= CANYON_SAM_MAX) return false;

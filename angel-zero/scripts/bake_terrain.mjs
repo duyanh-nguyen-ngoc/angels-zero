@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { createNoise2D, fbm } from '../src/noise.js';
 import { createGeography, CORE, RWY, MAP_IDS, ss } from '../src/geography.js';
 import {
-  gorgeCentreX, gorgeSlope, gorgeDist, GORGE_X0, GORGE_Z0, GORGE_FLOOR_Y, GORGE_RIM_Y, GORGE_CRATER_Z, GORGE_CRATER_R,
+  gorgeCentreX, gorgeSlope, _gorgeDist, GORGE_X0, GORGE_Z0, _GORGE_FLOOR_Y, GORGE_RIM_Y, GORGE_CRATER_Z, GORGE_CRATER_R,
   GORGE_CRATER_WALL_Y, GORGE_RAMP_W, GORGE_HALF_W, GORGE_BBOX,
   GORGE_SC_X, GORGE_SC_ZA, GORGE_SC_ZB, GORGE_SC_HALF_W, GORGE_SC_RAMP_W, GORGE_SC_FLOOR_Y
 } from '../src/maps.js';

@@ -28,7 +28,7 @@ const DEFAULTS = () => ({
   wingsSevered: 0, bridgesThreaded: 0, badges: [], unlockedLiveries: ['EAGLE_GREY'], selectedLivery: 'EAGLE_GREY'
 });
 
-export function createProfile(storage = (() => { try { return window.localStorage; } catch (e) { return null; } })()) {
+export function createProfile(storage = (() => { try { return window.localStorage; } catch (_e) { return null; } })()) {
   let persistent = !!storage;
   const num = (v, d = 0) => (Number.isFinite(v) && v >= 0 ? Math.floor(v) : d);
   function sanitize(raw) {
@@ -51,13 +51,13 @@ export function createProfile(storage = (() => { try { return window.localStorag
   function load() {
     if (!storage) return DEFAULTS();
     try { const s = storage.getItem(PROFILE_KEY); return sanitize(s ? JSON.parse(s) : null); }
-    catch (e) { persistent = false; return DEFAULTS(); }
+    catch (_e) { persistent = false; return DEFAULTS(); }
   }
   let data = load();
   function save() {
     if (!storage) return false;
     try { storage.setItem(PROFILE_KEY, JSON.stringify(data)); persistent = true; return true; }
-    catch (e) { persistent = false; return false; }
+    catch (_e) { persistent = false; return false; }
   }
 
   const rankAtLeast = (r, min) => RANKS.indexOf(r) >= RANKS.indexOf(min);
@@ -129,7 +129,7 @@ const campaignDefaults = () => ({
   unlocks: { loadouts: ['INTERCEPT'], liveries: [] },
   ace: { alive: true, escalation: 0, downs: 0, survived: 0 }
 });
-export function createCampaign(storage = (() => { try { return window.localStorage; } catch (e) { return null; } })()) {
+export function createCampaign(storage = (() => { try { return window.localStorage; } catch (_e) { return null; } })()) {
   let persistent = !!storage;
   const num = (v, d = 0) => (Number.isFinite(v) && v >= 0 ? Math.floor(v) : d);
   function sanitize(raw) {
@@ -150,13 +150,13 @@ export function createCampaign(storage = (() => { try { return window.localStora
   function load() {
     if (!storage) return campaignDefaults();
     try { const s = storage.getItem(CAMPAIGN_KEY); return sanitize(s ? JSON.parse(s) : null); }
-    catch (e) { persistent = false; return campaignDefaults(); }
+    catch (_e) { persistent = false; return campaignDefaults(); }
   }
   let data = load();
   function save() {
     if (!storage) return false;
     try { storage.setItem(CAMPAIGN_KEY, JSON.stringify(data)); persistent = true; return true; }
-    catch (e) { persistent = false; return false; }
+    catch (_e) { persistent = false; return false; }
   }
   // s = { outcome, score, kills, aceDown }
   function recordSortie(s) {

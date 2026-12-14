@@ -49,15 +49,15 @@ export async function geocodePlace(query) {
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
     const name = String(hit.name || '').slice(0, 24).toUpperCase() || 'CUSTOM';
     return { lat, lon, name, desc: 'Custom location — ' + String(hit.display_name || q).slice(0, 90) };
-  } catch (e) { return null; }
+  } catch (_e) { return null; }
   finally { clearTimeout(timer); }
 }
 export function loadCustomPlace() {
   try { const v = JSON.parse(localStorage.getItem(CUSTOM_KEY) || 'null'); return v && Number.isFinite(v.lat) && Number.isFinite(v.lon) ? v : null; }
-  catch (e) { return null; }
+  catch (_e) { return null; }
 }
 export function saveCustomPlace(loc) {
-  try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(loc)); } catch (e) { /* storage unavailable */ }
+  try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(loc)); } catch (_e) { /* storage unavailable */ }
 }
 
 import { decodeExtraMvtLayers, buildTerrainSkirt, buildRoadsMesh, buildWaterMesh, createTreeGeometry, buildTreesMesh } from './freeflight_layers.js';

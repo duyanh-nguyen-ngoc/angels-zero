@@ -469,7 +469,7 @@ export function createVFX(THREE, env) {
   // 22 m / 0.09 s sampling => the 96-sample ring covers ~9 s of trail.
   const CONTRAIL_N = 10;
   // Low-altitude sea-skim rooster tail + foam wake (all buffers allocated once).
-  const SPRAY_N = 560, SPRAY_ALT = 55, SPRAY_DENSE = 15, SPRAY_KT = 110;
+  const SPRAY_N = 560, _SPRAY_ALT = 55, _SPRAY_DENSE = 15, _SPRAY_KT = 110;
   const SPRAY_LIFE_MIN = 1.1, SPRAY_LIFE_MAX = 2.1, SPRAY_RATE_MAX = 340, SPRAY_Y = 0.5;
   const WAKE_N = 48, WAKE_Y = 0.15, WAKE_STEP_M = 12, WAKE_LIFE = 3.0;
   const NOZ = isF22
@@ -1155,7 +1155,7 @@ export function createVFX(THREE, env) {
   const _rzYaw = new THREE.Vector3(0, 1, 0), _rzLast = new THREE.Vector3();
   let wakeHead = 0, wakeAcc = 0, wakeLastValid = false, wakeAlive = 0, wakeWasLive = false;
   const wake = {
-    drop(x, z, yaw, k, dt) {
+    drop(x, z, yaw, k, _dt) {
       if (k <= 0.15) { wakeLastValid = false; wakeAcc = 0; return; }
       _rzV.set(x, WAKE_Y, z);
       if (wakeLastValid) wakeAcc += _rzV.distanceTo(_rzLast);

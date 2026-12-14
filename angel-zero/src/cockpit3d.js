@@ -12,10 +12,10 @@
 
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createHeadLook } from './headlook.js?v=e613ab26';
-import { disposeObject3D } from './mem.js?v=7e7000b7';
+import { disposeObject3D } from './mem.js?v=a75767d2';
 
 export function createCockpit3D(THREE, env) {
-  const { scene, camera, renderer, sunLight, sunDir, envTex, state: S, combat: C } = env;
+  const { scene, camera, renderer, sunLight, envTex, state: S, combat: C } = env;
   const headLook = createHeadLook(THREE);
   const _hlCtx = { bank: 0, rollRate: 0, pitchRate: 0, gZ: 1, barrelRoll: false, suppress: false, aimLockK: 0 };
   const D2R = Math.PI / 180;
@@ -140,7 +140,7 @@ export function createCockpit3D(THREE, env) {
   shieldMat.emissive = new THREE.Color(0xffd9a0); shieldMat.emissiveIntensity = 0;
   const glareColor = new THREE.Color();
   let glareT = 0, glareK = 0;
-  const panelMat = paint(1.4, 0.8, { color: 0xeeeeee, metalness: 0.3 });
+  const _panelMat = paint(1.4, 0.8, { color: 0xeeeeee, metalness: 0.3 });
   const consoleMat = paint(0.6, 0.6, { metalness: 0.3 });
   const tubMat = paint(2, 2, { color: 0x9aa0a8, metalness: 0.2, env: 0.15, side: THREE.DoubleSide });
   const railMat = paint(6, 0.5, { metalness: 0.55 });
@@ -150,7 +150,7 @@ export function createCockpit3D(THREE, env) {
   const silverMat = new THREE.MeshStandardMaterial({ color: 0xa9b0b8, roughness: 0.3, metalness: 0.95, envMap: envTex });
   const castMat = new THREE.MeshStandardMaterial({ color: 0x2c3238, roughness: 0.55, metalness: 0.75, envMap: envTex, envMapIntensity: 0.7 });
   const keyMat = new THREE.MeshStandardMaterial({ color: 0x2b3137, roughness: 0.6, metalness: 0.25 });
-  const bezelMat = paint(0.5, 0.5, { color: 0xbcc2c8, metalness: 0.5 });
+  const _bezelMat = paint(0.5, 0.5, { color: 0xbcc2c8, metalness: 0.5 });
 
   /* ---------------------------------------------- small texture helpers */
   function canvasTex(w, h, draw, srgb = true) {
@@ -287,7 +287,7 @@ export function createCockpit3D(THREE, env) {
   panel.position.set(0, -0.50, -0.58);
   panel.rotation.x = -0.55;                          // face tilted up toward the pilot's eye line
   rig.add(panel);
-  const darkPlate = new THREE.MeshStandardMaterial({ color: 0x2b3036, roughness: 0.72, metalness: 0.25 });
+  const _darkPlate = new THREE.MeshStandardMaterial({ color: 0x2b3036, roughness: 0.72, metalness: 0.25 });
   const bezelMat2 = new THREE.MeshStandardMaterial({ color: 0x1d2125, roughness: 0.5, metalness: 0.5 });
   const knobMat = new THREE.MeshStandardMaterial({ color: 0xa9bccb, roughness: 0.42, metalness: 0.25 });
   const toggleMat = new THREE.MeshStandardMaterial({ color: 0xd6dadf, roughness: 0.25, metalness: 0.9, envMap: envTex });
@@ -418,7 +418,7 @@ export function createCockpit3D(THREE, env) {
   const gaugeMat = new THREE.MeshBasicMaterial({ map: gaugeAtlas.t, toneMapped: false });
   const dispMat = new THREE.MeshBasicMaterial({ map: dispAtlas.t, toneMapped: false });
   gaugeMat.color.setScalar(EMISSIVE_LIFT); dispMat.color.setScalar(EMISSIVE_LIFT * 1.1);
-  const bezelRing = (x, y, r, depth = 0.012) => {
+  const bezelRing = (x, y, r, _depth = 0.012) => {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 1.05, r * 0.08 + 0.002, 8, 40), bezelMat2); onFace(ring, x, y, 0.004);
     const sheen = new THREE.Mesh(new THREE.CircleGeometry(r, 32), glassSheen); onFace(sheen, x, y, 0.006);
     return ring;
@@ -1243,7 +1243,7 @@ export function createCockpit3D(THREE, env) {
      stays on the real horizon whatever the head does.
      ================================================================= */
   const head = { yaw: 0, roll: 0, pitch: 0, look: 0, lookYaw: 0, off: new THREE.Vector3() };
-  const MAX_ROLL_LAG = 11 * D2R, LOOK_PITCH = 14 * D2R, LOOK_YAW = 12 * D2R;
+  const MAX_ROLL_LAG = 11 * D2R, _LOOK_PITCH = 14 * D2R, _LOOK_YAW = 12 * D2R;
   const _e = new THREE.Euler(0, 0, 0, 'YXZ'), _q = new THREE.Quaternion(), _offT = new THREE.Vector3();
   let active = false, frame = 0, freeLook = null;
   const _lean = new THREE.Vector3();

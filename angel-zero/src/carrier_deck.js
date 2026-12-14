@@ -5,7 +5,7 @@
 // tow tractors, crash crane, and ICC status beacons. Zero per-frame allocations.
 
 export function createCarrierDeck(THREE, env) {
-  const { state, combat, getCat, getWaveoff } = env;
+  const { state, getCat, getWaveoff } = env;
 
   const deckGroup = new THREE.Group();
   deckGroup.name = 'CVN-LIVING-DECK';

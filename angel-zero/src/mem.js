@@ -11,7 +11,7 @@
 function zeroCanvas(img) {
   // HTMLCanvasElement only (ImageBitmap / typed-array images have no getContext).
   if (img && typeof img.getContext === 'function') {
-    try { img.width = 0; img.height = 0; } catch (e) { /* detached canvas: ignore */ }
+    try { img.width = 0; img.height = 0; } catch (_e) { /* detached canvas: ignore */ }
   }
 }
 

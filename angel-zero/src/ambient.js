@@ -12,7 +12,7 @@
 import { GORGE_FLOOR_Y, GORGE_GATE_Z, GORGE_GATE_N, gorgeCentreX } from './maps.js?v=488d6c94';
 
 const WIND_X = 6.0, WIND_Z = -2.5;
-const SKY_BLEND_S = 18, RTB_BLEND_S = 25;
+const SKY_BLEND_S = 18, _RTB_BLEND_S = 25;
 const SWELL_CALM = 1.0, SWELL_STORM = 2.2;
 const SHIP_WAKE_N = 96, SHIP_WAKE_STEP = 25, SHIP_WAKE_LIFE = 6;
 const FLAK_N = 40, FLAK_RATE = 3, FLAK_ALT = [600, 2500], FLAK_R = 1500, FLAK_MIN_PLAYER_D = 300;
@@ -33,7 +33,7 @@ const LOG_F = '#include <logdepthbuf_pars_fragment>';
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 export function createAmbient(THREE, env) {
-  const { scene, camera, renderer, state: S, combat: C, world, vfx, maps, atmo } = env;
+  const { scene, camera, renderer, state: S, combat: C, world, vfx, atmo } = env;
   const cs = env.combatSys || null;
   const DEBUG = !!env.debug;
   const KILL = !!env.ambientOff;
@@ -467,11 +467,10 @@ export function createAmbient(THREE, env) {
   const beaconPos = new Float32Array(BEACON_N * 3), beaconSeed = new Float32Array(BEACON_N);
   {
     const props = (world.envProps && world.envProps.baseBldg) || [];
-    let k = 0;
     for (let i = 0; i < BEACON_N; i++) {
       const o = props[i % Math.max(1, props.length)] || radars[i % Math.max(1, radars.length)];
       if (o) { beaconPos[i * 3] = o.position.x; beaconPos[i * 3 + 1] = o.position.y + 42; beaconPos[i * 3 + 2] = o.position.z; }
-      beaconSeed[i] = i * 0.37; k++;
+      beaconSeed[i] = i * 0.37;
     }
   }
   beaconGeo.setAttribute('position', new THREE.BufferAttribute(beaconPos, 3));

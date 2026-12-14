@@ -1,5 +1,5 @@
 // Off-thread gunzip + height/splat/normal assembly for terrain v2 packs.
-import { gunzipMaybe, assemblePack } from './terrainpack.js?v=e92951bc';
+import { gunzipMaybe, assemblePack } from './terrainpack.js?v=9d7402c0';
 
 self.onmessage = async ev => {
   const { id, meta, hBuf, sBuf, hzBuf } = ev.data || {};

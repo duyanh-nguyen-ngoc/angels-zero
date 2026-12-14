@@ -10,10 +10,10 @@ function localBoard() {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) || '[]');
     return Array.isArray(v) ? v.slice(0, 10) : [];
-  } catch (e) { return []; }
+  } catch (_e) { return []; }
 }
 function saveBoard(list) {
-  try { localStorage.setItem(KEY, JSON.stringify(list.slice(0, 10))); } catch (e) { /* storage unavailable */ }
+  try { localStorage.setItem(KEY, JSON.stringify(list.slice(0, 10))); } catch (_e) { /* storage unavailable */ }
 }
 function sortBoard(list) {
   return list.slice().sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 10);
@@ -25,7 +25,7 @@ async function request(path, opts) {
     const res = await fetch(path, { ...opts, signal: ctrl.signal });
     if (!res.ok) return null;                          // 404 / 503 / offline: silent fallback
     return await res.json();
-  } catch (e) { return null; }                         // never log a console error here
+  } catch (_e) { return null; }                         // never log a console error here
   finally { clearTimeout(timer); }
 }
 function validEntry(e) {

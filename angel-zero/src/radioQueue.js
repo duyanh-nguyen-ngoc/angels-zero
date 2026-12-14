@@ -99,7 +99,7 @@ export function createRadioQueue(THREE, env) {
   function update(now) {
     if (cur && now >= curEnd) {
       cur.live = false; resetSlot(cur);
-      cur = null; lastTxEnd = now; gapUntil = now + GAP_S;
+      cur = null; gapUntil = now + GAP_S;
       if (onIdle) onIdle();
     }
     if (cur || now < gapUntil) return null;
@@ -130,7 +130,7 @@ export function createRadioQueue(THREE, env) {
   }
 
   const lastByEvent = Object.create(null);
-  let lastTxEnd = 0;
+  let _lastTxEnd = 0;
   return {
     say, update, clear,
     get cur() { return cur; },

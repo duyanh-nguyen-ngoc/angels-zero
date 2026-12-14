@@ -9,7 +9,7 @@
 // to the procedural layers below. A master "hearing tunnel" low-pass sweeps
 // 12 kHz -> 550 Hz as the pilot approaches G-LOC.
 
-import { MISSIONS } from './missions.js?v=8eb9faf7';
+import { _MISSIONS } from './missions.js?v=3e51f3f1';
 
 export function createAudio(opts = {}) {
   const isF22 = opts.soundPack ? opts.soundPack === 'f22' : opts.aircraft === 'F22A';
@@ -18,18 +18,18 @@ export function createAudio(opts = {}) {
   // Volume persists; MUTE does not -- a mute pressed in an earlier session (M on the
   // briefing) used to silence every later sortie. Every session starts unmuted, and
   // a stored volume of ~0 falls back to the default.
-  try { const v = parseFloat(localStorage.getItem('az_volume')); if (!Number.isNaN(v) && v >= 0.05) volume = Math.min(1, v); localStorage.removeItem('az_muted'); } catch (e) { /* storage unavailable */ }
+  try { const v = parseFloat(localStorage.getItem('az_volume')); if (!Number.isNaN(v) && v >= 0.05) volume = Math.min(1, v); localStorage.removeItem('az_muted'); } catch (_e) { /* storage unavailable */ }
   // Independent music-bed level (Controls & Audio slider). New key; all legacy keys stay intact.
-  try { const mv = parseFloat(localStorage.getItem('angelsZero_musicVol')); if (!Number.isNaN(mv) && mv >= 0 && mv <= 1) musicVol = mv; } catch (e) { /* storage unavailable */ }
+  try { const mv = parseFloat(localStorage.getItem('angelsZero_musicVol')); if (!Number.isNaN(mv) && mv >= 0 && mv <= 1) musicVol = mv; } catch (_e) { /* storage unavailable */ }
 
   const N = {};                                            // live nodes
   let sprayK = 0, sprayKt = 0;                             // sea-skim DSP targets (scalars only)
   let burnerCount = 0;                                     // MIL -> AB ignition thump counter (getter lives at module scope)
   let tyreCount = 0, noseCount = 0, clankCount = 0;       // touchdown / nose slap / shuttle clank counters
   // --- soundtrack bridge: the BGM is now a YouTube/IFrame player (src/ytmusic.js) ---
-  let yt = null, bgmCtx = null, bgmForce = '', changeCb = null, musicOn = true;
-  const MIN_DWELL = 4.0;
-  const BGM_KEYS = ['01_hangar', '02_catapult', '03_air_superiority', '04_storm', '05_night',
+  let yt = null, _bgmCtx = null, bgmForce = '', changeCb = null, musicOn = true;
+  const _MIN_DWELL = 4.0;
+  const _BGM_KEYS = ['01_hangar', '02_catapult', '03_air_superiority', '04_storm', '05_night',
     '06_strike', '07_canyon', '08_crimson_duel', '09_furball', '10_last_stand', '11_rtb', '12_debrief'];
   const radioBufs = Object.create(null);                   // decoded voice clips, cached by line id
   const radioState = { plays: 0, lastId: '', loaded: 0, playing: false };
@@ -336,7 +336,7 @@ export function createAudio(opts = {}) {
       const hs = [];
       for (let h = 0; h < 3; h++) {
         const base = h === 0 ? 0.11 : h === 1 ? 0.07 : 0.05;
-        const trim = base * (v === 'ck' ? (h ? 1.4 : 1) : 0.8);
+        const _trim = base * (v === 'ck' ? (h ? 1.4 : 1) : 0.8);
         const amp = gain(0); amp.connect(bus);
         const oscN = osc('triangle', 700); oscN.connect(amp);
         const bp = filt('bandpass', 700, 18), ng = gain(0);
@@ -1154,7 +1154,7 @@ export function createAudio(opts = {}) {
     const buf = samples[key], src = ctx.createBufferSource(), g = gain(vol);
     src.buffer = buf; src.playbackRate.value = rate;
     src.connect(g).connect(dest);
-    src.onended = () => { try { src.disconnect(); g.disconnect(); } catch (e) {} };
+    src.onended = () => { try { src.disconnect(); g.disconnect(); } catch (_e) {} };
     src.start(ctx.currentTime + Math.max(0, delay));
     return buf.duration / Math.max(0.1, rate);
   }
@@ -1204,13 +1204,13 @@ export function createAudio(opts = {}) {
   const VWS_IDS = ['PULL_UP', 'ENGINE_FIRE', 'CHAFF_FLARE', 'OVER_G', 'ALTITUDE', 'BINGO_FUEL', 'SHOOT'];
   const VWS_PRI = { PULL_UP: 5, ENGINE_FIRE: 4, CHAFF_FLARE: 3, OVER_G: 2, ALTITUDE: 2, BINGO_FUEL: 1, SHOOT: 4 };
   const VWS_CD = { PULL_UP: 1.6, ENGINE_FIRE: 6, CHAFF_FLARE: 4, OVER_G: 3, ALTITUDE: 5, BINGO_FUEL: 30, SHOOT: 1.5 };
-  const VWS_PHRASE = { PULL_UP: 'PULL UP', ENGINE_FIRE: 'ENGINE FIRE', CHAFF_FLARE: 'CHAFF, FLARE',
+  const _VWS_PHRASE = { PULL_UP: 'PULL UP', ENGINE_FIRE: 'ENGINE FIRE', CHAFF_FLARE: 'CHAFF, FLARE',
     OVER_G: 'OVER G', ALTITUDE: 'ALTITUDE', BINGO_FUEL: 'BINGO FUEL', SHOOT: 'SHOOT' };
-  const VWS_BUF = Object.create(null);
+  const _VWS_BUF = Object.create(null);
   const vwsQ = new Int8Array(VWS_IDS.length), vwsCd = new Float32Array(VWS_IDS.length);
-  let vwsPlaying = -1, vwsUntil = 0, vwsSpeech = false, vwsMuted = true, vwsDebug = false;
+  let vwsPlaying = -1, vwsUntil = 0, _vwsSpeech = false, _vwsMuted = true, vwsDebug = false;
   const vwsLast = { id: '', src: '', t: 0 };
-  try { vwsMuted = localStorage.getItem('angelsZero_vws') !== '0'; } catch (e) { /* storage unavailable */ }
+  try { _vwsMuted = localStorage.getItem('angelsZero_vws') !== '0'; } catch (_e) { /* storage unavailable */ }
   function vwsSay(id) {
     const i = VWS_IDS.indexOf(id);
     if (i < 0) return false;
@@ -1297,7 +1297,7 @@ export function createAudio(opts = {}) {
   }
   // Anti-G straining breath (hook maneuver): sharp inhale, pressurised hold with a
   // faint strain grunt, forceful exhale -- shaped band-passed noise on the body bus.
-  function breathCycle(k, period) {
+  function _breathCycle(k, period) {
     const t = ctx.currentTime;
     const burst = (at, dur, f0, f1, amp, q = 1.6) => {
       const n = ctx.createBufferSource(); n.buffer = N.white;
@@ -1316,7 +1316,7 @@ export function createAudio(opts = {}) {
     burst(t + inh + hold, exh, 620, 450, 0.22 * k, 1.2);                 // forceful exhale
   }
   // Procedural heartbeat fallback: a muffled lub-dub pair.
-  function heartbeat(k) {
+  function _heartbeat(k) {
     const t = ctx.currentTime;
     for (const [dt, a] of [[0, 1], [0.16, 0.7]]) {
       const o = ctx.createOscillator(); o.type = 'sine';
@@ -1383,7 +1383,7 @@ export function createAudio(opts = {}) {
   function relightCrank(on) {
     if (!ready) return;
     const t = ctx.currentTime;
-    if (N.crank) { try { N.crank.g.gain.cancelScheduledValues(t); N.crank.g.gain.setTargetAtTime(0, t, 0.04); N.crank.o.stop(t + 0.2); for (const c of N.crank.clicks) c.stop(t + 0.01); } catch (e) { /* stopped */ } N.crank = null; }
+    if (N.crank) { try { N.crank.g.gain.cancelScheduledValues(t); N.crank.g.gain.setTargetAtTime(0, t, 0.04); N.crank.o.stop(t + 0.2); for (const c of N.crank.clicks) c.stop(t + 0.01); } catch (_e) { /* stopped */ } N.crank = null; }
     N.crankOn = !!on;
     if (!on) return;
     playSample('f15JfsStart', cockpitLP, 0.28);
@@ -1807,7 +1807,7 @@ export function createAudio(opts = {}) {
     yt = controller || null;
     if (yt && yt.attachChange) yt.attachChange(s => { if (changeCb) changeCb(s); });
   }
-  function emitChange() { if (changeCb && yt) changeCb(yt.status()); }
+  function _emitChange() { if (changeCb && yt) changeCb(yt.status()); }
   function resolveScenario(c) {
     if (bgmForce) return bgmForce;
     if (!c) return '01_hangar';
@@ -1823,15 +1823,15 @@ export function createAudio(opts = {}) {
     if (c.wxOverride && (c.night || c.nvg)) return '05_night';
     return c.bgmScenario || '03_air_superiority';
   }
-  function updateMusic(p) { bgmCtx = p || null; }          // scenario names are cosmetic now
-  function switchTo(scn) { if (yt) { /* playlist is user-driven; keep player playing */ } }
-  function selectTrack(id) { if (yt) yt.next(); }
+  function updateMusic(p) { _bgmCtx = p || null; }          // scenario names are cosmetic now
+  function switchTo(_scn) { if (yt) { /* playlist is user-driven; keep player playing */ } }
+  function selectTrack(_id) { if (yt) yt.next(); }
   function skip(dir) { if (yt) (dir > 0 ? yt.next() : yt.prev()); }
   function setAuto(on) { if (yt) yt.setAuto(on); }
   function setMusic(on) { musicOn = !!on; if (yt) (musicOn ? yt.play() : yt.pause()); }
   function setMusicVolume(v) {
     musicVol = Math.min(1, Math.max(0, v));
-    try { localStorage.setItem('angelsZero_musicVol', String(musicVol)); } catch (e) { /* ignore */ }
+    try { localStorage.setItem('angelsZero_musicVol', String(musicVol)); } catch (_e) { /* ignore */ }
     if (yt) yt.setVolume(Math.round(musicVol * 100));
   }
   function setBgmPause(on) { if (yt) yt.duck(!!on); }
@@ -1942,7 +1942,7 @@ export function createAudio(opts = {}) {
     const buf = radioBufs[id];
     if (!buf) return 0;
     const now = ctx.currentTime, cfg = RADIO_CH[ch] || RADIO_CH.DEFAULT;
-    if (N.radioSrc) { try { N.radioSrc.onended = null; N.radioSrc.stop(now + 0.04); } catch (e) { /* already ended */ } }
+    if (N.radioSrc) { try { N.radioSrc.onended = null; N.radioSrc.stop(now + 0.04); } catch (_e) { /* already ended */ } }
     if (N.radioVg) {
       const og = N.radioVg.gain;
       og.cancelScheduledValues(now); og.setValueAtTime(og.value, now); og.linearRampToValueAtTime(0, now + 0.04);
@@ -2063,7 +2063,7 @@ export function createAudio(opts = {}) {
     const now = ctx.currentTime;
     if (N.radioSrc) {
       const src = N.radioSrc;
-      try { src.onended = null; src.stop(now + fade); } catch (e) { /* already ended */ }
+      try { src.onended = null; src.stop(now + fade); } catch (_e) { /* already ended */ }
     }
     if (N.radioVg) {
       const g = N.radioVg.gain;
@@ -2352,7 +2352,7 @@ export function createAudio(opts = {}) {
     const sealed = p.canopySealed !== false;
     N.inCockpit = !!p.cockpit;
     N.canopySealed = sealed;
-    const gl = p.gLoad || 1, aoa = p.aoa || 0, gs = p.gStrain || 0;
+    const gl = p.gLoad || 1, aoa = p.aoa || 0, _gs = p.gStrain || 0;
     const kts = p.kts || 0;
     const lugK = live * Math.max(sm(aoa, 10, 22), 0.6 * sm(gl, 3.2, 9));
     // Airframe metal groan + creak: 3.2 G -> 9 G.
@@ -2596,13 +2596,13 @@ export function createAudio(opts = {}) {
 
   function setVolume(v) {
     volume = Math.min(1, Math.max(0, v));
-    try { localStorage.setItem('az_volume', String(volume)); } catch (e) { /* ignore */ }
+    try { localStorage.setItem('az_volume', String(volume)); } catch (_e) { /* ignore */ }
     if (master) set(master.gain, muted ? 0 : volume, 0.05);
     if (N.body) set(N.body.gain, muted ? 0 : volume, 0.05);
   }
   function setMuted(m) {
     muted = !!m;
-    try { localStorage.setItem('az_muted', muted ? '1' : '0'); } catch (e) { /* ignore */ }
+    try { localStorage.setItem('az_muted', muted ? '1' : '0'); } catch (_e) { /* ignore */ }
     if (master) set(master.gain, muted ? 0 : volume, 0.05);
     if (N.body) set(N.body.gain, muted ? 0 : volume, 0.05);
   }
@@ -2665,7 +2665,7 @@ export function createAudio(opts = {}) {
     },
     get vwsState() { return { q: Array.from(vwsQ), cd: Array.from(vwsCd), playing: vwsPlaying, until: vwsUntil }; }, get hydWhine() { return N.hydG ? +N.hydG.gain.value.toFixed(4) : 0; },
     preloadVWS() { return Promise.resolve(); },            // voice-free: no VWS voice clips
-    setVWS() { vwsSpeech = false; }, setVWSMuted(on) { vwsMuted = !!on; }, setVWSLog(on) { vwsDebug = !!on; },
+    setVWS() { _vwsSpeech = false; }, setVWSMuted(on) { _vwsMuted = !!on; }, setVWSLog(on) { vwsDebug = !!on; },
     // Slipstream / buffet bus targets + live AudioParam values (for __audioDebug).
     get wind() { return N.windDbg || null; },
     // Last two-stage detonation (crack band, sub sweep, crack / boom times, travel delay).

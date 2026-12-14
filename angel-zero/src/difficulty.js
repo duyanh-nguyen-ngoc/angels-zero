@@ -51,9 +51,9 @@ export function loadDifficulty() {
   try {
     const v = window.localStorage.getItem(DIFFICULTY_KEY);
     return DIFFICULTY_PRESETS[v] ? v : 'NORMAL';
-  } catch (e) { return 'NORMAL'; }
+  } catch (_e) { return 'NORMAL'; }
 }
 export function saveDifficulty(id) {
   if (!DIFFICULTY_PRESETS[id]) return false;
-  try { window.localStorage.setItem(DIFFICULTY_KEY, id); return true; } catch (e) { return false; }
+  try { window.localStorage.setItem(DIFFICULTY_KEY, id); return true; } catch (_e) { return false; }
 }

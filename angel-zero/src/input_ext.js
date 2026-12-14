@@ -27,18 +27,18 @@ export function createInputExt(THREE, env) {
     if (/nintendo|pro controller|joy-con|057e/i.test(id)) return 'nintendo';
     return 'xbox';
   }
-  try { invert = localStorage.getItem(INVERT_KEY) !== '0'; } catch (e) { /* storage unavailable */ }
-  try { gyroOn = localStorage.getItem(GYRO_KEY) === '1'; } catch (e) { /* storage unavailable */ }
+  try { invert = localStorage.getItem(INVERT_KEY) !== '0'; } catch (_e) { /* storage unavailable */ }
+  try { gyroOn = localStorage.getItem(GYRO_KEY) === '1'; } catch (_e) { /* storage unavailable */ }
 
   function setInvert(on) {
     invert = !!on;
-    try { localStorage.setItem(INVERT_KEY, on ? '1' : '0'); } catch (e) {}
+    try { localStorage.setItem(INVERT_KEY, on ? '1' : '0'); } catch (_e) {}
     syncSysLabels();
   }
   function toast(text) { if (env.onToast) env.onToast(text); }
   function tapBuzz(ms = 14) {
     if (env.isTouchDevice && navigator.vibrate) {
-      try { navigator.vibrate(ms); } catch (e) { /* optional */ }
+      try { navigator.vibrate(ms); } catch (_e) { /* optional */ }
     }
   }
   function pulseHaptic(strong = 0.5, weak = 0.3, ms = 70) {
@@ -49,7 +49,7 @@ export function createInputExt(THREE, env) {
       const act = p && p.vibrationActuator;
       if (act && act.playEffect) act.playEffect('dual-rumble',
         { duration: ms, strongMagnitude: strong, weakMagnitude: weak, startDelay: 0 });
-    } catch (e) { /* haptics optional */ }
+    } catch (_e) { /* haptics optional */ }
   }
   function edge(i, on) { const now = !!on, was = !!prev[i]; prev[i] = now ? 1 : 0; return now && !was; }
   function press(name) { const fn = env['on' + name]; if (fn) fn(); }

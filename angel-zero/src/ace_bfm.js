@@ -2,7 +2,7 @@
 // Extracted from combat.js; zero per-frame allocations (module scratch only).
 export function createAceBFM(THREE, env) {
   const { S, C, enemies, groundLevel, clamp, D2R, rand, banditFlares, fire, spo,
-    G0, YOYO_PITCH, YOYO_T, YOYO_E_MARGIN, YOYO_AOFF, YOYO_CLOSE,
+    G0, YOYO_PITCH, YOYO_E_MARGIN, YOYO_AOFF, YOYO_CLOSE,
     SCIS_R, SCIS_PLAYER_COS, SCIS_FLIP_T, SCIS_G, SCIS_V, COBRA_V, PSM_CD,
     PAIR_SPLIT, PAIR_CONVERGE_R, wrapPi, pFwd } = env;
 
@@ -117,7 +117,7 @@ export function createAceBFM(THREE, env) {
     const dE = aceEnergy(e) - aceEnergy(S);
     const gCap = Math.min(10.2, e.gMax || 9.2);
     let changed = false;
-    const enter = (state, dur) => {
+    const _enter = (state, dur) => {
       B.st = state; B.t = 0; B.dur = dur || 0; B.phase = ''; changed = true;
       if (env.debug) console.log('[ANGELS_ZERO] ace bfm=' + state);
     };

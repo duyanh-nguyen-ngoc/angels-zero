@@ -7,7 +7,7 @@
 // `vertexColors` is enabled permanently at init so switching schemes never
 // recompiles a shader; its only new program is the one-time dice decal material.
 // Model axes: nose -Z, up +Y, right +X, metres.
-import { SQUADRON } from './loadout.js?v=7ca34302';
+import { SQUADRON } from './loadout.js?v=49016b0c';
 
 export function createLivery(THREE, model, LIVERIES, wingMeshes = []) {
   const liveryById = id => LIVERIES.find(l => l.id === id) || LIVERIES[0];
@@ -76,7 +76,7 @@ export function createLivery(THREE, model, LIVERIES, wingMeshes = []) {
       if (!L.length) return 0.5;
       L.sort((a, b) => a - b);
       return Math.max(0.03, L[L.length >> 1]);
-    } catch (e) { return 0.5; }
+    } catch (_e) { return 0.5; }
   }
   for (const mat of bodyMats) {
     const ref = lumRef(mat.map);

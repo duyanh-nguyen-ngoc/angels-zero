@@ -12,10 +12,10 @@ import { dirname, join } from 'node:path';
 import { assemblePack, createSampler } from '../src/terrainpack.js';
 import { createGeography, RWY, CORE, CRAG_AMP } from '../src/geography.js';
 import { createNoise2D, fbm } from '../src/noise.js';
-import { GORGE_X0, GORGE_Z0, GORGE_CRATER_Z, GORGE_HALF_W, gorgeCentreX, gorgeDist } from '../src/maps.js';
+import { GORGE_X0, GORGE_Z0, GORGE_CRATER_Z, GORGE_HALF_W, _gorgeCentreX, gorgeDist } from '../src/maps.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'terrain');
-const geo = createGeography({ createNoise2D, fbm });
+const _geo = createGeography({ createNoise2D, fbm });
 const gz = b => (b[0] === 0x1f && b[1] === 0x8b ? new Uint8Array(gunzipSync(b)) : new Uint8Array(b));
 let fails = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${msg}`); if (!ok) fails++; };

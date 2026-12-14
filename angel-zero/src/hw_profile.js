@@ -26,7 +26,7 @@ export function detectHardwareTier(renderer, opts = {}) {
       if (ext) gpuName = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || gpuName);
       else gpuName = String(gl.getParameter(gl.RENDERER) || gpuName);
     }
-  } catch (e) { /* no GL yet / extension blocked: heuristics below still classify */ }
+  } catch (_e) { /* no GL yet / extension blocked: heuristics below still classify */ }
   const nav = typeof navigator !== 'undefined' ? navigator : {};
   const mem = typeof nav.deviceMemory === 'number' ? nav.deviceMemory : null;
   const cores = typeof nav.hardwareConcurrency === 'number' ? nav.hardwareConcurrency : null;

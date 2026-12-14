@@ -16,7 +16,7 @@
 // surface (no floating / buried props; audit() measures it). Candidate tables and static
 // meshes are built once per map (memoised); update() streams instances with zero allocation.
 
-import { disposeObject3D } from './mem.js?v=7e7000b7';
+import { disposeObject3D } from './mem.js?v=a75767d2';
 
 const CH = 1000;                       // streaming chunk (m)
 const TAU = Math.PI * 2;
@@ -49,7 +49,7 @@ export function createClutter(THREE, env) {
     out.computeBoundingSphere();
     return out;
   }
-  const M4 = new THREE.Matrix4(), Q4 = new THREE.Quaternion(), V3 = new THREE.Vector3(), S3 = new THREE.Vector3(), E3 = new THREE.Euler();
+  const _M4 = new THREE.Matrix4(), Q4 = new THREE.Quaternion(), V3 = new THREE.Vector3(), S3 = new THREE.Vector3(), E3 = new THREE.Euler();
   const mtx = (x, y, z, ry = 0, sx = 1, sy = 1, sz = 1, rx = 0, rz = 0) =>
     new THREE.Matrix4().compose(V3.set(x, y, z), Q4.setFromEuler(E3.set(rx, ry, rz)), S3.set(sx, sy, sz));
   const hex = h => [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255];

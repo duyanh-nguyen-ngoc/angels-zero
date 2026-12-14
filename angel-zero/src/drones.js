@@ -2,8 +2,8 @@
 // Zero per-frame allocations: typed-array pool, one shared material/geometry.
 export function createDroneSwarm(THREE, env) {
   const { scene, S, C, groundLevel, clamp, D2R, rand, say, pushEvent, missionUpdate,
-    explosion, awardStyle, gunsOnly, damagePlayer, outer,
-    DRONE_N, DRONE_HIT_R, DRONE_V, DRONE_G, DRONE_COH, DRONE_SEP, DRONE_ALI, DRONE_ORBIT,
+    explosion, awardStyle, gunsOnly, damagePlayer,
+    DRONE_N, DRONE_V, DRONE_G, DRONE_COH, DRONE_SEP, DRONE_ALI, DRONE_ORBIT,
     DRONE_SEP_R, DRONE_ORBIT_R, DRONE_ORBIT_DY, DRONE_GUN_R, DRONE_GUN_COS, DRONE_BURST,
     DRONE_GUN_CD, DRONE_GUN_DMG, DRONE_GUN_RPS, DRONE_PTS, SWARM_BONUS, SWARM_MIN, SWARM_MAX,
     ACE_BULLET_V, ACE_HIT_R, LOG_V, LOG_F } = env;

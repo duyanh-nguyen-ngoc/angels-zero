@@ -21,7 +21,7 @@ import { THEATRES, buildProductionDocument } from '../editor/adapter.js';
 import {
   COOKIE_NAME,
   parseAllowedIps,
-  signSessionToken,
+  _signSessionToken,
   verifySessionToken,
   evaluateEditorRequest,
 } from '../editor/auth.js';

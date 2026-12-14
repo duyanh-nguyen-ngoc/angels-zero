@@ -61,11 +61,11 @@ export function createFreeLook(THREE, env) {
           const p = canvas.requestPointerLock();
           if (p && p.catch) p.catch(() => {});
         }
-      } catch (e) { /* lock refused: fall back to raw deltas */ }
+      } catch (_e) { /* lock refused: fall back to raw deltas */ }
     } else {
       // Spring home the short way round (a 340 deg chase orbit returns via 20 deg).
       view.yaw = wrapPi(view.yaw); tgt.yaw = 0; tgt.pitch = 0;
-      if (document.pointerLockElement === canvas) { try { document.exitPointerLock(); } catch (e) { /* ignore */ } }
+      if (document.pointerLockElement === canvas) { try { document.exitPointerLock(); } catch (_e) { /* ignore */ } }
       if (frozen) {
         mouse.nx = frozen.x; mouse.ny = frozen.y;
         waitMove = !locked;

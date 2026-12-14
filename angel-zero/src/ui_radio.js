@@ -3,7 +3,7 @@ export function createRadioUI(THREE, deps) {
   const {
     audio, createRadioQueue, state, combat, getCombatSys, getMission, getMissionId,
     getAppMode, getFlightMode, getSimTime, getSortie, getFreeFlight, getCat, getAutoland,
-    getWorld, getWaveoff, groundLevel, carrierLive, rtbOn, D2R, FT, DEBUG, Q,
+    getWorld, groundLevel, carrierLive, rtbOn, D2R, FT, DEBUG, Q,
   } = deps;
 
   const crtBox = document.getElementById('crtBox'), activePortrait = document.getElementById('activePortrait');
@@ -57,7 +57,7 @@ export function createRadioUI(THREE, deps) {
     clearTimeout(crtFallbackTimer);
     if (fallbackSecs) crtFallbackTimer = setTimeout(clearBox, fallbackSecs * 1000);
   }
-  function onWing(text, caption, tint, force = false, hold = 2600) {
+  function onWing(text, caption, tint, _force = false, _hold = 2600) {
     const rx = audio.radio.rxState;
     if (rx === 'OPEN' || rx === 'TALK' || rx === 'TAIL' || performance.now() < boxHoldUntil) return;
     let key = String(caption || '').toUpperCase();
