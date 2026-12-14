@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — Social loop (shareable replay links + DOM-safe leaderboard) & Pilot Save/Cloud Sync UI.
 export function createSocialUI(deps) {
   const {

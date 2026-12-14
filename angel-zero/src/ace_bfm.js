@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — shared bank-to-turn integrator + ace BFM state machine.
 // Extracted from combat.js; zero per-frame allocations (module scratch only).
 export function createAceBFM(THREE, env) {

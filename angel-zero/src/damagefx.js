@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — Dynamic battle damage VFX: localized wing/fuselage smoke,
 // fuel vapor & spark trails, plus first-person cockpit electrical sparks.
 // Purely sensory; zero per-frame allocations.

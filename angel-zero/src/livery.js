@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — live F-15C livery paint (applyF15Livery / applySquadron).
 // The exterior `body*` materials keep their texture atlas as *detail only*: a
 // shader patch turns the sampled camo atlas into a neutral luminance factor and
@@ -7,7 +8,7 @@
 // `vertexColors` is enabled permanently at init so switching schemes never
 // recompiles a shader; its only new program is the one-time dice decal material.
 // Model axes: nose -Z, up +Y, right +X, metres.
-import { SQUADRON } from './loadout.js?v=49016b0c';
+import { SQUADRON } from './loadout.js';
 
 export function createLivery(THREE, model, LIVERIES, wingMeshes = []) {
   const liveryById = id => LIVERIES.find(l => l.id === id) || LIVERIES[0];

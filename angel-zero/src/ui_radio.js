@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — Tactical Voice Box DOM machine, Reactive Tactical Radio watcher & CRT waveform bars.
 export function createRadioUI(THREE, deps) {
   const {

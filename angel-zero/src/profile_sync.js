@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — offline pilot codes + optional cloud sync (zero dependencies).
 // Every localStorage access is guarded: private mode / blocked storage never throws.
 

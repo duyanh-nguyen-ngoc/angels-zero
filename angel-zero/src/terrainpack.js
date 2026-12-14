@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — Terrain v2 baked-pack decoding + exact CPU height sampler.
 //
 // Pure JS (browser + Node). A pack is what scripts/bake_terrain.mjs writes to
@@ -12,7 +13,7 @@
 //   outside the core       : horizonHeight(x, z, mapId) (GLSL twin in clipmap.js).
 // Zero allocations per query.
 
-import { CORE, horizonHeight, cragNoise, cragGate, CRAG_AMP, MAP_IDS, ss } from './geography.js?v=830fb57f';
+import { CORE, horizonHeight, cragNoise, cragGate, CRAG_AMP, MAP_IDS, ss } from './geography.js';
 
 export const CRAG_FADE = [1500, 2500];                     // m from the viewer (CPU == GPU)
 

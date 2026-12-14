@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO - pilot G measurement, structural limits and physiology.
 // One preallocated state object (`state.gf`), zero per-frame heap allocations.
 // Receives THREE from the host: no bare 'three' import so modulepreload stays safe.

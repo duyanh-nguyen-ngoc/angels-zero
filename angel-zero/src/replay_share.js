@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — compact, backend-free sortie replay sharing.
 // Encodes a debrief snapshot into a short URL-safe token that any pilot can paste
 // into ?replay=<token>. Raw payload is a fixed, strictly validated binary layout;

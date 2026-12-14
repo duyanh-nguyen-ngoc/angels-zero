@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — persistent pilot service record + F-15C livery catalogue.
 // One JSON blob in localStorage under `angels_zero_profile`. Every read is
 // validated against defaults, so a corrupt / foreign value or a storage
