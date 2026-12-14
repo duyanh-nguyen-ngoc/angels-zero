@@ -3,6 +3,11 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.5.13', title: 'DYNAMIC 3D OCEAN, WEATHER SWELLS, CARRIER BOW-SLAM & JET WAKE', bullets: [
+    'Upgraded open-ocean rendering with an 80-component JONSWAP spectral cascade, weather-adaptive calm-to-thunderstorm 3D wave height/palette/choppiness, crest-gated lacy whitecaps with wind-streaked spindrift, and GGX specular ridges (src/ocean.js).',
+    'Added low-altitude jet-wash 3D V-trough & dual-rail wake interaction, a Y-axis billowing 3D carrier bow-slam spray plume in storm seas, and ?debug live Ocean tuning sliders (src/ocean.js, src/debug_tuning.js).',
+    'Fixed duplicate overlapping allied carriers in Naval Battle by exporting shared carrier bounding scratch state (src/combat_naval.js, src/combat.js) and added the 4-angle ocean visual evaluation harness (scripts/ocean_visual_eval.mjs).'
+  ] },
   { version: 'v1.5.12', title: 'NATURAL VOLUMETRIC CUMULUS FIELD & ?DEBUG TUNING OVERLAY', bullets: [
     'Replaced the two-tier layered cloud envelope with a unified multi-scale 3D cumulus field driven by per-dome height modulation, core-gated 3-scale Worley sculpting, 3-step binary-search surface bisection, empty-space skipping with a 48-step floor, smooth bilinear jitter, 2-tap valley AO, and raised cloud decks (5,800-8,200 ft standard, 4,500-6,800 ft cloud sea) synced with CPU canopy-rain sampling (src/cloud_volume.js, src/vfx.js).',
     'Added a collapsible ?debug-only live cloud & atmosphere tuning overlay (src/debug_tuning.js, Backquote toggle) with real-time uniform sliders, color pickers, Copy Config, and Reset.'
