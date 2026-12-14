@@ -206,7 +206,7 @@ export function createBowSpraySystem(THREE, { scene, oceanUniforms, waveHeight }
       baseScaleA[idx] = 4.2 + nextRand() * 6.5 * (0.7 + 0.5 * chop);
       posScale[p4 + 3] = baseScaleA[idx];
       ageA[idx] = 0;
-      maxAgeA[idx] = 1.55 + nextRand() * 0.95;
+      maxAgeA[idx] = 1.45 + nextRand() * 0.75;
       lifeSeed[p4] = 0;
       lifeSeed[p4 + 1] = (0.48 + 0.40 * nextRand()) * strength;
       lifeSeed[p4 + 2] = nextRand() * 10.0;
@@ -241,12 +241,12 @@ export function createBowSpraySystem(THREE, { scene, oceanUniforms, waveHeight }
     prevHBow = hBow; hasPrev = true;
     cooldown = Math.max(0, cooldown - dt);
 
-    const crestThresh = 0.85 - 0.55 * chop;
-    const velThresh = 1.35 - 0.65 * chop;
-    if (forceEval || (cooldown <= 0 && (hBow > crestThresh || dhDt > velThresh))) {
+    const crestThresh = 1.4 + 3.2 * chop;
+    const velThresh = 2.0 + 1.2 * chop;
+    if (forceEval || (cooldown <= 0 && hBow > crestThresh && dhDt > velThresh)) {
       const strength = forceEval ? 1.0 : Math.min(1.15, 0.55 + 0.45 * chop + Math.max(0, hBow) * 0.25);
       spawnBurst(bowX, bowZ, fx, fz, shipSpd, chop, strength);
-      cooldown = 1.15 + nextRand() * 0.85;
+      cooldown = 2.6 + nextRand() * 1.4;
       forceEval = false;
     }
 
