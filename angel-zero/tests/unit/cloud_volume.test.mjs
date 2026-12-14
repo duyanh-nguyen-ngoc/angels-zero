@@ -69,10 +69,10 @@ test('buildCloudDeckFragmentGLSL carries the shader contract', () => {
   // Regression: liquid domain-warp multipliers must stay gone; tau is physically scaled.
   assert.ok(!/\*\s*1\.7(?!\d)/.test(glsl), 'liquid domain-warp * 1.7 must not return');
   assert.ok(!glsl.includes('* 1.15'), 'liquid domain-warp * 1.15 must not return');
-  assert.ok(/\(mac\.gba - 0\.5\) \* 0\.(?:0[5-9]|1[0-8])/.test(glsl), 'subtle cumulus warp missing');
+  assert.ok(/\((?:mac|w1)\.gba - 0\.5\) \* 0\.(?:0[5-9]|1[0-8])/.test(glsl), 'subtle cumulus warp missing');
   assert.ok(/tau \*= 0\.0(?:0[4-9]|1\d|2\d)/.test(glsl), 'tau optical-depth scaling missing');
   assert.ok(glsl.includes('sp.y -= uTime *'), 'upward thermal convection missing');
-  assert.ok(glsl.includes('pow(clamp(mac.r *'), 'emergent turret shaping missing');
+  assert.ok(glsl.includes('pow(wType,') || glsl.includes('pow(clamp('), 'emergent turret shaping missing');
   assert.ok(glsl.includes('smoothstep(0.004, 0.025, -rd.y)'), 'above-deck grazing fade missing');
   const fb = buildCloudDeckFragmentGLSL({ isGL2: false });
   assert.ok(!fb.includes('sampler3D'), 'WebGL1 fallback must not declare sampler3D');

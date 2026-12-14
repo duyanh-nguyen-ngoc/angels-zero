@@ -57,10 +57,10 @@ const SHOTS = [
     weather: 'SCATTERED',
     cloudSea: false,
     atmo: 'DAYLIGHT',
-    az: 35,
+    az: 120,
     pos: [0, 180, 0],
-    yawDeg: -25,
-    pitchDeg: 10,
+    yawDeg: -20,
+    pitchDeg: 8,
     showJet: false
   },
   {
@@ -69,10 +69,11 @@ const SHOTS = [
     weather: 'SCATTERED',
     cloudSea: false,
     atmo: 'DAYLIGHT',
-    az: 60,
-    pos: [0, 2200, 0],
-    yawDeg: 15,
-    pitchDeg: 4,
+    az: 110,
+    pos: [0, 1650, -1800],
+    yawDeg: 25,
+    pitchDeg: 3,
+    coverage: 0.66,
     showJet: true
   },
   {
@@ -81,10 +82,10 @@ const SHOTS = [
     weather: 'CLOUD_SEA',
     cloudSea: true,
     atmo: 'CLOUD_SEA',
-    az: 45,
-    pos: [0, 3600, 0],
-    yawDeg: -35,
-    pitchDeg: -12,
+    az: 55,
+    pos: [0, 2950, 0],
+    yawDeg: -25,
+    pitchDeg: -13,
     showJet: false
   },
   {
@@ -93,10 +94,11 @@ const SHOTS = [
     weather: 'SCATTERED',
     cloudSea: false,
     atmo: 'GOLDEN_HOUR',
-    az: 10,
-    pos: [0, 750, 0],
-    yawDeg: -10,
-    pitchDeg: 5,
+    az: 15,
+    pos: [0, 680, 0],
+    yawDeg: -28,
+    pitchDeg: 6,
+    coverage: 0.74,
     showJet: false
   }
 ];
@@ -154,11 +156,11 @@ try {
     const res = await page.evaluate(s => {
       const az = window.__az;
       az.vfx.setCloudQuality(true);
-      az.vfx.setCloudSteps(44);
+      az.vfx.setCloudSteps(72);
       az.vfx.setCloudSea(!!s.cloudSea);
       az.weatherSys.set(s.weather, { instant: true });
       az.atmo.applyTimeOfDay(s.atmo, { instant: true, az: s.az });
-      az.vfx.setCloudCoverage(s.cloudSea ? 0.52 : 0.72);
+      az.vfx.setCloudCoverage(s.coverage !== undefined ? s.coverage : (s.cloudSea ? 0.56 : 0.72));
 
       const yaw = s.yawDeg * Math.PI / 180;
       const pitch = s.pitchDeg * Math.PI / 180;
@@ -185,6 +187,8 @@ try {
       }
       cam.updateMatrixWorld(true);
       az.atmo.update(1 / 60, 0, false);
+      if (az.oceanSys && az.oceanSys.update) az.oceanSys.update(1 / 60, cam);
+      if (az.world && az.world.update) az.world.update(cam.position);
       if (!Number.isFinite(az.renderer.toneMappingExposure)) az.renderer.toneMappingExposure = 1.0;
       az.vfx.syncCamera();
       az.renderer.setRenderTarget(null);
