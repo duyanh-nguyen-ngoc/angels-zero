@@ -66,6 +66,11 @@ test('buildCloudDeckFragmentGLSL carries the shader contract', () => {
     if (fn === 'boundaryErode') assert.ok(glsl.includes('uErosion'), 'erosion uniform missing');
     else assert.ok(glsl.includes(fn), `${fn} missing`);
   }
+  // Regression: liquid domain-warp multipliers must stay gone; tau is physically scaled.
+  assert.ok(!/\*\s*1\.7(?!\d)/.test(glsl), 'liquid domain-warp * 1.7 must not return');
+  assert.ok(!glsl.includes('* 1.15'), 'liquid domain-warp * 1.15 must not return');
+  assert.ok(glsl.includes('(mac.gba - 0.5) * 0.08'), 'subtle cumulus warp missing');
+  assert.ok(glsl.includes('tau *= 0.0065'), 'tau optical-depth scaling missing');
   const fb = buildCloudDeckFragmentGLSL({ isGL2: false });
   assert.ok(!fb.includes('sampler3D'), 'WebGL1 fallback must not declare sampler3D');
   assert.ok(fb.includes('#include <logdepthbuf_fragment>'), 'fallback keeps logdepthbuf');
