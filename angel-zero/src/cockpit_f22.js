@@ -16,9 +16,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 // @ts-ignore
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 // @ts-ignore
-import { createHeadLook } from './headlook.js?v=e613ab26';
+import { createHeadLook } from './headlook.js?v=cec5bacd';
 // @ts-ignore
-import { disposeObject3D } from './mem.js?v=a75767d2';
+import { disposeObject3D } from './mem.js?v=e8174d32';
 
 const COCKPIT_GLB = 'assets/f22_cockpit.glb?v=ce8a0e8a';
 

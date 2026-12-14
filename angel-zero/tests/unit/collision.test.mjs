@@ -82,6 +82,39 @@ test('legal runway touchdown/takeoff and carrier deck return no crash', () => {
   assert.equal(sweptSurfaceHit(V3(0, 10, 0), V3(0, 10, -20), ID, deck).hit, false);
 });
 
+test('collision: pitched nose-down strikes with the nose probe where level flight clears', () => {
+  const flat50 = { terrainHeight: () => 50, waterHeight: () => -Infinity, isExempt: () => false };
+  // Level at y=52: belly probe at 50.6 clears the 50 m surface.
+  assert.equal(sweptSurfaceHit(V3(0, 52, 0), V3(0, 52, -6), ID, flat50).hit, false);
+  // eulerQuat uses YXZ: +x rotation pitches the -Z nose UP in three.js, so use -0.6 for nose-down.
+  const noseDown = eulerQuat(-0.6, 0, 0);
+  const hitDown = sweptSurfaceHit(V3(0, 52, 0), V3(0, 52, -6), noseDown, flat50);
+  assert.equal(hitDown.hit, true);
+  assert.equal(hitDown.probe, 0, 'nose strikes first when pitched down');
+});
+
+test('collision: inverted jet (180 deg roll) belly probe points up and clears where level strikes', () => {
+  // Roll about the body forward axis (-Z) by PI: up vector flips to -Y, so the
+  // belly probe sits ABOVE the centerline; wingtips return to center height.
+  const inv = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, -1), Math.PI);
+  // Level at y=1.2: belly probe at -0.2 -> strike. Inverted: lowest probe is at 1.2 -> clear.
+  assert.equal(sweptSurfaceHit(V3(0, 1.2, 0), V3(0, 1.2, -4), ID, FLAT0).hit, true);
+  assert.equal(sweptSurfaceHit(V3(0, 1.2, 0), V3(0, 1.2, -4), inv, FLAT0).hit, false);
+});
+
+test('collision: steep vertical dive catches terrain between endpoints', () => {
+  const hit = sweptSurfaceHit(V3(0, 100, 0), V3(0, 0, 0), ID, FLAT0);
+  assert.equal(hit.hit, true);
+  assert.ok(hit.probe === 0 || hit.probe === 1, `probe=${hit.probe}`);
+  assert.ok(hit.y <= 2.1, `contact y=${hit.y} near surface`);
+});
+
+test('collision: custom step size still catches thin ridges (no tunnel at 1.5 m steps)', () => {
+  const thin = { terrainHeight: (x) => (Math.abs(x) < 1 ? 60 : 0), waterHeight: () => -Infinity, isExempt: () => false };
+  const hit = sweptSurfaceHit(V3(-12, 55, 0), V3(12, 55, 0), ID, thin, { stepSize: 1.5 });
+  assert.equal(hit.hit, true);
+});
+
 test('zero-allocation contract: shared result object, finite on extremes', () => {
   const checker = createHullCollision(FLAT0);
   const a = checker.check(V3(0, 50, 0), V3(0, 50, -10), ID);
