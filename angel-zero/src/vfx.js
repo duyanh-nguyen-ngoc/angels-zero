@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — flight & atmospheric VFX.
 // Afterburner mach diamonds, wingtip contrails, over-wing vapor, supersonic
 // speed streaks, Prandtl-Glauert vapor cone, low-level sea spray and hybrid
@@ -1645,7 +1646,7 @@ export function createVFX(THREE, env) {
   });
   const aaPoints = new THREE.Points(aaGeo, aaMat);
   aaPoints.frustumCulled = false; aaPoints.visible = false; scene.add(aaPoints);
-  const aaP = Array.from({ length: AA_TRACER_N }, () => ({ on: false, age: 0, life: 0.3, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 }));
+  const aaP = Array.from({ length: AA_TRACER_N }, () => ({ on: false, age: 0, life: 0.3, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, tint: 0 }));
   let aaNext = 0;
   const aaTracer = {
     // tint: 0 = warm amber, 1 = red, -1 = hot orange (damage sparks).
@@ -2210,7 +2211,7 @@ export function createVFX(THREE, env) {
   clouds.castShadow = false; clouds.receiveShadow = false;
   clouds.visible = false;   // legacy 2D billboard puffs retired (3D volumetric deck owns the sky)
   scene.add(clouds);
-  function sortClouds() { clouds.visible = false; }   // no-op: billboard puffs retired
+  /** @param {...any} _args legacy (dt, force) call signature kept */ function sortClouds(..._args) { clouds.visible = false; }   // no-op: billboard puffs retired
   sortClouds(0, true);
 
   let coverage = 1;

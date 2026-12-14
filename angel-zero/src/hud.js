@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO - clean arcade-flight style Hi-DPI 2D tactical HUD.
 // Luminous emerald phosphor (#58ff9a, 1.35 px strokes, 6 px bloom), Rajdhani
 // condensed type, crimson (#ff2e43) on MISSILE ALERT / PULL UP / STALL.
@@ -6,8 +7,8 @@
 // clipped to the 3D combiner glass. Square tactical radar (bottom-left), stores
 // list + F-15C silhouette with per-pylon AIM-9 reload icons (bottom-right),
 // open-corner target brackets, edge pointers, minimal top-left telemetry.
-import { SPW } from './loadout.js?v=49016b0c';
-import { GORGE_SC_X, GORGE_SC_ZA, GORGE_SC_FLOOR_Y } from './maps.js?v=488d6c94';
+import { SPW } from './loadout.js';
+import { GORGE_SC_X, GORGE_SC_ZA, GORGE_SC_FLOOR_Y } from './maps.js';
 
 export function createHUD(THREE, A) {
   const canvas = A.canvas;
@@ -1225,7 +1226,7 @@ export function createHUD(THREE, A) {
 
     // Rotated N / E / S / W letters tucked just inside the outer ring.
     glow(ctx, G, 4); ctx.font = f(12, true); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    for (const [deg, lab] of [[0, 'N'], [90, 'E'], [180, 'S'], [270, 'W']]) {
+    for (const [deg, lab] of /** @type {Array<[number, string]>} */ ([[0, 'N'], [90, 'E'], [180, 'S'], [270, 'W']])) {
       const a = (deg - S.heading) * D2R, r = half * 0.76;
       ctx.save(); ctx.translate(cx + Math.sin(a) * r, cy - Math.cos(a) * r); ctx.rotate(a);
       ctx.fillText(lab, 0, 0); ctx.restore();

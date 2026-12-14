@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — 3D first-person F-15C-style cockpit.
 // Enclosed forward tub, beveled canopy bow (gasket, 16 hex bolts, lock hooks,
 // grab handles), ribbed glare shield, side consoles with switches, knobs, vents
@@ -10,9 +11,10 @@
 // Surfaces use procedural 2048^2 crinkle-coat map / normalMap / roughnessMap.
 // The camera rides inside the rig with spring-loaded head inertia (<= 14 px).
 
+// @ts-ignore - three/addons resolved by the importmap at runtime
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createHeadLook } from './headlook.js?v=e613ab26';
-import { disposeObject3D } from './mem.js?v=a75767d2';
+import { createHeadLook } from './headlook.js';
+import { disposeObject3D } from './mem.js';
 
 export function createCockpit3D(THREE, env) {
   const { scene, camera, renderer, sunLight, envTex, state: S, combat: C } = env;
@@ -37,7 +39,8 @@ export function createCockpit3D(THREE, env) {
   const rig = new THREE.Group();
   rig.visible = false;
   scene.add(rig);
-  const add = (mesh, parent = rig) => { mesh.castShadow = false; mesh.receiveShadow = false; parent.add(mesh); return mesh; };
+  /** @param {any} mesh @param {any} [parent] @param {...any} _rest */
+  const add = (mesh, parent = rig, ..._rest) => { mesh.castShadow = false; mesh.receiveShadow = false; parent.add(mesh); return mesh; };
 
   function rng(seed) {
     let a = seed | 0;
@@ -243,7 +246,7 @@ export function createCockpit3D(THREE, env) {
   for (const sx of [-1, 1]) {                                        // canopy rails with brushed edge wear
     const rail = new THREE.CatmullRomCurve3([new THREE.Vector3(sx * 0.68, -0.42, -0.52), new THREE.Vector3(sx * 0.66, -0.41, -0.1), new THREE.Vector3(sx * 0.62, -0.40, 0.4)]);
     add(new THREE.Mesh(new THREE.TubeGeometry(rail, 32, 0.042, 10), railMat));
-    const wear = new THREE.CatmullRomCurve3(rail.getPoints(8).map(p => p.clone().add(new THREE.Vector3(-sx * 0.012, 0.038, 0))));
+    const wear = new THREE.CatmullRomCurve3(rail.getPoints(/** @type {any} */ (8)).map(p => p.clone().add(new THREE.Vector3(-sx * 0.012, 0.038, 0))));
     add(new THREE.Mesh(new THREE.TubeGeometry(wear, 32, 0.006, 6), silverMat), rig, false);
   }
 
@@ -358,7 +361,7 @@ export function createCockpit3D(THREE, env) {
     text('ARMAMENT', -0.30, 0.055, 22); text('MASTER', -0.245, 0.034, 15); text('ARM', -0.245, 0.022, 15); text('SAFE', -0.245, -0.005, 13);
     text('GUN', -0.42, 0.048, 16); text('ROUNDS', -0.43, 0.03, 13); text('HIGH', -0.385, 0.04, 12); text('LOW', -0.385, 0.0, 12);
     x.fillStyle = '#121518'; x.fillRect(fx(-0.455), fy(0.02), fs(0.05), fs(0.02));
-    const boxes = [['MRM', -0.36, 0.035], ['MRM', -0.29, 0.035], ['SW', -0.44, -0.02], ['SW', -0.22, -0.022], ['3 MK 82', -0.37, 0.0], ['1 FUEL', -0.32, 0.0], ['3 MK 82', -0.27, 0.0], ['MRM', -0.355, -0.04], ['MRM', -0.3, -0.04]];
+    const boxes = /** @type {Array<[string, number, number]>} */ ([['MRM', -0.36, 0.035], ['MRM', -0.29, 0.035], ['SW', -0.44, -0.02], ['SW', -0.22, -0.022], ['3 MK 82', -0.37, 0.0], ['1 FUEL', -0.32, 0.0], ['3 MK 82', -0.27, 0.0], ['MRM', -0.355, -0.04], ['MRM', -0.3, -0.04]]);
     for (const [t, bx, by] of boxes) { x.fillStyle = '#0b1a24'; x.fillRect(fx(bx) - 44, fy(by) - 15, 88, 30); x.strokeStyle = '#6b7780'; x.lineWidth = 2; x.strokeRect(fx(bx) - 44, fy(by) - 15, 88, 30); text(t, bx, by, 15, t.includes('MK') || t.includes('FUEL') ? '#5fb0ff' : '#e8ecee'); }
     text('A/G SELECT', -0.43, -0.058, 12); text('INTERVAL', -0.345, -0.058, 12); text('QUANTITY', -0.28, -0.058, 12);
     text('SELECT JETT', -0.42, -0.083, 13); text('MONITOR', -0.3, -0.083, 13); text('OPTIONS', -0.3, -0.103, 12);
@@ -726,7 +729,7 @@ export function createCockpit3D(THREE, env) {
       x.fillStyle = '#23272b'; x.fillRect(0, 0, w, h);
       x.fillStyle = '#9b1a1f'; x.fillRect(40, 30, w - 80, h - 60);
       x.strokeStyle = '#e8d8d8'; x.lineWidth = 3;
-      for (const [t, yy] of [['MAX', 70], ['MIL', 230], ['IDLE', 430]]) { x.beginPath(); x.moveTo(40, yy + 22); x.lineTo(w - 40, yy + 22); x.stroke(); x.save(); x.translate(w / 2, yy); x.rotate(-Math.PI / 2); x.fillStyle = '#f2e6e6'; x.font = `bold 34px ${STENCIL}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 0, 0); x.restore(); }
+      for (const [t, yy] of /** @type {Array<[string, number]>} */ ([['MAX', 70], ['MIL', 230], ['IDLE', 430]])) { x.beginPath(); x.moveTo(40, yy + 22); x.lineTo(w - 40, yy + 22); x.stroke(); x.save(); x.translate(w / 2, yy); x.rotate(-Math.PI / 2); x.fillStyle = '#f2e6e6'; x.font = `bold 34px ${STENCIL}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 0, 0); x.restore(); }
       x.fillStyle = '#0d0f11'; x.fillRect(w / 2 - 10, 40, 20, h - 80);
     });
     const slot = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.17), new THREE.MeshStandardMaterial({ map: track.t, roughness: 0.6 }));
@@ -735,7 +738,7 @@ export function createCockpit3D(THREE, env) {
   placard('IDLE', 0.03, 0.008, quad, [0.045, 0.0262, 0.07], [-Math.PI / 2, 0, 0], 0.9);
   placard('AB', 0.02, 0.008, quad, [0.045, 0.0262, -0.075], [-Math.PI / 2, 0, 0], 0.9);
   const throttles = [];
-  for (const [name, x] of [['Throttle_L', -0.019], ['Throttle_R', 0.019]]) {
+  for (const [name, x] of /** @type {Array<[string, number]>} */ ([['Throttle_L', -0.019], ['Throttle_R', 0.019]])) {
     const pivot = new THREE.Group(); pivot.name = name; pivot.position.set(x, 0.0, 0.0); quad.add(pivot);
     add(new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.11, 0.014).translate(0, 0.055, 0), castMat), pivot);   // lever arm
     const g = new THREE.Group(); g.position.set(0, 0.12, 0); pivot.add(g);
