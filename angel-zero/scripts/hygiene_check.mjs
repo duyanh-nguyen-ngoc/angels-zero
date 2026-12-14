@@ -167,7 +167,7 @@ export function checkShaderLogDepth(rel, text) {
 // cap here whenever lines are removed from these files.
 export const MAX_LINES = {
   'index.html': 6965,
-  'src/combat.js': 6103
+  'src/combat.js': 6025
 };
 
 /**
