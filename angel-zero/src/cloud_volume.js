@@ -100,7 +100,7 @@ export function generateCloudVolumeData(size = VOL_SIZE, seed = 1337) {
       const d = ddx * ddx + ddy * ddy + ddz * ddz;
       if (d < f) f = d;
     }
-    const v = 1 - Math.sqrt(f) * 1.35;
+    const v = Math.pow(Math.max(0, 1 - Math.sqrt(f) * 1.02), 1.15);
     return v < 0 ? 0 : v > 1 ? 1 : v;
   }
 
@@ -111,12 +111,14 @@ export function generateCloudVolumeData(size = VOL_SIZE, seed = 1337) {
       const vy = y / size;
       for (let x = 0; x < size; x++) {
         const vx = x / size;
-        // R: 2-octave gradient Perlin FBM, remapped 0..1 (typical range ±0.55).
+        // R: Perlin-Worley cumulus macro channel (smooth billowing shapes, zero hard zero-clipping).
         let r = perlin3(vx * 4, vy * 4, vz * 4, 4) * 0.65 + perlin3(vx * 8, vy * 8, vz * 8, 8) * 0.35;
         r = 0.5 + r * 0.85;
+        const w4 = worleyInv(vx * 4, vy * 4, vz * 4, 4, FT4);
+        const pw = Math.max(0, Math.min(1, r * 0.65 + w4 * 0.35));
         const o = ((z * size) + y) * size + x;
-        out[o * 4] = Math.max(0, Math.min(255, Math.round(r * 255)));
-        out[o * 4 + 1] = Math.round(worleyInv(vx * 4, vy * 4, vz * 4, 4, FT4) * 255);
+        out[o * 4] = Math.round(pw * 255);
+        out[o * 4 + 1] = Math.round(w4 * 255);
         out[o * 4 + 2] = Math.round(worleyInv(vx * 8, vy * 8, vz * 8, 8, FT8) * 255);
         out[o * 4 + 3] = Math.round(worleyInv(vx * 16, vy * 16, vz * 16, 16, FT16) * 255);
       }
@@ -198,6 +200,7 @@ export function buildCloudDeckFragmentGLSL(opts = {}) {
         p.xz += wdir * (h * h * uShear * 220.0);   // clean altitude shear only (no liquid ripple wobble)
         return p;
       }
+      float smax(float a, float b, float k) { float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(a, b, h) + k * h * (1.0 - h); }
       float deckDensity3D(vec3 p) {
         float h = (p.y - uDeckY.x) / uDeckY.y;
         if (h <= 0.0 || h >= 1.0) return 0.0;
@@ -205,25 +208,36 @@ export function buildCloudDeckFragmentGLSL(opts = {}) {
         if (uHoleK > 0.0) for (int i = 0; i < 3; i++) hole = min(hole, ssf(uWin[i].z - 700.0, uWin[i].z + 1400.0, length(p.xz - uWin[i].xy)));
         if (hole <= 0.0) return 0.0;
         vec3 q = advect(p, h);
-        vec2 uv0 = (q.xz + uWind.xz) / ${deckScale.toFixed(1)};
-        vec3 sp = vec3(uv0 * 1.4, h * 1.6);
-        sp.y -= uTime * 0.008;   // slow upward thermal convection (pattern rises through the slab)
-        vec4 mac = volSample(sp * 0.55 + vec3(uMorph * 0.015, 0.0, 0.0));
-        vec3 pA = sp * 1.35 + (mac.gba - 0.5) * 0.08;
-        vec4 w1 = volSample(pA + vec3(0.37, 0.19, uMorph * 0.02));
-        vec3 pB = sp * 2.8 + (w1.gba - 0.5) * 0.05;
-        vec4 fin = volSample(pB);
-        float billow = 0.62 * cellOf(w1) + 0.38 * cellOf(fin);
-        float s = 0.58 * mac.r + 0.42 * (billow + 0.5);
-        float turret = pow(clamp(mac.r * 0.72 + w1.g * 0.28, 0.0, 1.0), 2.2);
-        float lift = uThr + 0.34 * h * h - 0.48 * turret * ssf(0.10, 0.92, h);
-        float cov = ssf(lift, lift + 0.16, s);
-        if (cov <= 0.0) return 0.0;
-        float d = cov * ssf(0.0, 0.10, h) * ssf(1.0, 0.78, h);
-        if (d > 0.01 && d < 0.45) {
-          float fine = volSample(pB * 0.85 + vec3(0.0, 0.0, uTime * 0.004)).a;
-          d -= (0.5 - fine) * 0.24 * uErosion * (1.0 - 0.25 * h);
-        }
+        // Broad 2D weather map grounded in world xz.
+        vec2 wUv = (q.xz + uWind.xz) / 22000.0;
+        vec4 wx = volSample(vec3(wUv + vec2(uMorph * 0.006, 0.0), 0.19));
+        vec4 wx2 = volSample(vec3(wUv * 2.3 + vec2(0.37, 0.61), 0.57));
+        float wCov = clamp(wx.r * 0.72 + wx2.r * 0.28, 0.0, 1.0);
+        float wType = clamp(wx.g * 0.65 + wx2.g * 0.35, 0.0, 1.0);
+        float seaTop = mix(0.26, 0.52, wType);
+        float baseSea = uHoleK * ssf(0.0, 0.08, h) * ssf(seaTop, seaTop * 0.45, h) * ssf(uThr - 0.12, uThr + 0.16, wCov);
+        float topH = mix(0.34, 0.96, pow(wType, 1.40));
+        float hFrac = clamp(h / max(topH, 0.08), 0.0, 1.0);
+        float taperCov = wCov * 0.74 + wType * 0.34 - 0.12 * pow(hFrac, 1.8);
+        float towerEnv = h <= topH ? ssf(0.0, 0.08, hFrac) * ssf(1.0, 0.86, hFrac) * ssf(uThr - 0.04, uThr + 0.18, taperCov) : 0.0;
+        float env = smax(baseSea * 0.92, towerEnv, 0.12);
+        if (env <= 0.005) return 0.0;
+        // 3-scale isotropic 1:1:1 world-space cauliflower sculpting with asymmetric turret displacement.
+        vec3 sp = (q + vec3(uWind.x, 0.0, uWind.z)) / 2000.0;
+        sp.y -= uTime * 0.008;   // slow upward thermal convection
+        vec4 w1 = volSample(sp + vec3(0.31, 0.17, uMorph * 0.012));
+        vec3 spDisplaced = sp + (w1.gba - 0.5) * 0.14 * hFrac;
+        vec4 w2 = volSample(spDisplaced * 2.25 + vec3(0.19, 0.43, 0.07));
+        vec4 w3 = volSample(spDisplaced * 3.8 + vec3(0.13, 0.41, uTime * 0.004));
+        float macroW = dot(w1.gba, vec3(0.625, 0.25, 0.125));
+        float medW = dot(w2.gba, vec3(0.625, 0.25, 0.125));
+        float fineW = dot(w3.gba, vec3(0.625, 0.25, 0.125));
+        float puff = 0.42 * macroW + 0.38 * medW + 0.20 * fineW;
+        float ridge = smoothstep(0.18, 0.78, puff);
+        float shape = ssf(0.14, 0.68, clamp(env - (1.0 - ridge) * 0.85 * (1.0 - env * 0.28), 0.0, 1.0));
+        if (shape <= 0.004) return 0.0;
+        float erode = (1.0 - (0.45 * medW + 0.55 * fineW)) * 0.26 * uErosion * (1.0 - shape * 0.55) * mix(0.25, 1.0, h);
+        float d = clamp(shape - erode, 0.0, 1.0);
         for (int i = 0; i < ${carveN}; i++) {
           if (uCarveMeta[i].x > 0.01) {
             float cd = length(p - uCarvePos[i].xyz);
@@ -231,7 +245,7 @@ export function buildCloudDeckFragmentGLSL(opts = {}) {
             if (cd < r) d -= ssf(r, uCarvePos[i].w * 0.35, cd) * uCarveMeta[i].x * 1.35;
           }
         }
-        return clamp(d * 1.75, 0.0, 1.0) * hole;
+        return clamp(d * 1.45, 0.0, 1.0) * hole;
       }
       float hg(float c, float g) { float g2 = g * g; return (1.0 - g2) / (12.566 * pow(1.0 + g2 - 2.0 * g * c, 1.5)); }
       void main() {
@@ -247,45 +261,53 @@ export function buildCloudDeckFragmentGLSL(opts = {}) {
           t0 = max(min(ta, tb), 0.0); t1 = min(max(ta, tb), 40000.0);
         }
         if (t1 <= t0) discard;
-        float len = min(t1 - t0, 11000.0);
-        const int STEPS_MAX = 32;
+        float len = min(t1 - t0, 16500.0);
+        const int STEPS_MAX = 80;
         int steps = clamp(uCloudSteps, 1, STEPS_MAX);
-        const float GROW = 1.08;
+        const float GROW = 1.012;
         float stepL = len * (GROW - 1.0) / (pow(GROW, float(steps)) - 1.0);
         gLod = 0.0;
-        float jit = volSample(vec3(rd.xz * 2.7 / (abs(rd.y) + 0.35) + vec2(0.13, 0.71), 0.37)).b;
-        float t = t0 + stepL * (jit * 0.9);
+        float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)) + uFrame * 0.618034));
+        float t = t0 + stepL * (jit * 0.12);
         float T = 1.0, tHit = -1.0;
         vec3 col = vec3(0.0);
         float cosT = dot(rd, uSun);
-        float phase = 0.22 + 0.335 * hg(cosT, 0.64) + 0.043 * hg(cosT, 0.89) + 0.13 * hg(cosT, -0.28);
+        float phase = 0.14 + 0.35 * hg(cosT, 0.65) + 0.06 * hg(cosT, 0.89) + 0.11 * hg(cosT, -0.32);
         vec3 sunL = uSun.y > -0.05 ? uSun : vec3(0.0, 1.0, 0.0);
         for (int i = 0; i < STEPS_MAX; i++) {
           if (i >= steps) break;
           vec3 p = ro + rd * t;
-          gLod = clamp(log2(max(t, 1.0) / 2500.0), 0.0, 3.0);
-          float near = smoothstep(${near0.toFixed(1)}, ${near1.toFixed(1)}, t);
+          gLod = clamp(log2(max(t, 1.0) / 4500.0), 0.0, 2.5);
+          float near = smoothstep(${near0.toFixed(1)}, ${near1.toFixed(1)}, t) * (1.0 - smoothstep(12000.0, 16000.0, t));
           float d = deckDensity3D(p) * near;
-          if (d > 0.01) {
+          if (d > 0.006) {
             if (tHit < 0.0) tHit = t;
             float tau = 0.0;
-            if (T > 0.06) {
+            if (T > 0.03) {
               float lodV = gLod;
-              gLod = lodV + 1.2;
-              tau += deckDensity3D(p + sunL * 120.0) * 150.0;
-              gLod = lodV + 2.4;
-              tau += deckDensity3D(p + sunL * 460.0) * 340.0;
-              tau += deckDensity3D(p + sunL * 1150.0) * 650.0;
+              gLod = lodV + 0.3;
+              tau += deckDensity3D(p + sunL * 35.0) * 40.0;
+              tau += deckDensity3D(p + sunL * 95.0) * 75.0;
+              gLod = lodV + 0.9;
+              tau += deckDensity3D(p + sunL * 220.0) * 140.0;
+              gLod = lodV + 1.5;
+              tau += deckDensity3D(p + sunL * 480.0) * 240.0;
+              gLod = lodV + 2.2;
+              tau += deckDensity3D(p + sunL * 1000.0) * 390.0;
+              tau += deckDensity3D(p + sunL * 1900.0) * 580.0;
               gLod = lodV;
             }
-            tau *= 0.0065;   // physical optical depth 0..7 (raw march taps sum to ~1140)
-            float ms = (0.406 + 0.103 * cosT) * exp(-0.32 * tau) + (0.221 + 0.02 * cosT) * exp(-0.094 * tau) + 0.068 * exp(-0.034 * tau);
-            float openSky = exp(-deckDensity3D(p + vec3(0.0, 620.0, 0.0)) * 1.6);
-            float shoulder = clamp(1.12 - tau * 0.06, 0.45, 1.12);
+            tau *= 0.015;
+            float powder = 1.0 - 0.58 * exp(-d * 5.2);
+            float powderMix = mix(1.0, powder, clamp(0.5 - 0.5 * cosT, 0.0, 1.0));
+            float ms = ((0.406 + 0.103 * cosT) * exp(-0.32 * tau) + (0.221 + 0.02 * cosT) * exp(-0.094 * tau) + 0.034 * exp(-0.034 * tau)) * powderMix;
+            float openSky = max(0.08, exp(-deckDensity3D(p + vec3(0.0, 620.0, 0.0)) * 1.65));
+            float shoulder = clamp(1.15 - tau * 0.09, 0.14, 1.15);
             float h = clamp((p.y - y0) / (y1 - y0), 0.0, 1.0);
-            vec3 amb = mix(uBelly * vec3(0.58, 0.66, 0.88), uTop * 1.12, smoothstep(0.06, 0.84, h));   // slate-indigo flanks vs sunlit tops
-            vec3 S = amb * (0.48 + 0.32 * openSky) + uSunCol * ms * (0.55 + phase * 1.35) * shoulder * 1.45 + vec3(0.75, 0.8, 1.0) * uFlash * 0.6;
-            float a = 1.0 - exp(-d * 0.0048 * stepL);
+            vec3 shadowTint = mix(uBelly * vec3(0.45, 0.62, 1.05), vec3(0.52, 0.66, 0.90), 0.30);
+            vec3 amb = mix(shadowTint, uTop * vec3(0.72, 0.80, 0.94), clamp(h * 0.58 + 0.42 * openSky, 0.0, 1.0));
+            vec3 S = amb * (0.28 + 0.36 * openSky) + uSunCol * ms * (0.18 + phase * 1.65) * shoulder * 1.38 + vec3(0.75, 0.8, 1.0) * uFlash * 0.6;
+            float a = 1.0 - exp(-d * 0.016 * stepL);
             col += T * a * S;
             T *= 1.0 - a;
             if (T < 0.02) break;
@@ -293,19 +315,32 @@ export function buildCloudDeckFragmentGLSL(opts = {}) {
           t += stepL;
           stepL *= GROW;
         }
+        // High-altitude wispy cirrus streaks above the cumulus deck (Refs #1, #2, #5).
+        if (rd.y > 0.03 && ro.y < y1 + 3000.0 && T > 0.05) {
+          float tc = (y1 + 3200.0 - ro.y) / rd.y;
+          vec2 cuv = (ro.xz + rd.xz * tc + uWind.xz * 0.35) / 26000.0;
+          float c1 = volSample(vec3(cuv * vec2(1.0, 2.8), 0.83)).r;
+          float c2 = volSample(vec3(cuv * vec2(2.4, 5.2) + vec2(0.31, 0.17), 0.41)).g;
+          float cir = ssf(0.56, 0.86, c1 * 0.72 + c2 * 0.28) * smoothstep(0.03, 0.16, rd.y) * 0.32;
+          if (cir > 0.01) {
+            vec3 cirCol = mix(uTop * 0.92, uSunCol * 1.16, clamp(0.4 + 0.6 * max(cosT, 0.0), 0.0, 1.0));
+            col += T * cir * cirCol;
+            T *= 1.0 - cir;
+          }
+        }
         float alpha = 1.0 - T;
-        if (alpha < 0.04) discard;
-        col = col / alpha * uGain;
-        float sunGlow = pow(max(cosT, 0.0), 6.0) * 0.28 * (1.0 - T);
+        if (alpha < 0.005) discard;
+        col *= uGain;
+        float sunGlow = pow(max(cosT, 0.0), 6.0) * 0.14 * alpha;
         col += uSunCol * sunGlow;
         float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
         if (lum > uCap) col *= uCap / lum;
-        float thinEdge = clamp(T * (1.0 - T) * 4.0, 0.0, 1.0);
-        float rimPhase = hg(cosT, 0.86) * 0.42 + pow(max(cosT, 0.0), 18.0) * 0.65;
-        col += min(uSunCol * rimPhase * thinEdge * clamp(uGain, 0.0, 1.2) * smoothstep(-0.02, 0.12, uSun.y), vec3(1.55));
+        float thinEdge = clamp(T * alpha * 3.6, 0.0, 1.0);
+        float rimPhase = hg(cosT, 0.88) * 0.70 + pow(max(cosT, 0.0), 10.0) * 0.90;
+        col += min(uSunCol * rimPhase * thinEdge * clamp(uGain, 0.0, 1.25) * smoothstep(-0.08, 0.06, uSun.y), vec3(1.55)) * alpha;
         float dist = tHit > 0.0 ? tHit : t0;
         #ifdef USE_FOG
-          float af = 1.0 - exp(-fogDensity * fogDensity * dist * dist * 0.22);
+          float af = 1.0 - exp(-fogDensity * fogDensity * dist * dist * 0.07);
           col = mix(col, fogColor, af);
         #endif
         alpha *= 1.0 - smoothstep(26000.0, 38000.0, dist);
