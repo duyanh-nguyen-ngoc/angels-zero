@@ -38,7 +38,8 @@ export const SCREEN_SPACE_SHADERS = [
   { file: 'src/nvg.js', name: 'compMat', reason: 'fullscreen NVG phosphor composite (2D screen-space, no world depth)' },
   { file: 'src/ocean.js', name: 'mat', context: 'bakeDetail', reason: 'offscreen detail-tile bake quad rendered into a WebGLRenderTarget (2D)' },
   { file: 'src/blastfx.js', name: 'mat', context: 'fragmentShader: frag', reason: 'Pool billboard class: fragment shader injected via constructor (SMOKE_F/FIRE_F/ADD_F all carry LOG_F logdepth chunks)' },
-  { file: 'src/drones.js', name: '?', context: 'drGlow', reason: 'LOG_V/LOG_F injected from combat.js env (both carry pars chunks); shader bodies carry the vertex/fragment chunks' }
+  { file: 'src/drones.js', name: '?', context: 'drGlow', reason: 'LOG_V/LOG_F injected from combat.js env (both carry pars chunks); shader bodies carry the vertex/fragment chunks' },
+  { file: 'src/combat_guns.js', name: 'mat', context: 'fragmentShader: BOLT_F', reason: 'Tracers pool class: fragment/vertex shaders injected via constructor; BOLT_V/BOLT_F carry logdepthbuf chunks via LOG_V/LOG_F env prefixes' }
 ];
 
 // End (exclusive) of the brace block starting at the first '{' at/after
@@ -167,7 +168,7 @@ export function checkShaderLogDepth(rel, text) {
 // cap here whenever lines are removed from these files.
 export const MAX_LINES = {
   'index.html': 6965,
-  'src/combat.js': 6025
+  'src/combat.js': 5837
 };
 
 /**

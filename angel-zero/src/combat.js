@@ -19,6 +19,7 @@ import { disposeObject3D } from './mem.js?v=e8174d32';
 import { createCountermeasures } from './combat_countermeasures.js';
 import { createScoring } from './combat_scoring.js';
 import { createRWR } from './combat_rwr.js';
+import { createGuns } from './combat_guns.js';
 import { steerUrbanAvoidance, urbanSteerOut, citySphereOut, citySegmentBlocked } from './urban_ai.js?v=c0803c21';
 import { gorgeCentreX, gorgeSlope, gorgeHeading, gorgeDist, GORGE_GATE_Z, GORGE_GATE_N, GORGE_FLOOR_Y, GORGE_RIM_Y, GORGE_CRATER_Z, GORGE_CRATER_R, GORGE_CRATER_WALL_Y, GORGE_FORT, GORGE_ARC_M, GORGE_SPAWN_Z, GORGE_Z0, GORGE_RAMP_W, CEIL_M, GORGE_SC_X, GORGE_SC_ZA, GORGE_SC_ZB, GORGE_SC_HALF_W, GORGE_SC_ARCH_Z, GORGE_SC_ARCH_Y0, GORGE_SC_SKIP, GORGE_SC_SAVE_M } from './maps.js?v=50bd2671';
 
@@ -125,7 +126,7 @@ export function createCombat(THREE, env) {
     { id: 3, label: 'CRIMSON ACE INTERCEPT' }, { id: 4, label: 'CARRIER RTB' }];
   const FURBALL_TICK = 3.5, FURBALL_MIN = 6, FURBALL_ACE_EVERY = 5;
   let FURBALL_MAX = 8;                                      // set once the bandit pool exists
-  const GUN_MAX = 940, GUN_RATE = 100, BULLET_SPEED = 1050;   // M61A1: 6,000 rpm, 1,050 m/s
+  const GUN_MAX = 940;   // M61A1 ammo; GUN_RATE/BULLET_SPEED now live in combat_guns.js
   let MSL_MAX = 6;                                            // becomes the pylon-missile count once the GLB loads
   const MSL_INTERVAL = 0.6, MSL_RELOAD = 6;
   const BOMB_INTERVAL = 0.22, BOMB_RELOAD = 10, BOMB_EJECT = 2.5, BOMB_RADIUS = 110;
@@ -174,7 +175,7 @@ export function createCombat(THREE, env) {
 
   Object.assign(C, { designated: null, nextTarget: null, lockProgress: 0, lockState: 'NONE', rwrTrack: false, banditLock: 0 });
   Object.assign(C, { gunMax: GUN_MAX, mslMax: MSL_MAX, missileReloadMax: MSL_RELOAD, bombReloadMax: BOMB_RELOAD,
-    bulletSpeed: BULLET_SPEED, score: C.score || 0, comms: [], events: [], wave: 0, gunFiring: false, hitMarker: 0 });
+    bulletSpeed: 1050, score: C.score || 0, comms: [], events: [], wave: 0, gunFiring: false, hitMarker: 0 });
   // Stores: weapon select (>MSL / >BOMB), bombs, CCIP solution, flares.
   Object.assign(C, { weapon: 'MSL', bombs: 0, bombMax: 0, bombReload: 0, ccip: null, ccipTof: 0, flares: FLR_MAX, flareMax: FLR_MAX, chaff: 0, chaffMax: 0, notchT: 0,
     wingOrder: 0, wingOrderT: 0, orderBadgeT: 0, gunRounds: 0, gunHitsP: 0, mslFiredP: 0, mslHitsP: 0, maxDmg: 0, traps: 0 });
@@ -338,85 +339,19 @@ export function createCombat(THREE, env) {
     }
   }
 
-  /* ============================================================== tracers */
-  // Luminous HDR cannon bolts (Visual Pass 1). Each round is a tapered tube
-  // stretched 14-22 m along its velocity (growing out of the muzzle, longer with
-  // closure speed), white-hot nose -> warm amber tail, additive, colour > 1 so
-  // only the bolts cross the bloom threshold. One InstancedMesh per stream with a
-  // pre-allocated round pool: zero allocations per shot or per frame. The tube
-  // widens with range so a bolt never drops below ~1.2 px at the 62 deg chase FOV.
-  const boltGeo = new THREE.CylinderGeometry(1, 0.3, 1, 6, 1, true); boltGeo.translate(0, 0.5, 0);   // y 0 = tail .. 1 = nose
-  const BOLT_V = LOG_V + `
-    varying float vT; varying float vF;
-    void main() {
-      vT = position.y; vF = instanceColor.r;
-      gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
-      #include <logdepthbuf_vertex>
-    }`;
-  const BOLT_F = LOG_F + `
-    uniform vec3 uHead; uniform vec3 uTail;
-    varying float vT; varying float vF;
-    void main() {
-      #include <logdepthbuf_fragment>
-      vec3 c = mix(uTail, uHead, smoothstep(0.2, 0.92, vT)) * (0.35 + 0.65 * vT) * vF;
-      gl_FragColor = vec4(c, 1.0);
-    }`;
-  const _trbq = new THREE.Quaternion(), _trbm = new THREE.Matrix4(), _trbs = new THREE.Vector3(), _trbd = new THREE.Vector3(), _trbp = new THREE.Vector3(), _trbc = new THREE.Color(), _trBY = new THREE.Vector3(0, 1, 0);
-  class Tracers {
-    constructor(max, head, tail, lenMin = 14, lenMax = 22) {
-      this.max = max; this.lenMin = lenMin; this.lenMax = lenMax;
-      this.pool = Array.from({ length: max }, () => ({ p: new THREE.Vector3(), prev: new THREE.Vector3(), v: new THREE.Vector3(), life: 0, age: 0 }));
-      this.free = this.pool.slice();                       // recycled round objects
-      this.list = [];                                      // live rounds (oldest first)
-      const mat = new THREE.ShaderMaterial({ uniforms: { uHead: { value: head }, uTail: { value: tail } }, vertexShader: BOLT_V, fragmentShader: BOLT_F,
-        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide, fog: false });
-      this.mesh = new THREE.InstancedMesh(boltGeo, mat, max);
-      for (let i = 0; i < max; i++) this.mesh.setColorAt(i, _trbc.setRGB(0, 0, 0));   // creates instanceColor (per-bolt fade)
-      this.mesh.count = 0; this.mesh.frustumCulled = false; this.mesh.renderOrder = 9;
-      scene.add(this.mesh);
-    }
-    add(p, v, life, dmg = 2.5) {
-      const b = this.free.length ? this.free.pop() : this.list.shift();         // pool full: recycle the oldest round
-      b.p.copy(p); b.prev.copy(p); b.v.copy(v); b.life = life; b.age = 0; b.dmg = dmg;
-      this.list.push(b);
-    }
-    clear() { for (const b of this.list) this.free.push(b); this.list.length = 0; this.mesh.count = 0; }
-    step(dt, hitTest) {
-      let w = 0;
-      for (let r = 0; r < this.list.length; r++) {
-        const b = this.list[r];
-        b.prev.copy(b.p); b.p.addScaledVector(b.v, dt); b.v.y -= G0 * dt; b.life -= dt; b.age += dt;
-        if (b.life <= 0) { this.free.push(b); continue; }
-        if (b.p.y < groundLevel(b.p.x, b.p.z)) {
-          if (this.onGround) this.onGround(b);
-          this.free.push(b); continue;
-        }
-        if (hitTest && hitTest(b)) { this.free.push(b); continue; }
-        this.list[w++] = b;
-      }
-      this.list.length = w;
-      const cam = camera.position;
-      for (let i = 0; i < w; i++) {
-        const b = this.list[i];
-        const sp = b.v.length();
-        _trbd.copy(b.v).divideScalar(Math.max(sp, 1e-3));
-        const rel = _trbp.copy(b.v).sub(S.velocity).length();
-        const L = (this.lenMin + (this.lenMax - this.lenMin) * Math.min(1, rel / 1100)) * Math.min(1, b.age * 30);
-        const r = Math.max(0.22, b.p.distanceTo(cam) * 0.0024);            // >= ~3 px wide at the 62 deg FOV
-        _trbq.setFromUnitVectors(_trBY, _trbd);
-        _trbm.compose(_trbp.copy(b.p).addScaledVector(_trbd, -L), _trbq, _trbs.set(r, Math.max(L, 0.5), r));
-        this.mesh.setMatrixAt(i, _trbm);
-        this.mesh.setColorAt(i, _trbc.setRGB(Math.min(1, b.life * 2), 0, 0));
-      }
-      this.mesh.count = w;
-      this.mesh.instanceMatrix.needsUpdate = true;
-      if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
-    }
-  }
-  // HDR bolt colours: player white-gold (2.6, 2.0, 1.15) -> amber; enemy / AAA red-orange.
-  const playerTracers = new Tracers(320, new THREE.Color(2.6, 2.0, 1.15), new THREE.Color(1.0, 0.42, 0.1));
-  playerTracers.onGround = b => { if (env.ricochet) env.ricochet(b.p, _ricUp, terrainHeight(b.p.x, b.p.z) < 0); };
-  const enemyTracers = new Tracers(220, new THREE.Color(2.4, 0.95, 0.45), new THREE.Color(0.85, 0.16, 0.04));
+  /* ---- guns/tracers: extracted to src/combat_guns.js (Phase 3) ---- */
+  const guns = createGuns({
+    THREE, S, C, camera, jet, scene, groundLevel, terrainHeight,
+    isReady: () => env.isReady(), say, onSfx: env.onSfx, onGunRound: env.onGunRound,
+    ejectCasing: env.ejectCasing, ricochet: env.ricochet,
+    spo, fire, smoke, LOG_V, LOG_F, G0, FT, rand, clamp,
+  });
+  const playerTracers = guns.playerTracers, enemyTracers = guns.enemyTracers,
+    fireGun = guns.fireGun, gunIdle = guns.gunIdle, updateGunHeat = guns.updateGunHeat,
+    hitSparks = guns.hitSparks, GUN_RESUME = guns.GUN_RESUME, Tracers = guns.Tracers,
+    muzzle = guns.muzzle, muzzleStreak = guns.muzzleStreak;
+  const _ms0 = new THREE.Vector3(), _ms1 = new THREE.Vector3();
+  const _msQ = new THREE.Quaternion(), _msDown = new THREE.Vector3(), _msAx = new THREE.Vector3();   // launch() scratch (host-owned)
 
   const droneSwarm = createDroneSwarm(THREE, {
   scene, state: S, stateRef: S, S, C, groundLevel, clamp, D2R, rand, say, pushEvent, missionUpdate,
@@ -429,33 +364,6 @@ export function createCombat(THREE, env) {
 const { clearDronePool, spawnSwarm, killDrone, droneSplash, updateDrones } = droneSwarm;
 const DRONE_TGT = droneSwarm.getDrones();
 const droneStats = droneSwarm.stats;
-// M61A1 in the starboard wing-root fairing; rounds converge on the boresight at 1,500 ft.
-  const GUN_PORT = new THREE.Vector3(1.45, 0.35, -1.8);
-  const CONVERGE_M = 1500 * FT;
-  const DISPERSION = 0.008;                                   // 8 mrad cone (diameter)
-  C.gunPort = GUN_PORT; C.convergeM = CONVERGE_M;
-  const flashTex = (() => {
-    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
-    const g = x.createRadialGradient(64, 64, 2, 64, 64, 60); g.addColorStop(0, 'rgba(255,255,220,1)'); g.addColorStop(0.3, 'rgba(255,190,80,0.8)'); g.addColorStop(1, 'rgba(255,120,20,0)');
-    x.fillStyle = g; x.fillRect(0, 0, 128, 128);
-    x.strokeStyle = 'rgba(255,230,160,0.8)'; x.lineWidth = 6;
-    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 4; x.beginPath(); x.moveTo(64 - Math.cos(a) * 60, 64 - Math.sin(a) * 60); x.lineTo(64 + Math.cos(a) * 60, 64 + Math.sin(a) * 60); x.stroke(); }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-  })();
-  // Starboard wing-root muzzle flash: HDR star sprite + forward streak (colour
-  // (2.8, 2.1, 1.2) > 1 -> crisp bloom), re-rolled rotation / scale and a fresh
-  // 40 ms pulse on every frame that fires rounds.
-  const muzzle = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTex, color: new THREE.Color(2.8, 2.1, 1.2), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false }));
-  muzzle.position.copy(GUN_PORT).add(new THREE.Vector3(0, 0, -0.9));
-  muzzle.visible = false;
-  jet.add(muzzle);
-  const muzzleStreak = new THREE.Sprite(muzzle.material.clone());
-  muzzleStreak.position.copy(GUN_PORT).add(new THREE.Vector3(0, 0, -2.4));
-  muzzleStreak.visible = false;
-  jet.add(muzzleStreak);
-  let muzzleT = 0;
-  const muzzleLight = new THREE.PointLight(0xffb050, 0, 32, 1.6);   // lights the starboard wing / canopy frame
-  scene.add(muzzleLight);                            // keep in scene so hiding jet never changes NUM_POINT_LIGHTS
 
   /* ============================================================ missiles */
   const mslBody = new THREE.CylinderGeometry(0.064, 0.064, 2.9, 10); mslBody.rotateX(Math.PI / 2);
@@ -583,102 +491,6 @@ const droneStats = droneSwarm.stats;
     C.lastLaunch = st;
     say(st === 'LOCK' ? 'FOX TWO!' : st === 'ACQ' ? 'FOX TWO — SOFT LOCK' : 'FOX TWO — NO LOCK, DUMB FIRE', 1.4, st === 'LOCK' ? '#4dff91' : '#ffbf3f');
     return true;
-  }
-
-  let gunAcc = 0, smokeAcc = 0, steamAcc = 0;
-  // M61A1 barrel heat: 0 -> 1 over ~3.2 s of continuous fire, cools ~0.28/s (faster
-  // with airspeed); at 1.0 the gun locks out ([ GUN OVERHEAT ]) until below 0.45.
-  const GUN_HEAT_T = 3.2, GUN_COOL = 0.28, GUN_RESUME = 0.45;
-  Object.assign(C, { gunHeat: 0, gunOverheat: false });
-  const _ms0 = new THREE.Vector3(), _ms1 = new THREE.Vector3();
-  const _msQ = new THREE.Quaternion(), _msDown = new THREE.Vector3(), _msAx = new THREE.Vector3();   // launch() scratch (zero per-launch alloc, v1.2.67)
-  const _gPort = new THREE.Vector3(), _gUp = new THREE.Vector3(), _gFwd = new THREE.Vector3(), _gRight = new THREE.Vector3();
-const _ricN = new THREE.Vector3(), _ricUp = new THREE.Vector3(0, 1, 0);
-  const _gBore = new THREE.Vector3(), _gDir = new THREE.Vector3(), _gVel = new THREE.Vector3(), _gSpawn = new THREE.Vector3();
-  function gunIdle() { muzzle.visible = muzzleStreak.visible = false; muzzleT = 0; muzzleLight.intensity = 0; C.gunFiring = false; }
-  function updateGunHeat(dt, _triggerHeld) {
-    if (C.gunFiring) C.gunHeat = Math.min(1, C.gunHeat + dt / GUN_HEAT_T);
-    else C.gunHeat = Math.max(0, C.gunHeat - (GUN_COOL + 0.12 * clamp((S.speed - 150) / 200, 0, 1)) * dt);
-    if (!C.gunOverheat && C.gunHeat >= 1) {
-      C.gunOverheat = true; C.overheats = (C.overheats || 0) + 1;
-      say('[ GUN OVERHEAT ] — BARRELS VENTING', 2.2, '#ff4d3d');
-      if (env.onSfx) env.onSfx('overheat', null, 1);
-    }
-    if (C.gunOverheat && C.gunHeat < GUN_RESUME) { C.gunOverheat = false; say('GUN COOLED — READY', 1.2); }
-    // Cooling steam venting from the starboard wing-root gun port.
-    if (C.gunOverheat || (C.gunHeat > 0.8 && !C.gunFiring)) {
-      steamAcc += dt * (C.gunOverheat ? 60 : 20);
-      _gPort.copy(GUN_PORT).applyQuaternion(S.quaternion).add(S.position);
-      _gUp.set(0, 1, 0).applyQuaternion(S.quaternion);
-      while (steamAcc >= 1) {
-        steamAcc -= 1;
-        smoke.spawn(spo(_gPort.x, _gPort.y, _gPort.z, S.velocity.x * 0.9 + _gUp.x * 4 + (rand() - 0.5) * 2, S.velocity.y * 0.9 + _gUp.y * 4 + rand() * 2, S.velocity.z * 0.9 + _gUp.z * 4 + (rand() - 0.5) * 2, 0.8 + rand() * 0.6, 0.6, 3.5 + rand() * 2, 0.97, 0.98, 1.0, 0.55, 2.2, 1.2));
-      }
-    }
-  }
-  function fireGun(dt) {
-    if (C.weaponsLock.gun || (C.mcfg && C.mcfg.freeFlight)) { gunIdle(); return; }
-    if (!env.isReady() || C.dead || C.ammo <= 0 || C.reload > 0 || C.gunOverheat) { gunIdle(); return; }
-    gunAcc += GUN_RATE * dt;
-    _gFwd.set(0, 0, -1).applyQuaternion(S.quaternion);
-    _gRight.set(1, 0, 0).applyQuaternion(S.quaternion); _gUp.set(0, 1, 0).applyQuaternion(S.quaternion);
-    _gPort.copy(GUN_PORT).applyQuaternion(S.quaternion).add(S.position);
-    // Harmonised bore line: from the port to the boresight cross 1,500 ft ahead.
-    _gBore.copy(S.position).addScaledVector(_gFwd, CONVERGE_M).sub(_gPort).normalize();
-    let n = 0;
-    while (gunAcc >= 1 && C.ammo > 0) {
-      gunAcc -= 1; C.ammo--; n++; C.gunRounds++;
-      if (C.gunRounds % 3 === 0 && env.onGunRound) env.onGunRound();     // cockpit stutter-flash every 3rd round
-      const r = DISPERSION * 0.5 * Math.sqrt(rand()), th = rand() * Math.PI * 2;  // uniform in the 8 mrad cone
-      _gDir.copy(_gBore).addScaledVector(_gRight, Math.cos(th) * r).addScaledVector(_gUp, Math.sin(th) * r).normalize();
-      _gVel.copy(_gDir).multiplyScalar(BULLET_SPEED).add(S.velocity);           // muzzle velocity + aircraft velocity
-      _gSpawn.copy(_gPort).addScaledVector(_gVel, rand() * dt);
-      playerTracers.add(_gSpawn, _gVel, 3.0);                                   // spread rounds through the frame
-      if (env.ejectCasing) env.ejectCasing(_gPort, _gRight, _gUp, S.velocity);
-    }
-    if (C.ammo <= 0) { C.reload = 5; say('WINCHESTER GUN — RELOADING', 2); }
-    C.gunFiring = n > 0;
-    if (n > 0) {                                                  // fresh 40 ms flash pulse, new star rotation / size
-      muzzleT = 0.04;
-      muzzle.material.rotation = rand() * Math.PI;
-      muzzle.scale.setScalar(1.3 + rand() * 1.5);
-      // Streak laid along the bore as seen on screen (camera-facing sprite rotated to the projected muzzle line).
-      _ms0.copy(_gPort).project(camera); _ms1.copy(_gPort).addScaledVector(_gBore, 12).project(camera);
-      muzzleStreak.material.rotation = Math.atan2(_ms1.y - _ms0.y, (_ms1.x - _ms0.x) * camera.aspect) - Math.PI / 2 + (rand() - 0.5) * 0.12;
-      muzzleStreak.scale.set(0.8 + rand() * 0.5, 3.0 + rand() * 2.2, 1);
-    }
-    muzzleT = Math.max(0, muzzleT - dt);
-    muzzle.visible = muzzleStreak.visible = muzzleT > 0;
-    muzzleLight.intensity = muzzleT > 0 ? 18 + rand() * 14 : 0;
-    if (muzzleLight.intensity > 0) muzzleLight.position.copy(muzzle.position).applyQuaternion(S.quaternion).add(S.position);
-    // Cordite gun gas streaming back over the starboard wing.
-    smokeAcc += dt * 45;
-    while (smokeAcc >= 1) {
-      smokeAcc -= 1;
-      const g = 0.55 + rand() * 0.12;
-      smoke.spawn(spo(_gPort.x + _gRight.x * 0.15, _gPort.y + _gRight.y * 0.15, _gPort.z + _gRight.z * 0.15, S.velocity.x * 0.82 + _gRight.x * 3 + (rand() - 0.5) * 2, S.velocity.y * 0.82 + _gRight.y * 3 + (rand() - 0.5) * 2, S.velocity.z * 0.82 + _gRight.z * 3 + (rand() - 0.5) * 2, 1.0 + rand() * 0.8, 0.7, 4.5 + rand() * 2, g, g, g * 1.02, 0.42, 1.6, 0.4));
-    }
-  }
-
-  // 20 mm strike: metallic sparks, debris smoke, HUD hit tick, impact rattle.
-  function hitSparks(p, v) {
-    if (env.ricochet && v && v.lengthSq() > 1) {
-      _ricN.copy(v).normalize().multiplyScalar(-1);
-      env.ricochet(p, _ricN, false);
-    }
-    const back = _fxBack.copy(v).normalize().multiplyScalar(-1);
-    for (let i = 0; i < 10; i++) {
-      const s = _fxS.set(rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize().addScaledVector(back, 0.6).normalize().multiplyScalar(40 + rand() * 90);
-      const w = rand();
-      fire.spawn(spo(p.x, p.y, p.z, s.x, s.y, s.z, 0.22 + rand() * 0.3, 1.4 + w, 0.4, 1, 0.75 + 0.25 * w, 0.45 + 0.5 * w, 1, 1.2));
-    }
-    fire.spawn(spo(p.x, p.y, p.z, 0, 0, 0, 0.12, 6, 9, 1, 0.95, 0.8, 1));
-    for (let i = 0; i < 2; i++) {
-      const g = 0.12 + rand() * 0.06;
-      smoke.spawn(spo(p.x, p.y, p.z, (rand() - 0.5) * 8, rand() * 4, (rand() - 0.5) * 8, 1.2 + rand(), 2, 8, g, g, g, 0.6, 1.0, 1));
-    }
-    C.hitMarker = performance.now();
-    if (env.onSfx) env.onSfx('hit', p, 1);
   }
 
   /* ========================================================= enemy fleet */
@@ -5400,7 +5212,7 @@ const lockList = [];
     if (!(C.mcfg && C.mcfg.stages && C.mcfg.stages.length)) resetWaves();
     waveKill0 = C.kills || 0;
     sectorLowPrev = false; sectorLowT = -1e9;
-    mslCooldown = 0; gunAcc = 0;
+    mslCooldown = 0; guns.resetGunAcc();
     if (C.weaponsLock.msl) { C.missiles = 0; C.aam4 = 0; C.qaam = 0; }   // ACE_DUEL: HUD/MFD never show a round
     if (C.weaponsLock.spw) C.bombs = 0;
   }
