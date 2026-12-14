@@ -3,6 +3,11 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.5.15', title: 'CREST-TRIGGERED BALLISTIC BOW SPRAY, ADVECTED KELVIN WAKE & TRAVELING SEA', bullets: [
+    'Replaced the static idling bow-spray billboard with a rising-crest-gated 80-instance GPU ballistic spray and mist pool (src/ocean_bow_spray.js) that erupts on wave impacts, arcs under gravity, drifts aft past the flight deck, and clears cleanly during troughs.',
+    'Upgraded src/ocean.js with ship-speed-advected cellular Kelvin wakes, coherent wind-aligned traveling waves, soft two-layer ocean foam (submerged bubble veil plus feathered breaking-crest tips), and natural storm Fresnel sky reflections.',
+    'Extended scripts/ocean_visual_eval.mjs with a 6-frame temporal motion strip (0.0s-2.5s) to verify wave translation, wake advection, and transient bow-slam lifecycles.'
+  ] },
   { version: 'v1.5.14', title: 'SMOOTH F-22A COCKPIT, WEIGHTED NORMALS, CYCLES PBR & PMREM IBL', bullets: [
     'Rebuilt the F-22A 3D cockpit with smooth 3-segment bevels, Blender WeightedNormal split normals, a closed curved outer coaming hull, tapered glare-shield cowl with top hatch/rivets, machined HUD arch/lens, contoured ACES II seat with curved ejection loop and O2 bottle, 1:1 square UFDs, and sculpted HOTAS (scripts/build_f22_cockpit.py).',
     'Baked 2048px AO and 1024px Roughness/Normal PBR maps in Cycles (3.66 MB GLB) and wired PMREMGenerator environment reflections, Fresnel HUD combiner glass, and night green backlighting in src/cockpit_f22.js.',
