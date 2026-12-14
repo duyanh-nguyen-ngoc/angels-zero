@@ -3,6 +3,9 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.5.8', title: 'RESTORED NATIVE 3D SKY & VOLUMETRIC CLOUDS', bullets: [
+    'Removed the vendored cloud-lab offscreen-canvas sky bridge (-3.5 MB from dist) and restored ANGELS ZERO\'s native 3D atmosphere sky dome and Data3DTexture volumetric clouds (src/vfx.js, src/atmosphere.js).'
+  ] },
   { version: 'v1.5.7', title: 'CLOUD-LAB 360-DEG SKY SYNC & CRISP EROSION', bullets: [
     'Fixed cloud_lab_bridge.js to initialize full mod.scene(...) defaults (preserving density, erosion, scattering, rays, exposure, and wind), switched weather presets to cloud-lab\'s 360-deg infinite MIRRORED_REPEAT sea/stratocumulus formations, and enabled quality=1 multi-scale boundary erosion.',
     'Fixed right-handed Three.js to left-handed cloud-lab X-mirroring for camera yaw, roll, and sun bearing so turning, banking, and sun shafts match 1:1 across every manoeuvre (77/77 unit tests passing).'
