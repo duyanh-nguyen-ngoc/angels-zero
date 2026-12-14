@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — procedural Web Audio synthesis (no audio files).
 // Twin F100 turbine + afterburner roar, M61 "brrrt", AIM-9 seeker growl / lock
 // tone, missile launch whoosh, ALR-56C RWR chirps + launch warble, ALQ-135 ECM
@@ -9,7 +10,7 @@
 // to the procedural layers below. A master "hearing tunnel" low-pass sweeps
 // 12 kHz -> 550 Hz as the pilot approaches G-LOC.
 
-import { _MISSIONS } from './missions.js?v=3e51f3f1';
+import { MISSIONS as _MISSIONS } from './missions.js';
 
 export function createAudio(opts = {}) {
   const isF22 = opts.soundPack ? opts.soundPack === 'f22' : opts.aircraft === 'F22A';
@@ -145,7 +146,7 @@ export function createAudio(opts = {}) {
   const samples = {}, sfxState = {};
   function preload(base = 'assets/sfx/', onProgress, ver = '90af5760') {
     const q = ver ? '?v=' + ver : '';
-    const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    const OAC = window.OfflineAudioContext || /** @type {any} */ (window).webkitOfflineAudioContext;
     const entries = Object.entries(SFX);
     const total = entries.length;
     const report = (done) => { if (typeof onProgress === 'function') onProgress(done, total); };
@@ -210,7 +211,7 @@ export function createAudio(opts = {}) {
 
   function init() {
     if (ready) { resume(); return true; }
-    const AC = window.AudioContext || window.webkitAudioContext;
+    const AC = window.AudioContext || /** @type {any} */ (window).webkitAudioContext;
     if (!AC) return false;
     ctx = new AC();
     master = gain(muted ? 0 : volume);
@@ -305,7 +306,7 @@ export function createAudio(opts = {}) {
     N.rStatic.connect(N.rStaticBP).connect(N.rStaticG).connect(N.rPan);
 
     // === F100 twin-engine DSP: entire graph built once here, never after init. ===
-    const E = N.E = { rpmL: RPM_IDLE, rpmR: RPM_IDLE * 1.015, abK: 0, lastT: 0, freqAcc: 0, f0Sent: 0, rms: -100, f0: 650 };
+    /** @type {any} */ const E = N.E = { rpmL: RPM_IDLE, rpmR: RPM_IDLE * 1.015, abK: 0, lastT: 0, freqAcc: 0, f0Sent: 0, rms: -100, f0: 650 };
     const mkShaper = curve => { const ws = ctx.createWaveShaper(); ws.curve = curve; ws.oversample = '2x'; return ws; };
     const mkShelf = (type, f, db, q) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.gain.value = db; if (q) b.Q.value = q; return b; };
     E.ckBus = gain(1); E.chBus = gain(1);
@@ -1515,7 +1516,7 @@ export function createAudio(opts = {}) {
   let uiCtx = null, uiNoise = null, uiLastTick = 0, uiStreak = 0, uiLastCycle = 0, uiCycleStreak = 0;
   function unlockUi() {
     if (ready && ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return ctx; }
-    const AC = window.AudioContext || window.webkitAudioContext;
+    const AC = window.AudioContext || /** @type {any} */ (window).webkitAudioContext;
     if (!AC) return null;
     if (!uiCtx) {
       uiCtx = new AC();
@@ -1673,7 +1674,7 @@ export function createAudio(opts = {}) {
     notes.forEach((f0, i) => {
       const at = t + i * 0.085, len = i ? 0.34 : 0.13;
       // Octave + 3rd partials sit above the 1.4-2.6 kHz F100 compressor whine band.
-      for (const [type, mul, amp] of [['sine', 1, 0.26], ['triangle', 1, 0.1], ['sine', 2, 0.12], ['sine', 3, 0.045]]) {
+      for (const [type, mul, amp] of /** @type {Array<[string, number, number]>} */ ([['sine', 1, 0.26], ['triangle', 1, 0.1], ['sine', 2, 0.12], ['sine', 3, 0.045]])) {
         const o = ctx.createOscillator(); o.type = type; o.frequency.value = f0 * mul;
         const g = gain(0);
         g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(amp, at + 0.003);
