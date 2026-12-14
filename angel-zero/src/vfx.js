@@ -1882,7 +1882,7 @@ export function createVFX(THREE, env) {
     }
     return _vol4;
   }
-  const U_SHEAR = 0.35, U_EROSION = 0.85;
+  const U_SHEAR = 0.35, U_EROSION = 0.45;
   function deckDensity(x, y, z) {
     const h = (y - deckBase) / deckThick;
     if (h <= 0 || h >= 1) return 0;
@@ -1894,27 +1894,27 @@ export function createVFX(THREE, env) {
     const sh = h * h * U_SHEAR * 220;
     const qx = x + wdx * sh, qz = z + wdz * sh;
     const u = (qx + windOff.x) / DECK_SCALE, v = (qz + windOff.z) / DECK_SCALE;
-    const spx = u * 1.4, spy = v * 1.4, spz = h * 1.6 - cloudTime * 0.008;   // thermal convection (mirrors deckDensity3D)
+    const spx = u * 0.95, spy = v * 0.95, spz = h * 1.16 - cloudTime * 0.008;   // thermal convection (mirrors deckDensity3D)
     sampleVol(spx * 0.55 + deckMorph * 0.015, spy * 0.55, spz * 0.55);
     const macR = _vol4[0], macG = _vol4[1], macB = _vol4[2], macA = _vol4[3];
-    const pAx = spx * 1.35 + (macG - 0.5) * 0.08, pAy = spy * 1.35 + (macB - 0.5) * 0.08, pAz = spz * 1.35 + (macA - 0.5) * 0.08;
+    const pAx = spx * 1.35 + (macG - 0.5) * 0.14, pAy = spy * 1.35 + (macB - 0.5) * 0.14, pAz = spz * 1.35 + (macA - 0.5) * 0.14;
     sampleVol(pAx + 0.37, pAy + 0.19, pAz + deckMorph * 0.02);
     const w1G = _vol4[1], w1B = _vol4[2], w1A = _vol4[3];
     const cellW1 = w1G * 0.64 + w1B * 0.265 + w1A * 0.095 - 0.485;
-    const pBx = spx * 2.8 + (w1G - 0.5) * 0.05, pBy = spy * 2.8 + (w1B - 0.5) * 0.05, pBz = spz * 2.8 + (w1A - 0.5) * 0.05;
+    const pBx = spx * 2.8 + (w1G - 0.5) * 0.09, pBy = spy * 2.8 + (w1B - 0.5) * 0.09, pBz = spz * 2.8 + (w1A - 0.5) * 0.09;
     sampleVol(pBx, pBy, pBz);
     const cellFin = _vol4[1] * 0.64 + _vol4[2] * 0.265 + _vol4[3] * 0.095 - 0.485;
-    const billow = 0.62 * cellW1 + 0.38 * cellFin;
-    const s = 0.58 * macR + 0.42 * (billow + 0.5);
-    const tRaw = Math.min(1, Math.max(0, macR * 0.72 + w1G * 0.28));
-    const turret = Math.pow(tRaw, 2.2);
-    const lift = deckThr + 0.34 * h * h - 0.48 * turret * ss(0.10, 0.92, h);
-    const cov = ss(lift, lift + 0.16, s);
+    const billow = 0.56 * cellW1 + 0.44 * cellFin;
+    const s = 0.46 * macR + 0.54 * (billow + 0.5);
+    const tRaw = Math.min(1, Math.max(0, macR * 0.68 + w1G * 0.32));
+    const turret = Math.pow(tRaw, 1.75);
+    const lift = deckThr + 0.32 * h * h - 0.52 * turret * ss(0.08, 0.94, h);
+    const cov = ss(lift, lift + 0.14, s);
     if (cov <= 0) return 0;
-    let d = cov * ss(0, 0.10, h) * ss(1.0, 0.78, h);
-    if (d > 0.01 && d < 0.45) {
-      sampleVol(pBx * 0.85, pBy * 0.85, pBz * 0.85 + cloudTime * 0.004);
-      d -= (0.5 - _vol4[3]) * 0.24 * U_EROSION * (1 - 0.25 * h);
+    let d = cov * ss(0, 0.045, h) * ss(1.0, 0.92, h);
+    if (d > 0.006 && d < 0.65) {
+      sampleVol(pBx * 2.0, pBy * 2.0, pBz * 2.0 + cloudTime * 0.004);
+      d = Math.max(0, d - (0.5 - _vol4[3]) * 0.18 * U_EROSION * (1 - ss(0.15, 0.55, d)));
     }
     return Math.min(1, Math.max(0, d * 1.75)) * hole;
   }
@@ -1923,7 +1923,7 @@ export function createVFX(THREE, env) {
   // --- (1) raymarched sky deck -------------------------------------------
   const deckMat = new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
-      uNoise: { value: null }, uCells: { value: cloudVolTex }, uTime: { value: 0 }, uShear: { value: 0.35 }, uErosion: { value: 0.85 }, uThr: { value: deckThr }, uWind: { value: new THREE.Vector3() }, uMorph: { value: 0 },
+      uNoise: { value: null }, uCells: { value: cloudVolTex }, uTime: { value: 0 }, uShear: { value: 0.35 }, uErosion: { value: 0.45 }, uThr: { value: deckThr }, uWind: { value: new THREE.Vector3() }, uMorph: { value: 0 },
       uCarvePos: { value: carvePos }, uCarveMeta: { value: carveMeta },
       uDeckY: { value: new THREE.Vector2(DECK_HI[0], DECK_HI[1]) }, uWin: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] }, uHoleK: { value: 0 },
       uCap: { value: 8 },
@@ -2221,15 +2221,15 @@ export function createVFX(THREE, env) {
       if (b.dbg) continue;
       b.on = cloudSea ? !!b.sea : !b.sea && b.rank < 0.5 + 0.5 * k;    // CLEAR ~65 %, SCATTERED ~86 %, overcast all
     }
-    // Sea mode: the deck drops to the 2,200-9,700 ft band beyond the arena with a broken-cumulus threshold.
-    // v1.2.1: higher thresholds keep ~65-75 % of the sky open blue (CLEAR 0.53 / SCATTERED 0.37 / OVERCAST 0.26).
-    deckThr = cloudSea ? 0.44 : 0.64 - 0.38 * k;
+    // Sea mode: broken cumulus sea 2,200-9,700 ft with sculpted sunlit towers.
+    // Standard mode: 0.76 - 0.34*k isolates towers with ~60-70% open blue sky in SCATTERED.
+    deckThr = cloudSea ? 0.44 : 0.66 - 0.30 * k;
     [deckBase, deckThick] = cloudSea ? DECK_SEA : DECK_HI;
     deckWin.k = cloudSea ? 1 : 0;
     const u = deckMat.uniforms;
     u.uThr.value = deckThr; u.uDeckY.value.set(deckBase, deckThick); u.uHoleK.value = deckWin.k;
     deckWin.list.forEach((w, i) => u.uWin.value[i].set(w.x, w.z, w.r));
-    u.uCap.value = cloudMat.uniforms.uCap.value = cloudSea ? 1.12 : 8;
+    u.uCap.value = cloudMat.uniforms.uCap.value = cloudSea ? 1.8 : 2.8;
     sortClouds(0, true);
   }
   function setCloudSea(on) {
