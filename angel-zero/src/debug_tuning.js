@@ -34,6 +34,7 @@ const CSS = `
 export function initDebugTuning(az) {
   if (!az || typeof document === 'undefined' || document.getElementById('azDebugTune')) return;
   const u = az.vfx && az.vfx.deckMat && az.vfx.deckMat.uniforms;
+  const ou = az.oceanSys && az.oceanSys.oceanUniforms;
   if (!u) return;
 
   const style = document.createElement('style');
@@ -61,6 +62,14 @@ export function initDebugTuning(az) {
     { label: 'Fog Density', key: 'fogDensity', min: 0, max: 0.00025, step: 0.000002, get: () => (az.scene?.fog ? az.scene.fog.density : 0), set: v => { if (az.scene?.fog) az.scene.fog.density = v; } },
     { label: 'Exposure', key: 'exposure', min: 0.4, max: 1.8, step: 0.02, get: () => az.renderer.toneMappingExposure, set: v => { az.renderer.toneMappingExposure = v; } }
   ];
+  if (ou) {
+    sliders.push(
+      { label: 'Ocean Swell', key: 'uSwell', min: 0, max: 2.5, step: 0.05, get: () => ou.uSwell.value, set: v => { ou.uSwell.value = v; } },
+      { label: 'Ocean Chop', key: 'uChop', min: 0, max: 1.0, step: 0.02, get: () => ou.uChop.value, set: v => { ou.uChop.value = v; } },
+      { label: 'Sun Glitter', key: 'uGlitter', min: 0, max: 2.0, step: 0.05, get: () => ou.uGlitter.value, set: v => { ou.uGlitter.value = v; } },
+      { label: 'Cloud Shadow', key: 'uCloudShadowK', min: 0, max: 1.5, step: 0.05, get: () => ou.uCloudShadowK.value, set: v => { ou.uCloudShadowK.value = v; } }
+    );
+  }
 
   /** @type {ColorSpec[]} */
   const colors = [
@@ -69,6 +78,12 @@ export function initDebugTuning(az) {
     { label: 'Sun Color', key: 'uSunCol', get: () => '#' + u.uSunCol.value.getHexString(), set: hex => { u.uSunCol.value.set(hex); } },
     { label: 'Fog Color', key: 'fogColor', get: () => (az.scene?.fog ? '#' + az.scene.fog.color.getHexString() : '#95b1cc'), set: hex => { if (az.scene?.fog) az.scene.fog.color.set(hex); } }
   ];
+  if (ou) {
+    colors.push(
+      { label: 'Deep Water', key: 'uDeep', get: () => '#' + ou.uDeep.value.getHexString(), set: hex => { ou.uDeep.value.set(hex); } },
+      { label: 'Shallow Water', key: 'uShallow', get: () => '#' + ou.uShallow.value.getHexString(), set: hex => { ou.uShallow.value.set(hex); } }
+    );
+  }
 
   const btn = document.createElement('button');
   btn.id = 'azTuneBtn';
