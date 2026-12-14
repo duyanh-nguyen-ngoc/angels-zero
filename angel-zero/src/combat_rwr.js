@@ -10,8 +10,9 @@
  * @property {any} C combat state (mcfg, rwr, rwrLevel, ecmState/T, ecmBreaks, jamming, dead)
  * @property {any[]} enemies
  * @property {any[]} missiles
- * @property {any[]} taskForce
- * @property {(a:any, b:any) => boolean} occluded line-of-sight test
+ * @property {any[]} [taskForce]
+ * @property {() => any[]} [getTaskForce]
+ * @property {(a:any, b:any) => boolean} [occluded] line-of-sight test
  * @property {(text:string, dur:number, color:string) => void} say
  * @property {(kind:string, pos:any, scale?:number) => void} [onSfx]
  * @property {() => boolean} isReady
@@ -29,7 +30,10 @@
  * @returns {{ relBearing: (p:any) => number, updateRWR: (playerActive:boolean) => void, activateECM: () => boolean, updateECM: (dt:number) => void, ECM_ON: number, ECM_RECHARGE: number, ECM_SLOW: number, ECM_BREAK: number }}
  */
 export function createRWR(env) {
-  const { S, C, enemies, missiles, taskForce, occluded, say, D2R, B_LOCK_RANGE, B_SOFT, rand } = env;
+  const { S, C, enemies, missiles, say, D2R, B_LOCK_RANGE, B_SOFT, rand } = env;
+  // Live-bind taskForce/occluded through env getters (host constructs naval later).
+  const taskForceLive = () => (typeof env.getTaskForce === 'function' ? env.getTaskForce() : env.taskForce) || [];
+  const occludedLive = (/** @type {any} */ a, /** @type {any} */ b) => typeof env.occluded === 'function' ? env.occluded(a, b) : false;
   const onSfx = env.onSfx || (() => {});
   const ECM_ON = 6, ECM_RECHARGE = 14, ECM_SLOW = 2.5, ECM_BREAK = 0.35;
   Object.assign(C, { rwr: [], rwrLevel: 0, ecmState: 'READY', ecmT: 0, ecmBreaks: 0, jamming: 0, sectorLow: false });
@@ -57,10 +61,10 @@ export function createRWR(env) {
         level = 3;
       }
       // Task-force search radars painting us (line of sight, 9 km).
-      for (const t of taskForce) {
+      for (const t of taskForceLive()) {
         if (!t.alive) continue;
         const d = t.pos.distanceTo(S.position);
-        if (d > 9000 || occluded(t.pos, S.position)) continue;
+        if (d > 9000 || occludedLive(t.pos, S.position)) continue;
         list.push({ b: relBearing(t.pos), kind: 'paint', d, id: t.id, g: 'RADAR' });
         level = Math.max(level, 1);
       }

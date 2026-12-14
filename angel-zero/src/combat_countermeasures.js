@@ -14,7 +14,7 @@
  * @property {any} C combat state (flares/chaff counts, score, decoyed, mcfg)
  * @property {any} scene
  * @property {() => boolean} isReady
- * @property {() => number} getDrainingBuf
+ * @property {() => boolean} getDrainingBuf
  * @property {any} inputBuf
  * @property {number} INPUT_BUFFER_S
  * @property {any} DIFF difficulty preset (flareDecoyP/chaffDecoyP)

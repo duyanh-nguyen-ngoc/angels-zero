@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — dogfight systems.
 // Six-ship bogey squadron (instanced F-15 airframes with an aggressor tint) flying
 // bank-to-turn PATROL / ENGAGE / EVADE_BREAK / BARREL_ROLL / EXTEND_CLIMB AI
@@ -7,23 +8,24 @@
 // with proportional navigation and smoke trails, layered explosions, tumbling
 // burning wrecks that splash, scoring, waves, lock-on and threat warnings.
 
+// @ts-ignore - three/addons resolved by the importmap at runtime
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { sweptClosestSq, createInputBuffer } from './missile_guidance.js';
-import { createDroneSwarm } from './drones.js?v=242f3239';
-import { createAceBFM } from './ace_bfm.js?v=705d4a6e';
-import { DIFFICULTY_PRESETS } from './difficulty.js?v=fbfad3d4';
-import { SPW } from './loadout.js?v=aed9a954';
-import { missionConfig } from './missions.js?v=918e9479';
-import { createCombatNaval } from './combat_naval.js?v=d3e18206';
-import { disposeObject3D } from './mem.js?v=e8174d32';
+import { createDroneSwarm } from './drones.js';
+import { createAceBFM } from './ace_bfm.js';
+import { DIFFICULTY_PRESETS } from './difficulty.js';
+import { SPW } from './loadout.js';
+import { missionConfig } from './missions.js';
+import { createCombatNaval } from './combat_naval.js';
+import { disposeObject3D } from './mem.js';
 import { createCountermeasures } from './combat_countermeasures.js';
 import { createScoring } from './combat_scoring.js';
 import { createRWR } from './combat_rwr.js';
 import { createGuns } from './combat_guns.js';
 import { createCombatDirector } from './combat_missiles.js';
 import { createSamAaa } from './combat_sam_aaa.js';
-import { steerUrbanAvoidance, urbanSteerOut, citySphereOut, citySegmentBlocked } from './urban_ai.js?v=c0803c21';
-import { gorgeCentreX, gorgeSlope, gorgeHeading, gorgeDist, GORGE_GATE_Z, GORGE_GATE_N, GORGE_FLOOR_Y, GORGE_RIM_Y, GORGE_CRATER_Z, GORGE_CRATER_R, GORGE_CRATER_WALL_Y, GORGE_FORT, GORGE_ARC_M, GORGE_SPAWN_Z, GORGE_Z0, GORGE_RAMP_W, CEIL_M, GORGE_SC_X, GORGE_SC_ZA, GORGE_SC_ZB, GORGE_SC_HALF_W, GORGE_SC_ARCH_Z, GORGE_SC_ARCH_Y0, GORGE_SC_SKIP, GORGE_SC_SAVE_M } from './maps.js?v=50bd2671';
+import { steerUrbanAvoidance, urbanSteerOut, citySphereOut, citySegmentBlocked } from './urban_ai.js';
+import { gorgeCentreX, gorgeSlope, gorgeHeading, gorgeDist, GORGE_GATE_Z, GORGE_GATE_N, GORGE_FLOOR_Y, GORGE_RIM_Y, GORGE_CRATER_Z, GORGE_CRATER_R, GORGE_CRATER_WALL_Y, GORGE_FORT, GORGE_ARC_M, GORGE_SPAWN_Z, GORGE_Z0, GORGE_RAMP_W, CEIL_M, GORGE_SC_X, GORGE_SC_ZA, GORGE_SC_ZB, GORGE_SC_HALF_W, GORGE_SC_ARCH_Z, GORGE_SC_ARCH_Y0, GORGE_SC_SKIP, GORGE_SC_SAVE_M } from './maps.js';
 
 const NM = 1852, FT = 0.3048, G0 = 9.81;
 // Allied CVN model: same 360 m deck as the procedural ship, re-anchored to the GLB.
@@ -357,7 +359,7 @@ export function createCombat(THREE, env) {
 
   const droneSwarm = createDroneSwarm(THREE, {
   scene, state: S, stateRef: S, S, C, groundLevel, clamp, D2R, rand, say, pushEvent, missionUpdate,
-  explosion, awardStyle, gunsOnly, damagePlayer, outer: env,
+  explosion, awardStyle: (/** @type {any} */ _k, /** @type {any} */ _s) => scoring.awardStyle(_k, _s), gunsOnly, damagePlayer, outer: env,
   DRONE_N, DRONE_HIT_R, DRONE_V, DRONE_G, DRONE_COH, DRONE_SEP, DRONE_ALI, DRONE_ORBIT,
   DRONE_SEP_R, DRONE_ORBIT_R, DRONE_ORBIT_DY, DRONE_GUN_R, DRONE_GUN_COS, DRONE_BURST,
   DRONE_GUN_CD, DRONE_GUN_DMG, DRONE_GUN_RPS, DRONE_PTS, SWARM_BONUS, SWARM_MIN, SWARM_MAX,
@@ -3080,9 +3082,11 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
 
   /* ---- RWR + ECM: extracted to src/combat_rwr.js (Phase 2) ---- */
   const rwrSys = createRWR({
-    S, C, enemies, missiles, taskForce, occluded, say,
+    S, C, enemies, missiles, say,
+    getTaskForce: () => taskForce, occluded: (a, b) => occluded(a, b),
     onSfx: env.onSfx, isReady: () => env.isReady(), getDrainingBuf: () => drainingBuf,
-    inputBuf, INPUT_BUFFER_S, D2R, B_LOCK_RANGE, B_SOFT, rand,
+    inputBuf: { get ecm() { return inputBuf.ecm; }, set ecm(v) { inputBuf.ecm = v; } },
+    INPUT_BUFFER_S: 0.14, D2R, B_LOCK_RANGE, B_SOFT, rand,
   });
   const updateRWR = rwrSys.updateRWR,
     activateECM = rwrSys.activateECM, updateECM = rwrSys.updateECM;
@@ -3931,7 +3935,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
   const ringGeo = new THREE.RingGeometry(0.82, 1.0, 48); ringGeo.rotateX(-Math.PI / 2);
   const rings = Array.from({ length: 4 }, () => {
     const r = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffe2b0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
-    r.visible = false; r.frustumCulled = false; scene.add(r); return { r, t: 0, water: false };
+    r.visible = false; r.frustumCulled = false; scene.add(r); return { r, t: 0, water: false, air: false };
   });
   let ringNext = 0;
   // Expanding shockwave ring (flat, or camera-facing for mid-air impacts).
@@ -4068,7 +4072,7 @@ const lockList = [];
   const naval = createCombatNaval({
     THREE, C, S, scene, env,
     getSurface: () => surface, getDiff: () => DIFF, getSubTgt: () => SUB_TGT,
-    surfMat, rand, fire, spo, enemyTracers, missionUpdate, applyShipWaves,
+    surfMat, rand, smoke, D2R, SHIP_SAM_CD, fire, spo, enemyTracers, missionUpdate, applyShipWaves,
     SHIP_HP, SHIP_SCALE, SUB_HP, SUB_OFF, FLAG_SALVO_MIN, FLAG_SALVO_MAX, CAT_JBD_UP,
     CAT_BOW, CAT_WAIST, CAT_JBD_DZ, CARRIER_LEN, CARRIER_DECK_Y, DECK_HALF_W, DECK_HALF_L,
     mergeGeometries, disposeObject3D,
