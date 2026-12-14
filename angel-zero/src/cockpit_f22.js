@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — 3D first-person F-22A Raptor all-glass cockpit.
 // Geometry is authored in Blender by scripts/build_f22_cockpit.py and shipped as
 // assets/f22_cockpit.glb: faceted stealth shroud with hood wings, ICP + 2 UFDs,
@@ -10,13 +11,21 @@
 // keeps the frameless gold canopy and the HUD combiner glass procedural (the HUD
 // draws through glassOutlineWorld()).
 
+// @ts-ignore
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+// @ts-ignore
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+// @ts-ignore
 import { createHeadLook } from './headlook.js?v=e613ab26';
+// @ts-ignore
 import { disposeObject3D } from './mem.js?v=7e7000b7';
 
-const COCKPIT_GLB = 'assets/f22_cockpit.glb?v=a29f0d6b';
+const COCKPIT_GLB = 'assets/f22_cockpit.glb?v=003bfc7f';
 
+/**
+ * @param {any} THREE
+ * @param {any} env
+ */
 export function createCockpitF22(THREE, env) {
   const { scene, camera, sunLight, state: S, combat: C } = env;
   const headLook = createHeadLook(THREE);
@@ -70,8 +79,8 @@ export function createCockpitF22(THREE, env) {
     side: THREE.DoubleSide, depthWrite: false
   });
   const matHudGlass = new THREE.MeshPhysicalMaterial({
-    color: 0x76e8b8, emissive: 0x0b3324, emissiveIntensity: 0.35,
-    metalness: 0.05, roughness: 0.05, transparent: true, opacity: 0.20,
+    color: 0x76e8b8, emissive: 0x0b3324, emissiveIntensity: 0.12,
+    metalness: 0.05, roughness: 0.05, transparent: true, opacity: 0.14,
     side: THREE.DoubleSide, depthWrite: false
   });
 
@@ -133,8 +142,8 @@ export function createCockpitF22(THREE, env) {
     mat.color.setScalar(1.4);   // HDR lift: white text / bright symbology crosses the 0.88 bloom knee, dark glass stays dark
     return { cv, ctx, tex, mat };
   }
-  // UFDs are 84 x 66 mm landscape panes; the canvases keep that aspect.
-  const ufdL = makeScreen(256, 200), ufdR = makeScreen(256, 200);
+  // UFDs are 1:1 square panes; the canvases keep that aspect.
+  const ufdL = makeScreen(256, 256), ufdR = makeScreen(256, 256);
   const pmfd = makeScreen(512, 512);
   const smfdL = makeScreen(384, 384), smfdR = makeScreen(384, 384), smfdC = makeScreen(384, 384);
   const SCREENS = { Screen_PMFD: pmfd, Screen_SMFD_L: smfdL, Screen_SMFD_R: smfdR, Screen_SMFD_C: smfdC, Screen_UFD_L: ufdL, Screen_UFD_R: ufdR };
@@ -169,9 +178,35 @@ export function createCockpitF22(THREE, env) {
     return t;
   })();
 
+  // Fine powder-coat / Nextel micro-grain bump + roughness variation (0 extra GLB bytes).
+  const microGrainTex = (() => {
+    const N = 128;
+    const c = document.createElement('canvas'); c.width = c.height = N;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    const img = ctx.createImageData(N, N);
+    let seed = 0x5f3759df;
+    for (let i = 0; i < N * N; i++) {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      const v = 216 + ((seed >>> 24) % 40); // 216..255 (~0.85..1.00 roughness multiplier)
+      const k = i * 4;
+      img.data[k] = v; img.data[k + 1] = v; img.data[k + 2] = v; img.data[k + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(16, 16);
+    t.colorSpace = THREE.NoColorSpace;
+    t.anisotropy = 4;
+    return t;
+  })();
+
   let matShroud = new THREE.MeshStandardMaterial();   // replaced by the GLB shroud material on load
-  let gimbal = null, gearHandle = null, gearKnobMat = null, ready = false;
-  const throttles = [];
+  /** @type {any} */ let gimbal = null;
+  /** @type {any} */ let gearHandle = null;
+  /** @type {any} */ let gearKnobMat = null;
+  let ready = false;
+  /** @type {any[]} */ const emitMats = [];
+  /** @type {{ pivot: any, angle: number }[]} */ const throttles = [];
 
   // Streams the cockpit GLB on demand (index.html calls loadCockpit() once the airframe has booted).
   let loadStarted = false, disposed = false;
@@ -243,6 +278,16 @@ export function createCockpitF22(THREE, env) {
       tuned.add(m);
       if (m.userData && m.userData.ckp_rgb) m.color.set(m.userData.ckp_rgb);
       if (/^ckp_shroud/.test(m.name)) matShroud = m;
+      if (/^ckp_(shroud|panel|bezel|tubwall|console|stick|throttle)/.test(m.name)) {
+        m.bumpMap = microGrainTex;
+        m.bumpScale = 0.0016;
+        m.roughnessMap = microGrainTex;
+      }
+      if (m.name === 'ckp_green_emit') {
+        m.emissive.setHex(0x22c55e);
+        m.emissiveIntensity = nvgMode ? 1.15 : 0.35;
+        emitMats.push(m);
+      }
       if (/^ckp_sill/.test(m.name)) {
         m.normalMap = diamondNormal;
         m.normalScale.set(0.9, 0.9);
@@ -282,55 +327,55 @@ export function createCockpitF22(THREE, env) {
   }
 
   function paintUfdLeft(now = 0) {
-    const ctx = ufdL.ctx, W = 256, H = 200;
+    const ctx = ufdL.ctx, W = 256, H = 256;
     ctx.fillStyle = '#030a12'; ctx.fillRect(0, 0, W, H);
     ctx.strokeStyle = '#155e8a'; ctx.lineWidth = 2; ctx.strokeRect(4, 4, W - 8, H - 8);
     const gearK = S.gear || 0;
     const gearCol = gearK > 0.9 ? '#4ade80' : gearK > 0.01 ? '#fbbf24' : '#64748b';
     const brkOn = !!(S.wheelBrake || (S.ctl && S.ctl.airbrake > 0.05));
-    pill(ctx, 12, 10, 52, 24, 'BATT', '#4ade80', 'rgba(20,60,35,0.55)');
-    pill(ctx, 70, 10, 52, 24, 'GEAR', gearCol, gearK > 0.9 ? 'rgba(20,60,35,0.55)' : gearK > 0.01 ? 'rgba(70,50,10,0.55)' : 'rgba(30,41,59,0.55)');
-    pill(ctx, 128, 10, 52, 24, 'FLAP', gearK > 0.9 ? '#38bdf8' : '#64748b', 'rgba(15,45,70,0.55)');
-    pill(ctx, 186, 10, 52, 24, 'BRK', brkOn ? '#fbbf24' : '#64748b', brkOn ? 'rgba(70,50,10,0.55)' : 'rgba(30,41,59,0.55)');
-    ctx.font = `bold 16px ${FONT}`; ctx.textBaseline = 'top';
-    ctx.fillStyle = '#5eead4'; ctx.fillText('ICAW // CNI', 14, 42);
+    pill(ctx, 12, 12, 52, 26, 'BATT', '#4ade80', 'rgba(20,60,35,0.55)');
+    pill(ctx, 70, 12, 52, 26, 'GEAR', gearCol, gearK > 0.9 ? 'rgba(20,60,35,0.55)' : gearK > 0.01 ? 'rgba(70,50,10,0.55)' : 'rgba(30,41,59,0.55)');
+    pill(ctx, 128, 12, 52, 26, 'FLAP', gearK > 0.9 ? '#38bdf8' : '#64748b', 'rgba(15,45,70,0.55)');
+    pill(ctx, 186, 12, 52, 26, 'BRK', brkOn ? '#fbbf24' : '#64748b', brkOn ? 'rgba(70,50,10,0.55)' : 'rgba(30,41,59,0.55)');
+    ctx.font = `bold 17px ${FONT}`; ctx.textBaseline = 'top';
+    ctx.fillStyle = '#5eead4'; ctx.fillText('ICAW // CNI', 14, 50);
     ctx.fillStyle = '#7dd3fc';
     const fuelPct = Math.round((S.fuel / 13455) * 100);
-    ctx.fillText(`FUEL  ${fuelPct}%`, 14, 66);
-    ctx.fillText(`MACH  ${(S.mach || 0).toFixed(2)}`, 14, 88);
-    ctx.fillText(`UHF1  220.00`, 14, 110);
+    ctx.fillText(`FUEL  ${fuelPct}%`, 14, 80);
+    ctx.fillText(`MACH  ${(S.mach || 0).toFixed(2)}`, 14, 108);
+    ctx.fillText(`UHF1  220.00`, 14, 136);
     const superC = !S.afterburner && (S.mach || 0) >= 1.0;
     ctx.fillStyle = superC ? '#4ade80' : S.afterburner > 0.2 ? '#fbbf24' : '#38bdf8';
-    ctx.fillText(superC ? 'SUPERCRUISE' : S.afterburner > 0.2 ? 'AFTERBURNER' : 'MIL CRUISE', 14, 132);
+    ctx.fillText(superC ? 'SUPERCRUISE' : S.afterburner > 0.2 ? 'AFTERBURNER' : 'MIL CRUISE', 14, 166);
     if (C.mcfg && C.mcfg.freeFlight) {
-      ctx.fillStyle = '#5eead4'; ctx.fillText('FREE FLIGHT', 14, 154);
+      ctx.fillStyle = '#5eead4'; ctx.fillText('FREE FLIGHT', 14, 194);
     } else if (C.incoming > 0 || C.missileWarning > 0.3) {
-      ctx.fillStyle = '#ff4444'; ctx.fillText('! MISSILE !', 14, 154);
+      ctx.fillStyle = '#ff4444'; ctx.fillText('! MISSILE !', 14, 194);
     } else if (S.gLoad > 8) {
-      ctx.fillStyle = '#fbbf24'; ctx.fillText('OVER-G WARN', 14, 154);
+      ctx.fillStyle = '#fbbf24'; ctx.fillText('OVER-G WARN', 14, 194);
     } else if (C.bayOpen > 0.1) {
-      ctx.fillStyle = '#fbbf24'; ctx.fillText('BAY OPEN // RCS', 14, 154);
+      ctx.fillStyle = '#fbbf24'; ctx.fillText('BAY OPEN // RCS', 14, 194);
     } else {
-      ctx.fillStyle = '#4ade80'; ctx.fillText('SYS NORMAL', 14, 154);
+      ctx.fillStyle = '#4ade80'; ctx.fillText('SYS NORMAL', 14, 194);
     }
-    ctx.fillStyle = '#94a3b8'; ctx.font = `14px ${FONT}`;
-    ctx.fillText(`FLR ${C.flares || 0}  CHF ${C.chaff || 0}`, 14, 176);
+    ctx.fillStyle = '#94a3b8'; ctx.font = `15px ${FONT}`;
+    ctx.fillText(`FLR ${C.flares || 0}  CHF ${C.chaff || 0}`, 14, 224);
     paintScreenGlitch(ctx, W, H, C.mfdGlitch || 0, now);
     ufdL.tex.needsUpdate = true;
   }
 
   function paintUfdRight(now = 0) {
-    const ctx = ufdR.ctx, W = 256, H = 200, cx = W / 2, cy = H / 2 + 8;
+    const ctx = ufdR.ctx, W = 256, H = 256, cx = W / 2, cy = H / 2 + 8;
     ctx.fillStyle = '#030a12'; ctx.fillRect(0, 0, W, H);
     ctx.strokeStyle = '#155e8a'; ctx.lineWidth = 2; ctx.strokeRect(4, 4, W - 8, H - 8);
     const armed = !(C.mcfg && C.mcfg.freeFlight) && ((C.ammo || 0) > 0 || (C.missiles || 0) > 0 || (C.aam4 || 0) > 0 || (C.qaam || 0) > 0 || (C.bombs || 0) > 0);
     const abOn = (S.afterburner || 0) > 0.2;
     const warnOn = (C.incoming > 0) || (C.missileWarning || 0) > 0.3 || (S.gLoad || 0) > 8;
-    pill(ctx, 12, 10, 82, 24, 'MASTER ARM', armed ? '#fca5a5' : '#64748b', armed ? 'rgba(80,18,18,0.60)' : 'rgba(30,41,59,0.55)');
-    pill(ctx, 100, 10, 52, 24, 'A/B', abOn ? '#fbbf24' : '#64748b', abOn ? 'rgba(70,50,10,0.55)' : 'rgba(30,41,59,0.55)');
-    pill(ctx, 158, 10, 52, 24, 'WARN', warnOn ? '#ff6b6b' : '#64748b', warnOn ? 'rgba(80,18,18,0.60)' : 'rgba(30,41,59,0.55)');
+    pill(ctx, 12, 12, 82, 26, 'MASTER ARM', armed ? '#fca5a5' : '#64748b', armed ? 'rgba(80,18,18,0.60)' : 'rgba(30,41,59,0.55)');
+    pill(ctx, 100, 12, 52, 26, 'A/B', abOn ? '#fbbf24' : '#64748b', abOn ? 'rgba(70,50,10,0.55)' : 'rgba(30,41,59,0.55)');
+    pill(ctx, 158, 12, 52, 26, 'WARN', warnOn ? '#ff6b6b' : '#64748b', warnOn ? 'rgba(80,18,18,0.60)' : 'rgba(30,41,59,0.55)');
     ctx.save();
-    ctx.beginPath(); ctx.rect(8, 40, W - 16, H - 72); ctx.clip();
+    ctx.beginPath(); ctx.rect(8, 44, W - 16, H - 84); ctx.clip();
     ctx.translate(cx, cy); ctx.rotate(-S.bank);
     const py = clamp(S.pitch / (45 * D2R), -1.2, 1.2) * 62;
     ctx.fillStyle = '#0284c7'; ctx.fillRect(-240, -240 + py, 480, 240);
@@ -348,9 +393,9 @@ export function createCockpitF22(THREE, env) {
     ctx.beginPath(); ctx.moveTo(cx - 26, cy); ctx.lineTo(cx - 8, cy); ctx.lineTo(cx, cy + 8);
     ctx.lineTo(cx + 8, cy); ctx.lineTo(cx + 26, cy); ctx.stroke();
     ctx.font = `bold 17px ${FONT}`; ctx.fillStyle = '#4ade80'; ctx.textBaseline = 'top';
-    ctx.fillText(`${Math.round(S.speed * 1.94384)} KTS`, 14, 170);
+    ctx.fillText(`${Math.round(S.speed * 1.94384)} KTS`, 14, 224);
     ctx.textAlign = 'right';
-    ctx.fillText(`${Math.round(S.position.y * 3.28084)} FT`, W - 14, 170);
+    ctx.fillText(`${Math.round(S.position.y * 3.28084)} FT`, W - 14, 224);
     ctx.textAlign = 'left';
     paintScreenGlitch(ctx, W, H, C.mfdGlitch || 0, now);
     ufdR.tex.needsUpdate = true;
@@ -647,7 +692,10 @@ export function createCockpitF22(THREE, env) {
   let active = false, frame = 0, freeLook = null, glareT = 0, glareK = 0, wasGlitching = false;
 
   function setFreeLook(v) { freeLook = v; }
-  function setNVG(on) { nvgMode = !!on; }
+  function setNVG(on) {
+    nvgMode = !!on;
+    for (let i = 0; i < emitMats.length; i++) emitMats[i].emissiveIntensity = nvgMode ? 1.15 : 0.35;
+  }
   function missionClock() { return '00:00'; }
   function setActive(on) {
     active = on; rig.visible = on; sunLight.castShadow = false;
