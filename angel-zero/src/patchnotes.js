@@ -3,6 +3,11 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.5.11', title: 'MULTI-SCALE 3D CAULIFLOWER CUMULUS, CIRRUS & VISUAL EVAL', bullets: [
+    'Upgraded 3D volumetric clouds to a 2D world-space weather map (22 km) driving grounded vertical cumulus towers and a rolling cloud-sea base (smax blended) with 3-scale isotropic 3D Worley cauliflower sculpting, asymmetric lobe displacement, smooth non-clipped 64^3 Worley volume data, and high-altitude wispy cirrus streaks (src/cloud_volume.js, src/vfx.js).',
+    'Upgraded cloud lighting and raymarching to a 6-tap sun march (35-1900 m) with Beer-Powder relief, cool sky-blue shadow fill, up to 80 raymarch steps, and CPU canopy-rain parity (72/72 unit tests, 9/9 editor checks passing).',
+    'Added the 4-angle Playwright cloud visual-evaluation harness (scripts/cloud_visual_eval.mjs) for deterministic before/after contact-sheet verification.'
+  ] },
   { version: 'v1.5.10', title: 'DYNAMIC 3D CUMULUS TOWERS & ABOVE-DECK CLOUD SEA', bullets: [
     'Fixed above-deck cloud visibility by dynamically scaling the volumetric deck sphere to 160 m in syncCamera() whenever the camera is at or above the cloud base (behind the jet, ahead of ocean/terrain) and softening the above-deck grazing fade (src/vfx.js, src/cloud_volume.js).',
     'Upgraded volumetric clouds to a two-tier cumulus architecture (3,200-13,700 ft standard, 2,200-9,700 ft cloud sea) with sculpted billowing bases, emergent towering turrets, slate-indigo shaded flanks, and slow upward thermal convection synced between GPU and CPU canopy-rain sampling.',
