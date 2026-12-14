@@ -1,3 +1,4 @@
+// @ts-check
 /* ANGELS ZERO — Free Look (hold Alt or the middle mouse button).
    ----------------------------------------------------------------------------
    While held, mouse motion turns the VIEW instead of the stick:

@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — reactive radio comms: AWACS OVERLORD + enemy pilot panic chatter.
 // Combat events (kills, style plays, waves) and flight state feed a priority
 // queue; one transmission is keyed at a time (3.5 s minimum between key-ups and

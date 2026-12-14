@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — articulated F-15C control surfaces + F100 variable nozzles.
 //
 // assets/angels_zero_jet.glb carries Ctrl_* nodes whose origin sits on the
