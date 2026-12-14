@@ -20,6 +20,7 @@ import { createCountermeasures } from './combat_countermeasures.js';
 import { createScoring } from './combat_scoring.js';
 import { createRWR } from './combat_rwr.js';
 import { createGuns } from './combat_guns.js';
+import { createCombatDirector } from './combat_missiles.js';
 import { steerUrbanAvoidance, urbanSteerOut, citySphereOut, citySegmentBlocked } from './urban_ai.js?v=c0803c21';
 import { gorgeCentreX, gorgeSlope, gorgeHeading, gorgeDist, GORGE_GATE_Z, GORGE_GATE_N, GORGE_FLOOR_Y, GORGE_RIM_Y, GORGE_CRATER_Z, GORGE_CRATER_R, GORGE_CRATER_WALL_Y, GORGE_FORT, GORGE_ARC_M, GORGE_SPAWN_Z, GORGE_Z0, GORGE_RAMP_W, CEIL_M, GORGE_SC_X, GORGE_SC_ZA, GORGE_SC_ZB, GORGE_SC_HALF_W, GORGE_SC_ARCH_Z, GORGE_SC_ARCH_Y0, GORGE_SC_SKIP, GORGE_SC_SAVE_M } from './maps.js?v=50bd2671';
 
@@ -392,27 +393,8 @@ const droneStats = droneSwarm.stats;
   const RAILS = [new THREE.Vector3(-2.7, -0.95, 0.9), new THREE.Vector3(2.7, -0.95, 0.9)];
   let railNext = 0, mslCooldown = 0;
 
-  // CombatDirector: one shared budget for every hostile missile aimed at the player
-  // (bandit full / soft shots, land SAM sites, shipborne SAMs, debug banditShot).
-  //   max      concurrent hostile missiles still tracking the player (decoyed / lost ones free their slot)
-  //   stagger  minimum seconds between any two hostile launches
-  const director = { max: 2, stagger: 3.5, cooldown: 0, inFlight: 0, peak: 0, launches: 0, denied: 0 };
-  function hostileTracking() {
-    let n = 0;
-    for (const m of missiles) if (m.active && m.enemy && m.target && m.target.isPlayer && !m.lostTrack) n++;
-    return n;
-  }
-  director.canLaunch = () => director.cooldown <= 0 && hostileTracking() < director.max;
-  director.noteLaunch = () => {
-    director.launches++; director.cooldown = director.stagger;
-    director.inFlight = hostileTracking(); director.peak = Math.max(director.peak, director.inFlight);
-  };
-  director.tick = dt => {
-    director.cooldown = Math.max(0, director.cooldown - dt);
-    director.inFlight = hostileTracking();
-    director.peak = Math.max(director.peak, director.inFlight);
-  };
-  director.reset = () => { director.cooldown = 0; director.inFlight = 0; director.peak = 0; director.launches = 0; director.denied = 0; };
+  // CombatDirector: one shared budget for hostile missiles (see combat_missiles.js).
+  const director = createCombatDirector(missiles);
   applyDifficulty(env.difficulty || 'NORMAL');
 
   // `visual` (optional): a store node from the F-15 GLB. Its exact mesh is cloned
