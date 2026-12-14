@@ -3,6 +3,11 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.5.10', title: 'DYNAMIC 3D CUMULUS TOWERS & ABOVE-DECK CLOUD SEA', bullets: [
+    'Fixed above-deck cloud visibility by dynamically scaling the volumetric deck sphere to 160 m in syncCamera() whenever the camera is at or above the cloud base (behind the jet, ahead of ocean/terrain) and softening the above-deck grazing fade (src/vfx.js, src/cloud_volume.js).',
+    'Upgraded volumetric clouds to a two-tier cumulus architecture (3,200-13,700 ft standard, 2,200-9,700 ft cloud sea) with sculpted billowing bases, emergent towering turrets, slate-indigo shaded flanks, and slow upward thermal convection synced between GPU and CPU canopy-rain sampling.',
+    'Permanently retired the legacy 2D billboard smoke puffs (clouds.visible = false) so the 3D Data3DTexture volumetric cloud deck owns the sky cleanly.'
+  ] },
   { version: 'v1.5.9', title: 'CRISP 3D CUMULUS CLOUDS (SWIRL & LIGHTING FIX)', bullets: [
     'Eliminated the liquid swirling distortion in src/cloud_volume.js by reducing 3D domain-warp multipliers from 1.7/1.15 to natural cumulus values (0.08/0.05) and removing sinusoidal advect() wobble.',
     'Scaled sun-march optical depth tau (*= 0.0065) into the physical [0..7] range so 3-order multiple scattering renders bright sunlit creamy cumulus tops with soft cool undersides (72/72 unit tests passing).'
