@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — ultra-realistic open ocean (v1.2.9, after the Pirate Ship Sunset water).
 //
 // A flat 116 km camera-following plane (ships, carrier and decks stay at y = 0) shaded
@@ -24,12 +25,17 @@
 export const REFLECT_LAYER = 3;
 
 import { buildWaveSpectrum, MACRO_SWELLS, getOceanPreset, dispersionOmega } from './ocean_spectrum.js';
+import { createBowSpraySystem } from './ocean_bow_spray.js';
 
 const TAU = Math.PI * 2;
 // 3-cascade spectrum (ocean_spectrum.js): 320/165/92 m macro swells + 8
 // Gerstner components 68 m -> 2.8 m capillary, gravity+capillary dispersion.
 const MAX_SHIPS = 8;
 
+/**
+ * @param {any} THREE
+ * @param {any} env
+ */
 export function createOcean(THREE, env) {
   const { scene, camera, renderer, createNoise2D, fbm, buildDepthTexture,
     terrainCenter, terrainSize, sunDir, fogColor, fogDensity } = env;
@@ -167,7 +173,7 @@ export function createOcean(THREE, env) {
   const SUM_Q = waves.reduce((s, w) => s + w.Q, 0);
   // Theatre water presets (targets lerped in followOcean; zero allocations).
   const _presetDeep = new THREE.Color(), _presetShallow = new THREE.Color();
-  let _presetKey = null, _presetSwellT = 1;
+  let _presetKey = /** @type {string | null} */ (null), _presetSwellT = 1;
   function applyMapPreset(mapKey) {
     const p = getOceanPreset(mapKey);
     _presetDeep.set(p.deep); _presetShallow.set(p.shallow);
@@ -176,7 +182,9 @@ export function createOcean(THREE, env) {
   const waveDir = waves.map(w => new THREE.Vector4(w.dx, w.dz, w.k, w.A));
   const waveQ = waves.map(w => new THREE.Vector4(w.QA, w.L, 0, 0));
   const wavePhase = new Float32Array(waves.length);
-  const shipA = [], shipB = [], ripples = [];
+  /** @type {any[]} */ const shipA = [];
+  /** @type {any[]} */ const shipB = [];
+  /** @type {any[]} */ const ripples = [];
   for (let i = 0; i < MAX_SHIPS; i++) { shipA.push(new THREE.Vector4()); shipB.push(new THREE.Vector4()); }
   for (let i = 0; i < 4; i++) ripples.push(new THREE.Vector4(0, 0, 99, 0));
   let rippleIdx = 0;
@@ -414,8 +422,8 @@ export function createOcean(THREE, env) {
         dPdx.y += kc * d.x; dPdz.y += kc * d.y;
       }
       // Analytic Kelvin wake (ship-length-normalised units; 34 m reference hull):
-      // R diverging arms (19.3 deg), G stern wash, B calm slick, A Kelvin wave height.
-      vec4 kelvin(vec2 p, vec4 A, vec4 B) {
+      // R diverging arms (19.3 deg), G stern wash, B calm slick, A advected Kelvin wave height.
+      vec4 kelvin(vec2 p, vec4 A, vec4 B, float t) {
         vec2 rel = p - A.xy;
         float sc = max(1.0, B.x / 34.0);
         float a = (B.x * 0.5 - dot(rel, A.zw)) / sc;
@@ -426,15 +434,18 @@ export function createOcean(THREE, env) {
         float q1 = (d - armX) / w;
         float arm = exp(-q1 * q1) * exp(-a / 115.0) * smoothstep(0.0, 5.0, a);
         float q2 = (d - (3.0 + max(as_, 0.0) * 0.3)) / (1.0 + max(as_, 0.0) * 0.03);
-        float armS = exp(-q2 * q2) * exp(-max(as_, 0.0) / 80.0) * smoothstep(-2.0, 6.0, as_) * 0.6;
-        float ww = 2.6 + max(as_, 0.0) * 0.055;
+        float armS = exp(-q2 * q2) * exp(-max(as_, 0.0) / 80.0) * smoothstep(-2.0, 6.0, as_) * 0.55;
+        float ww = 2.4 + max(as_, 0.0) * 0.055;
         float wash = exp(-(d / ww) * (d / ww)) * exp(-max(as_, 0.0) / 170.0) * smoothstep(-7.0, -1.0, as_);
         float q3 = d / (ww * 1.6 + 2.0);
         float slick = exp(-q3 * q3) * exp(-max(as_, 0.0) / 260.0) * smoothstep(-6.0, 1.0, as_);
         float inWedge = smoothstep(armX + w * 2.0, armX - w, d) * smoothstep(0.0, 10.0, a);
-        float bowSpray = exp(-((a + 0.6) * (a + 0.6)) / 12.0) * exp(-(d * d) / 18.0) * 1.65;
-        float kh = inWedge * exp(-a / 90.0) * 0.12;
-        return vec4(max(max(arm, armS), bowSpray), wash, slick, kh) * smoothstep(0.8, 6.0, B.y);
+        // Cutwater disturbance only (ballistic bow spray is handled by ocean_bow_spray.js)
+        float cutwater = exp(-((a + 0.4) * (a + 0.4)) / 6.0) * exp(-(d * d) / 10.0) * 0.38;
+        float aAdv = a - t * B.y / sc;
+        float cusp = 0.72 + 0.28 * sin(aAdv * 0.85 - d * 1.15);
+        float kh = inWedge * exp(-a / 90.0) * 0.14 * cusp;
+        return vec4(max(max(arm, armS), cutwater), wash, slick, kh) * smoothstep(0.8, 6.0, B.y);
       }
       void main() {
         #include <logdepthbuf_fragment>
@@ -483,15 +494,25 @@ export function createOcean(THREE, env) {
         vec3 Ng = normalize(cross(dPdz, dPdx));
         float J = dPdx.x * dPdz.z - dPdx.z * dPdz.x;                    // Jacobian: < 1 where crests bunch
 
-        // Kelvin wakes (carrier + escorts): mask + wave-height gradient for the normal.
-        vec4 wk = vec4(0.0); vec2 kg = vec2(0.0);
+        // Kelvin wakes (carrier + escorts): mask + ship-speed-advected cellular turbulence + wave gradient.
+        vec4 wk = vec4(0.0); vec2 kg = vec2(0.0); float wakeTurb = 1.0;
         if (dist < 7000.0) {
           for (int i = 0; i < MAXS; i++) {
             if (i >= uShipN) break;
-            vec4 w0 = kelvin(p, uShipA[i], uShipB[i]);
+            vec4 w0 = kelvin(p, uShipA[i], uShipB[i], uTime);
             if (w0.r + w0.g + w0.b + abs(w0.a) <= 0.0) continue;
             float e = max(1.0, uShipB[i].x / 34.0) * 0.6;
-            kg += vec2(kelvin(p + vec2(e, 0.0), uShipA[i], uShipB[i]).a - w0.a, kelvin(p + vec2(0.0, e), uShipA[i], uShipB[i]).a - w0.a) / 0.6;
+            kg += vec2(kelvin(p + vec2(e, 0.0), uShipA[i], uShipB[i], uTime).a - w0.a, kelvin(p + vec2(0.0, e), uShipA[i], uShipB[i], uTime).a - w0.a) / 0.6;
+            if (i == 0) {
+              vec2 r0 = p - uShipA[0].xy;
+              float sc0 = max(1.0, uShipB[0].x / 34.0);
+              float a0 = (uShipB[0].x * 0.5 - dot(r0, uShipA[0].zw)) / sc0;
+              float d0 = abs(r0.x * uShipA[0].w - r0.y * uShipA[0].z) / sc0;
+              float adv0 = a0 - uTime * uShipB[0].y / sc0;
+              float cA = texture2D(uDetail, vec2(d0 / 4.2, adv0 / 9.5)).b;
+              float cB = texture2D(uDetail, vec2(d0 / 1.9 + 0.31, adv0 / 4.8)).a;
+              wakeTurb = smoothstep(0.18, 0.78, cA * 0.55 + cB * 0.45);
+            }
             wk = max(wk, vec4(w0.rgb, 0.0)); wk.a += w0.a;
           }
           float wf = 1.0 - smoothstep(3500.0, 7000.0, dist);
@@ -534,11 +555,12 @@ export function createOcean(THREE, env) {
         // Normal detail: mid / far octaves (unchanged look from altitude) + baked micro tile.
         float nearK = 1.0 - smoothstep(350.0, 4000.0, dist);
         float midK = 1.0 - smoothstep(2500.0, 22000.0, dist);
-        vec3 nB = texture2D(uN1, p * 0.00031 + vec2(tw * 0.0011, -tw * 0.0008)).rgb * 2.0 - 1.0;
+        vec2 wCross = vec2(-uWindDir.y, uWindDir.x);
+        vec3 nB = texture2D(uN1, p * 0.00031 - uWindDir * tw * 0.0014).rgb * 2.0 - 1.0;
         vec3 n1 = vec3(0.0); vec3 n2 = vec3(0.0);
         if (midK > 0.001) {
-          n1 = texture2D(uN1, p * 0.0016 + uScroll + vec2(tw * 0.006, tw * 0.008)).rgb * 2.0 - 1.0;
-          n2 = texture2D(uN2, p * 0.0043 - uScroll * 0.65 + vec2(-tw * 0.011, tw * 0.007)).rgb * 2.0 - 1.0;
+          n1 = texture2D(uN1, p * 0.0016 - uWindDir * tw * 0.011).rgb * 2.0 - 1.0;
+          n2 = texture2D(uN2, p * 0.0043 - (uWindDir * 0.94 + wCross * 0.34) * tw * 0.016).rgb * 2.0 - 1.0;
         }
         vec2 dA = texture2D(uDetail, q / 19.0 + uDetOffA).xy * 2.0 - 1.0;
         vec2 dB = texture2D(uDetail, vec2(q.y, -q.x) / 7.3 + uDetOffB).xy * 2.0 - 1.0;
@@ -600,8 +622,7 @@ export function createOcean(THREE, env) {
         float surfLace = texture2D(uDetail, q / 6.5 + uFoamOff).b;
         float surf = shore * smoothstep(0.28, 0.86, bands) * (0.35 + 0.65 * surfLace) * (0.45 + 0.55 * foamPatch) + (1.0 - smoothstep(0.0, 1.45, dm)) * 0.95;
         surf *= 0.74 + 0.26 * sin(uTime * 0.95 + (p.x + p.y) * 0.004);
-        float caps = stormK * smoothstep(0.76 - 0.12 * uChop, 1.02, n2.x * 0.5 + 0.5 + n1.x * 0.36) * (1.0 - shore) * 0.42 * midK * (1.0 - nearK * 0.5);
-        body = (body + vec3(0.78, 0.83, 0.86) * surf * 0.62 + vec3(0.74, 0.78, 0.82) * caps) * uLevel;
+        body = (body + vec3(0.78, 0.83, 0.86) * surf * 0.62) * uLevel;
 
         // Reflection: clamped above the horizon, deep sky gradient + projected cumulus cloud reflections
         // plus the half-res planar reflection of coast, islands, ships and the carrier.
@@ -632,7 +653,7 @@ export function createOcean(THREE, env) {
         float fres = (0.08 + 0.92 * pow(1.0 - NdV, 3.8)) * (1.0 - 0.34 * clamp(shoalTurq + seabedVis * 0.5, 0.0, 1.0));
         float nearObjRefl = reflAlpha * smoothstep(140.0, 25.0, dist) * 0.26;
         float maxRefl = mix(0.26, 0.48, smoothstep(0.05, 0.25, L.y));
-        float reflMix = clamp(fres * 0.52 + nearObjRefl, 0.0, mix(maxRefl, 0.68, smoothstep(5000.0, 24000.0, dist))) * mix(1.0, 0.25, stormK);
+        float reflMix = clamp(fres * 0.54 + nearObjRefl, 0.0, mix(maxRefl, 0.70, smoothstep(5000.0, 24000.0, dist))) * mix(1.0, 0.54, stormK);
         float reflLum = dot(refl, vec3(0.299, 0.587, 0.114));
         refl = mix(refl, vec3(reflLum) * 0.92 + vec3(0.03, 0.05, 0.06) * uLevel, stormK * 0.82);
         vec3 col = mix(body, refl * 0.94, reflMix);
@@ -655,33 +676,32 @@ export function createOcean(THREE, env) {
         float sunShadowK = mix(0.24, 1.0, mix(1.0, cMask, uCloudShadowK));
         vec3 spec = uSunColor * (sheen + diamond) * sunShadowK * clamp(uGlitter, 0.0, 1.3) * step(0.0, L.y) * mix(1.0, 0.45, wk.g);
 
-        // Foam: strictly storm/wake-gated Jacobian + elongated crest ridges + spindrift spray.
+        // Foam: soft two-layer ocean foam (submerged bubble veil + feathered breaking-crest tips) & advected Kelvin wake.
         vec2 wperp = vec2(-uWindDir.y, uWindDir.x);
         float along = dot(q, uWindDir), across = dot(q, wperp);
-        float waveGrp = smoothstep(0.32, 0.76, texture2D(uN1, p * 0.00043 + vec2(0.17, 0.41)).r * 0.6 + texture2D(uN2, p * 0.00113 + vec2(0.53, 0.19)).g * 0.4);
-        float crestFoam = max(smoothstep(0.68, 0.24, J) * smoothstep(0.48, 0.88, mix(hgt, vWaveH, 0.55)) * smoothstep(0.25, 0.68, N.y), specCrest * smoothstep(0.38, 0.88, hk)) * (0.35 + 0.90 * waveGrp) * stormK * 2.25;
+        float waveGrp = smoothstep(0.28, 0.78, texture2D(uN1, p * 0.00043 - uWindDir * tw * 0.003).r * 0.6 + texture2D(uN2, p * 0.00113 - uWindDir * tw * 0.005).g * 0.4);
+        float crestFoam = max(smoothstep(0.74, 0.26, J) * smoothstep(0.45, 0.92, mix(hgt, vWaveH, 0.55)) * smoothstep(0.25, 0.68, N.y), specCrest * smoothstep(0.36, 0.88, hk)) * (0.35 + 0.85 * waveGrp) * stormK * 1.45;
         vec2 qf = q + vec2(vWaveH * 0.45, -vWaveH * 0.35);
-        vec4 ft = texture2D(uDetail, qf / 6.5 + uFoamOff);
-        vec4 ft2 = texture2D(uDetail, qf / 2.2 + uFoamOff2);
-        float crestRidge = texture2D(uDetail, vec2(along / 18.0, across / 6.5) + uFoamOff2).b;
+        vec4 ft = texture2D(uDetail, qf / 6.5 - uFoamOff);
+        vec4 ft2 = texture2D(uDetail, qf / 2.2 - uFoamOff2);
+        float crestRidge = texture2D(uDetail, vec2(along / 18.0, across / 6.5) - uFoamOff2).b;
         float pattern = ft.b * 0.42 + ft2.b * 0.28 + crestRidge * 0.30;
-        float wakeChurn = mix(1.0, 0.55 + 0.75 * pattern, stormK);
-        float wakeLace = max(wk.r * 0.90 * wakeChurn * smoothstep(0.16, 0.82, pattern * 0.78 + wk.r * 0.45), wk.g * 0.92 * wakeChurn * (0.32 + 0.68 * (ft.a * 0.5 + pattern * 0.5)));
-        float mask = clamp(max(crestFoam * 1.18, wakeLace), 0.0, 1.0);
-        float ft3 = texture2D(uDetail, qf * 1.4 + uFoamOff2).b;
-        float lace = smoothstep(0.46, 0.86, ft2.b * 0.45 + ft3 * 0.55) * smoothstep(0.28, 0.72, ft.a);
-        float foam = smoothstep(0.30, 0.76, mask) * lace * (1.0 - smoothstep(220.0, 3600.0, dist));
-        // Wind-advected lacy foam filaments stretched along uWindDir, strictly trailing breaking crests & wakes.
-        float streak = smoothstep(0.30, 0.74, texture2D(uDetail, vec2(along / 28.0, (across + ft.b * 3.5 + dA.x * 2.0) / 3.2) + uFoamOff).b)
-          * smoothstep(0.24, 0.72, texture2D(uDetail, vec2(along / 90.0, (across + ft2.b * 4.5) / 10.0) + uFoamOff2).a);
-        float langmuir = streak * stormK * (1.0 - smoothstep(260.0, 4200.0, dist)) * smoothstep(0.22, 0.55, crestFoam * 1.35 + wk.g) * (0.35 + 0.75 * waveGrp);
-        foam = clamp(max(max(foam, langmuir * 1.85), wakeLace * 0.90), 0.0, 1.0);
-        float aer = clamp(wk.g * 1.15 + wk.r * 0.55, 0.0, 1.0) * smoothstep(0.0, 0.7, ft.a + 0.25);
-        vec3 aerCol = mix(vec3(0.02, 0.40, 0.38), vec3(0.14, 0.19, 0.21), stormK * 0.85);
-        col = mix(col, aerCol * 0.92 * uLevel + refl * 0.06, aer * 0.48);
-        vec3 foamLit = vec3(1.12, 1.16, 1.20) * uLevel * (0.76 + 0.24 * NdL) * (0.84 + 0.16 * pattern) * mix(0.75, 1.0, cMask);
+        float wakeLace = max(wk.r * 0.72 * wakeTurb * smoothstep(0.18, 0.82, pattern * 0.72 + wk.r * 0.32), wk.g * 0.68 * wakeTurb * (0.28 + 0.72 * ft.a));
+        float mask = clamp(max(crestFoam, wakeLace), 0.0, 1.0);
+        float ft3 = texture2D(uDetail, qf * 1.4 - uFoamOff2).b;
+        float lace = smoothstep(0.32, 0.88, ft2.b * 0.45 + ft3 * 0.55) * smoothstep(0.20, 0.76, ft.a);
+        float crestTip = smoothstep(0.24, 0.84, mask) * lace * (1.0 - smoothstep(220.0, 3600.0, dist));
+        float streak = smoothstep(0.26, 0.78, texture2D(uDetail, vec2(along / 28.0, (across + ft.b * 3.5 + dA.x * 2.0) / 3.2) - uFoamOff).b)
+          * smoothstep(0.22, 0.74, texture2D(uDetail, vec2(along / 90.0, (across + ft2.b * 4.5) / 10.0) - uFoamOff2).a);
+        float bubbleVeil = clamp(max(streak * stormK * smoothstep(0.18, 0.58, crestFoam + wk.g) * (0.35 + 0.65 * waveGrp), wakeLace * 0.65), 0.0, 0.55) * (1.0 - smoothstep(260.0, 4200.0, dist));
+        float aer = clamp(wk.g * 0.95 + wk.r * 0.45, 0.0, 1.0) * smoothstep(0.05, 0.75, ft.a * wakeTurb + 0.15);
+        vec3 aerCol = mix(vec3(0.04, 0.38, 0.38), vec3(0.16, 0.22, 0.25), stormK * 0.80);
+        col = mix(col, aerCol * 0.92 * uLevel + refl * 0.10, aer * 0.42);
+        vec3 foamLit = vec3(0.86, 0.90, 0.94) * uLevel * (0.76 + 0.24 * NdL) * (0.86 + 0.14 * pattern) * mix(0.75, 1.0, cMask);
+        col = mix(col, mix(aerCol * uLevel, foamLit, 0.52), bubbleVeil * 0.55);
+        float foam = clamp(max(crestTip * 0.92, wakeLace * 0.72), 0.0, 0.88);
         col = mix(col, foamLit, foam);
-        col += spec * (1.0 - foam);
+        col += spec * (1.0 - foam * 0.85);
 
         // Dissolve into directional Mie aerial perspective (close storm mist vs clear distant horizon).
         float sunAlign = max(dot(-V, L), 0.0);
@@ -697,57 +717,8 @@ export function createOcean(THREE, env) {
   ocean.frustumCulled = false;
   scene.add(ocean);
 
-  // Vertical 3D storm bow-slam spray plume (Y-axis camera-facing billboard at the lead ship's bow).
-  const plumeGeo = new THREE.PlaneGeometry(46, 44);
-  plumeGeo.translate(0, 20, 0);
-  const bowPlume = new THREE.Mesh(plumeGeo, new THREE.ShaderMaterial({
-    uniforms: oceanUniforms,
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    vertexShader: `
-      #include <common>
-      #include <logdepthbuf_pars_vertex>
-      varying vec2 vUv; varying vec3 vWorldPos;
-      void main() {
-        vUv = uv;
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        vWorldPos = wp.xyz;
-        gl_Position = projectionMatrix * viewMatrix * wp;
-        #include <logdepthbuf_vertex>
-      }`,
-    fragmentShader: `
-      #include <logdepthbuf_pars_fragment>
-      varying vec2 vUv; varying vec3 vWorldPos;
-      uniform sampler2D uDetail; uniform sampler2D uN2;
-      uniform float uTime; uniform float uChop; uniform float uLevel;
-      uniform vec3 uSky; uniform vec3 uSunColor; uniform vec3 uFog; uniform float uFogD; uniform vec3 uCam;
-      void main() {
-        #include <logdepthbuf_fragment>
-        float stormK = smoothstep(0.28, 0.95, uChop);
-        float dx = abs(vUv.x - 0.5) * 2.0;
-        float taperX = dx / max(0.30, 1.0 - vUv.y * 0.62);
-        float dy = max(0.0, vUv.y - 0.14) / 0.86;
-        float plumeEnv = exp(-(taperX * taperX * 1.45 + dy * dy * 1.25)) * smoothstep(0.0, 0.08, vUv.y) * smoothstep(1.0, 0.45, taperX) * smoothstep(1.0, 0.72, vUv.y);
-        vec2 uvA = vec2(vUv.x * 2.4, vUv.y * 1.8 - uTime * 0.95);
-        vec2 uvB = vec2(vUv.x * 4.8 + 0.31, vUv.y * 3.4 - uTime * 1.35);
-        float fbmA = texture2D(uDetail, uvA).a;
-        float fbmB = texture2D(uDetail, uvB).a;
-        float spray = smoothstep(0.24, 0.74, fbmA * 0.65 + fbmB * 0.35);
-        float dist = length(uCam - vWorldPos);
-        float alpha = clamp(plumeEnv * mix(0.35, 1.0, spray) * stormK * 1.30 * smoothstep(25.0, 65.0, dist), 0.0, 0.96);
-        if (alpha < 0.02) discard;
-        vec3 sprayCol = mix(vec3(0.76, 0.80, 0.84), vec3(1.0, 1.0, 1.0), 0.35 + 0.65 * vUv.y) * (0.90 + 0.18 * spray) * 1.15 * uLevel;
-        float fogK = (1.0 - exp(-uFogD * uFogD * dist * dist)) * 0.75;
-        vec3 col = mix(sprayCol, uFog, fogK);
-        gl_FragColor = vec4(col, alpha);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`
-  }));
-  bowPlume.frustumCulled = false;
-  bowPlume.visible = false;
-  scene.add(bowPlume);
+  // Crest-triggered ballistic bow-spray system (replaces static idling bowPlume).
+  const bowSpray = createBowSpraySystem(THREE, { scene, oceanUniforms, waveHeight });
 
   // ---- per-frame: snap, wrapped phases, scroll offsets (zero allocation) ----
   const fract = v => v - Math.floor(v);
@@ -798,19 +769,11 @@ export function createOcean(THREE, env) {
       U.uShallow.value.lerp(_presetShallow, pk);
       U.uPresetSwell.value += (_presetSwellT - U.uPresetSwell.value) * pk;
     }
-    U.uDetOffA.value.set(fract(ox / 19 + waveT * 0.021 * wx), fract(oz / 19 + waveT * 0.021 * wz));
-    U.uDetOffB.value.set(fract(oz / 7.3 + waveT * 0.043), fract(-ox / 7.3 - waveT * 0.017));
-    U.uFoamOff.value.set(fract(ox / 9 + waveT * 0.004), fract(oz / 9 + waveT * 0.003));
-    U.uFoamOff2.value.set(fract(ox / 3.3 - waveT * 0.009), fract(oz / 3.3 + waveT * 0.006));
-    if (U.uShipN.value > 0 && chop > 0.28 && U.uShipB.value[0].y > 0.8) {
-      const sA = U.uShipA.value[0], sB = U.uShipB.value[0];
-      bowPlume.position.set(sA.x + sA.z * (sB.x * 0.555), 2, sA.y + sA.w * (sB.x * 0.555));
-      bowPlume.rotation.y = Math.atan2(_cw.x - bowPlume.position.x, _cw.z - bowPlume.position.z);
-      bowPlume.scale.setScalar(Math.max(0.85, sB.x / 280) * (0.7 + 0.45 * Math.min(1, chop)));
-      bowPlume.visible = true;
-    } else {
-      bowPlume.visible = false;
-    }
+    U.uDetOffA.value.set(fract(ox / 19 - waveT * 0.032 * wx), fract(oz / 19 - waveT * 0.032 * wz));
+    U.uDetOffB.value.set(fract(oz / 7.3 - waveT * 0.048 * (wx * 0.94 - wz * 0.34)), fract(-ox / 7.3 - waveT * 0.048 * (wz * 0.94 + wx * 0.34)));
+    U.uFoamOff.value.set(fract(ox / 9 - waveT * 0.024 * wx), fract(oz / 9 - waveT * 0.024 * wz));
+    U.uFoamOff2.value.set(fract(ox / 3.3 - waveT * 0.036 * wx), fract(oz / 3.3 - waveT * 0.036 * wz));
+    bowSpray.update(dt, shipA, shipB, U.uShipN.value, chop);
   }
 
   // ---- half-res planar reflection (layer REFLECT_LAYER, clipped at y > -0.05) ----
@@ -825,7 +788,7 @@ export function createOcean(THREE, env) {
   let reflEnabled = true, reflScale = 0.5;
   if (reflRT) oceanUniforms.uRefl.value = reflRT.texture;
   // Mark a subtree as reflected (iterative, reusable stack: no per-call closures).
-  const _stack = [];
+  /** @type {any[]} */ const _stack = [];
   function markReflect(root) {
     if (!root) return;
     _stack.length = 0; _stack.push(root);
@@ -921,14 +884,16 @@ export function createOcean(THREE, env) {
       if (oceanUniforms.uSpectral.value) oceanUniforms.uSpectral.value.dispose();
       ocean.geometry.dispose();
       ocean.material.dispose();
-      bowPlume.geometry.dispose();
-      bowPlume.material.dispose();
+      bowSpray.dispose();
       if (reflRT) reflRT.dispose();
     },
     setReflection(on, scale) { reflEnabled = !!on; if (scale) reflScale = scale; if (!reflEnabled) oceanUniforms.uReflOn.value = 0; },
     get reflectionOn() { return reflEnabled && oceanUniforms.uReflOn.value > 0.5; },
     reflectionCamera: reflCam, reflectionTarget: reflRT,
     waveHeight, waveNormal,
+    setSprayMode: bowSpray.setMode,
+    getSprayMode: bowSpray.getMode,
+    forceBowSlam: bowSpray.forceSlamForEval,
     shipSlots: MAX_SHIPS
   };
 }
