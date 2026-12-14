@@ -3,6 +3,10 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.5.7', title: 'CLOUD-LAB 360-DEG SKY SYNC & CRISP EROSION', bullets: [
+    'Fixed cloud_lab_bridge.js to initialize full mod.scene(...) defaults (preserving density, erosion, scattering, rays, exposure, and wind), switched weather presets to cloud-lab\'s 360-deg infinite MIRRORED_REPEAT sea/stratocumulus formations, and enabled quality=1 multi-scale boundary erosion.',
+    'Fixed right-handed Three.js to left-handed cloud-lab X-mirroring for camera yaw, roll, and sun bearing so turning, banking, and sun shafts match 1:1 across every manoeuvre (77/77 unit tests passing).'
+  ] },
   { version: 'v1.5.6', title: 'CLOUD-LAB VOLUMETRIC ENGINE & RETIRED 2D BILLBOARD PUFFS', bullets: [
     'Vendored the lovisdotio/cloud-lab WebGL 2 volumetric cloud engine verbatim (angel-zero/vendor/cloud-lab/) and bridged it via src/cloud_lab_bridge.js on a half-resolution offscreen canvas synced to live camera pose, sun bearing/elevation, and weather/time-of-day presets with zero per-frame allocations.',
     'Permanently retired the legacy 2D white-outlined billboard cloud sprites (clouds.visible = false) in src/vfx.js, with automatic fallback to the 3D Data3DTexture volumetric deck on software WebGL and full unit test coverage (77/77 passing).'
