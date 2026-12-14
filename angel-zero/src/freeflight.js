@@ -1,3 +1,4 @@
+// @ts-check
 // ─── FREE FLIGHT: REAL-WORLD STREAMING TERRAIN + 3D OSM BUILDINGS ─────────────
 // Streams Mapterhorn Terrarium DEM (AWS Terrarium fallback), ESRI World Imagery
 // satellite tiles, and OpenFreeMap MVT vectors at zoom 13 in a pooled 5x5 tile
