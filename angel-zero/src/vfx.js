@@ -1916,7 +1916,7 @@ export function createVFX(THREE, env) {
     const fineW = _vol4[1] * 0.625 + _vol4[2] * 0.25 + _vol4[3] * 0.125;
     const puff = 0.42 * macroW + 0.38 * medW + 0.20 * fineW;
     const ridge = ss(0.18, 0.78, puff);
-    const shape = ss(0.14, 0.68, Math.min(1, Math.max(0, env - (1 - ridge) * 0.85 * (1 - env * 0.28))));
+    const shape = ss(0.08, 0.72, Math.min(1, Math.max(0, env - (1 - ridge) * 0.85 * (1 - env * 0.28))));
     if (shape <= 0.004) return 0;
     const erode = (1 - (0.45 * medW + 0.55 * fineW)) * 0.26 * U_EROSION * (1 - shape * 0.55) * (0.25 + 0.75 * h);
     const d = Math.min(1, Math.max(0, shape - erode));

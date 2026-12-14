@@ -70,7 +70,7 @@ const SHOTS = [
     cloudSea: false,
     atmo: 'DAYLIGHT',
     az: 110,
-    pos: [0, 1650, -1800],
+    pos: [0, 2700, -1800],
     yawDeg: 25,
     pitchDeg: 3,
     coverage: 0.66,
@@ -83,9 +83,9 @@ const SHOTS = [
     cloudSea: true,
     atmo: 'CLOUD_SEA',
     az: 55,
-    pos: [0, 2950, 0],
+    pos: [0, 3900, 0],
     yawDeg: -25,
-    pitchDeg: -13,
+    pitchDeg: -20,
     showJet: false
   },
   {

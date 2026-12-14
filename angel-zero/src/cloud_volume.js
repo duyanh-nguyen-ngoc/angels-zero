@@ -234,7 +234,7 @@ export function buildCloudDeckFragmentGLSL(opts = {}) {
         float fineW = dot(w3.gba, vec3(0.625, 0.25, 0.125));
         float puff = 0.42 * macroW + 0.38 * medW + 0.20 * fineW;
         float ridge = smoothstep(0.18, 0.78, puff);
-        float shape = ssf(0.14, 0.68, clamp(env - (1.0 - ridge) * 0.85 * (1.0 - env * 0.28), 0.0, 1.0));
+        float shape = ssf(0.08, 0.72, clamp(env - (1.0 - ridge) * 0.85 * (1.0 - env * 0.28), 0.0, 1.0));
         if (shape <= 0.004) return 0.0;
         float erode = (1.0 - (0.45 * medW + 0.55 * fineW)) * 0.26 * uErosion * (1.0 - shape * 0.55) * mix(0.25, 1.0, h);
         float d = clamp(shape - erode, 0.0, 1.0);
@@ -261,14 +261,16 @@ export function buildCloudDeckFragmentGLSL(opts = {}) {
           t0 = max(min(ta, tb), 0.0); t1 = min(max(ta, tb), 40000.0);
         }
         if (t1 <= t0) discard;
-        float len = min(t1 - t0, 18000.0);
+        float len = min(t1 - t0, 22000.0);
         const int STEPS_MAX = 80;
         int steps = clamp(uCloudSteps, 1, STEPS_MAX);
         const float GROW = 1.008;
         float stepL = len * (GROW - 1.0) / (pow(GROW, float(steps)) - 1.0);
         gLod = 0.0;
         float jit = volSample(vec3(rd.xz * 3.5 / (abs(rd.y) + 0.35) + vec2(0.13, 0.71), 0.37)).b;
-        float t = t0 + min(stepL, 110.0) * (jit * 0.45);
+        float t = t0 + min(stepL, 80.0) * (jit * 0.25);
+        float tPrev = t0;
+        bool inCloud = false;
         float T = 1.0, tHit = -1.0;
         vec3 col = vec3(0.0);
         float cosT = dot(rd, uSun);
@@ -278,9 +280,20 @@ export function buildCloudDeckFragmentGLSL(opts = {}) {
           if (i >= steps || t > t0 + len) break;
           vec3 p = ro + rd * t;
           gLod = clamp(log2(max(t, 1.0) / 4500.0), 0.0, 2.5);
-          float near = smoothstep(${near0.toFixed(1)}, ${near1.toFixed(1)}, t) * (1.0 - smoothstep(13000.0, 17500.0, t));
+          float near = smoothstep(${near0.toFixed(1)}, ${near1.toFixed(1)}, t) * (1.0 - smoothstep(16000.0, 21500.0, t));
           float d = deckDensity3D(p) * near;
-          if (d > 0.006) {
+          if (!inCloud && d > 0.005) {
+            float lo = tPrev, hi = t;
+            for (int b = 0; b < 3; b++) {
+              float mid = 0.5 * (lo + hi);
+              if (deckDensity3D(ro + rd * mid) * near > 0.005) hi = mid; else lo = mid;
+            }
+            t = hi;
+            p = ro + rd * t;
+            d = deckDensity3D(p) * near;
+            inCloud = true;
+          }
+          if (d > 0.005) {
             if (tHit < 0.0) tHit = t;
             float tau = 0.0;
             if (T > 0.03) {
@@ -297,24 +310,27 @@ export function buildCloudDeckFragmentGLSL(opts = {}) {
               tau += deckDensity3D(p + sunL * 1900.0) * 580.0;
               gLod = lodV;
             }
-            tau *= 0.015;
+            tau *= 0.026;
             float powder = 1.0 - 0.58 * exp(-d * 5.2);
             float powderMix = mix(1.0, powder, clamp(0.5 - 0.5 * cosT, 0.0, 1.0));
             float ms = ((0.406 + 0.103 * cosT) * exp(-0.32 * tau) + (0.221 + 0.02 * cosT) * exp(-0.094 * tau) + 0.034 * exp(-0.034 * tau)) * powderMix;
-            float openSky = max(0.08, exp(-deckDensity3D(p + vec3(0.0, 620.0, 0.0)) * 1.65));
+            float openSky = max(0.06, exp(-(deckDensity3D(p + vec3(0.0, 220.0, 0.0)) * 0.9 + deckDensity3D(p + vec3(0.0, 680.0, 0.0)) * 1.1)));
             float shoulder = clamp(1.15 - tau * 0.09, 0.14, 1.15);
             float h = clamp((p.y - y0) / (y1 - y0), 0.0, 1.0);
-            vec3 shadowTint = mix(uBelly * vec3(0.45, 0.62, 1.05), vec3(0.52, 0.66, 0.90), 0.30);
-            vec3 amb = mix(shadowTint, uTop * vec3(0.72, 0.80, 0.94), clamp(h * 0.58 + 0.42 * openSky, 0.0, 1.0));
-            vec3 S = amb * (0.28 + 0.36 * openSky) + uSunCol * ms * (0.18 + phase * 1.65) * shoulder * 1.38 + vec3(0.75, 0.8, 1.0) * uFlash * 0.6;
-            float inStep = min(stepL * 0.65, 115.0);
-            float a = 1.0 - exp(-d * 0.017 * inStep);
+            vec3 shadowTint = mix(uBelly * vec3(0.34, 0.50, 0.90), vec3(0.38, 0.54, 0.80), 0.30);
+            vec3 amb = mix(shadowTint, uTop * vec3(0.76, 0.84, 0.96), clamp(h * 0.55 + 0.45 * openSky, 0.0, 1.0));
+            vec3 S = amb * (0.15 + 0.34 * openSky) + uSunCol * ms * (0.16 + phase * 1.65) * shoulder * 1.68 + vec3(0.75, 0.8, 1.0) * uFlash * 0.6;
+            float inStep = min(stepL * 0.45, 70.0);
+            float a = 1.0 - exp(-d * 0.020 * inStep);
             col += T * a * S;
             T *= 1.0 - a;
             if (T < 0.02) break;
+            tPrev = t;
             t += inStep;
           } else {
-            t += stepL * 1.20;
+            inCloud = false;
+            tPrev = t;
+            t += stepL * 1.25;
           }
           stepL *= GROW;
         }
@@ -322,9 +338,9 @@ export function buildCloudDeckFragmentGLSL(opts = {}) {
         if (rd.y > 0.03 && ro.y < y1 + 3000.0 && T > 0.05) {
           float tc = (y1 + 3200.0 - ro.y) / rd.y;
           vec2 cuv = (ro.xz + rd.xz * tc + uWind.xz * 0.35) / 26000.0;
-          float c1 = volSample(vec3(cuv * vec2(1.0, 2.8), 0.83)).r;
+          float c1 = volSample(vec3(cuv * vec2(1.0, 3.4), 0.83)).r;
           float c2 = volSample(vec3(cuv * vec2(2.4, 5.2) + vec2(0.31, 0.17), 0.41)).g;
-          float cir = ssf(0.56, 0.86, c1 * 0.72 + c2 * 0.28) * smoothstep(0.03, 0.16, rd.y) * 0.32;
+          float cir = ssf(0.54, 0.86, c1 * 0.72 + c2 * 0.28) * smoothstep(0.03, 0.16, rd.y) * 0.38;
           if (cir > 0.01) {
             vec3 cirCol = mix(uTop * 0.92, uSunCol * 1.16, clamp(0.4 + 0.6 * max(cosT, 0.0), 0.0, 1.0));
             col += T * cir * cirCol;
@@ -340,10 +356,10 @@ export function buildCloudDeckFragmentGLSL(opts = {}) {
         if (lum > uCap) col *= uCap / lum;
         float thinEdge = clamp(T * alpha * 3.6, 0.0, 1.0);
         float rimPhase = hg(cosT, 0.88) * 0.70 + pow(max(cosT, 0.0), 10.0) * 0.90;
-        col += min(uSunCol * rimPhase * thinEdge * clamp(uGain, 0.0, 1.25) * smoothstep(-0.08, 0.06, uSun.y), vec3(1.55)) * alpha;
+        col += min(uSunCol * rimPhase * thinEdge * clamp(uGain, 0.0, 1.25) * smoothstep(-0.08, 0.06, uSun.y), vec3(1.55));
         float dist = tHit > 0.0 ? tHit : t0;
         #ifdef USE_FOG
-          float af = 1.0 - exp(-fogDensity * fogDensity * dist * dist * 0.07);
+          float af = 1.0 - exp(-fogDensity * fogDensity * dist * dist * 0.05);
           col = mix(col, fogColor, af);
         #endif
         alpha *= 1.0 - smoothstep(26000.0, 38000.0, dist);
