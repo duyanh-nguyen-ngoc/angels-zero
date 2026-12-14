@@ -37,7 +37,7 @@
 <link rel="modulepreload" href="./src/drones.js?v=5887898c" />
 <link rel="modulepreload" href="./src/eject.js?v=956f2679" />
 <link rel="modulepreload" href="./src/erosion.js?v=710646bd" />
-<link rel="modulepreload" href="./src/flight.js?v=4cb0105b" />
+<link rel="modulepreload" href="./src/flight.js?v=1ce67ac5" />
 <link rel="modulepreload" href="./src/freeflight.js?v=1227436b" />
 <link rel="modulepreload" href="./src/freelook.js?v=cc9a66c2" />
 <link rel="modulepreload" href="./src/gear.js?v=6decdf2b" />
@@ -535,7 +535,7 @@ import { collectPilotSnapshot, applyPilotSnapshot, exportPilotCode, importPilotC
 import { createInputExt } from './src/input_ext.js?v=26ef7592';
 import { createOcean } from './src/ocean.js?v=2e7c4f3f';
 import { createWingmenFlight } from './src/wingmen.js?v=5fdcf826';
-import { createFlightPhysics } from './src/flight.js?v=4cb0105b';
+import { createFlightPhysics } from './src/flight.js?v=1ce67ac5';
 import { createGForce } from './src/gforce.js?v=c7f53b6d';
 import { detectHardwareTier } from './src/hw_profile.js?v=391074c7';
 import { createCloudMoisture } from './src/cloud_moisture.js?v=1ea4564d';
@@ -6873,7 +6873,7 @@ const flightPhysics = createFlightPhysics(THREE, {
   onTouchdown,
   radioEvent,
   onSfx,
-  groundLevel,
+  groundLevel, terrainHeight, waveHeight: (x, z) => oceanSys.waveHeight(x, z), onAirfield,
   lowestWheelY,
   touchdownCheck,
   enterGround,
