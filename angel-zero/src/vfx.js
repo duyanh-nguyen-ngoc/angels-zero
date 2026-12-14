@@ -9,7 +9,6 @@
 // white-out / fog ramp / canopy fx.
 
 import { generateCloudVolumeData, createCloudVolumeTexture, buildCloudDeckFragmentGLSL } from './cloud_volume.js';
-import { createCloudLabBridge } from './cloud_lab_bridge.js';
 
 const LOG_V = '#include <common>\n#include <logdepthbuf_pars_vertex>\n';
 const LOG_F = '#include <logdepthbuf_pars_fragment>\n';
@@ -1951,8 +1950,6 @@ export function createVFX(THREE, env) {
   deck.frustumCulled = false; deck.renderOrder = 1;
   deck.castShadow = false; deck.receiveShadow = false;
   scene.add(deck);
-  // Vendored cloud-lab volumetric sky (async; deck above remains the fallback).
-  const cloudLab = createCloudLabBridge(THREE, { scene, renderer });
 
   // --- (2) cumulus banks -------------------------------------------------
   const banks = [], puffs = [];
@@ -2204,9 +2201,31 @@ export function createVFX(THREE, env) {
   const clouds = new THREE.Mesh(cloudGeo, cloudMat);
   clouds.frustumCulled = false; clouds.renderOrder = 2;
   clouds.castShadow = false; clouds.receiveShadow = false;
-  clouds.visible = false;   // legacy 2D billboard puffs retired (cloud-lab sky replaces them)
   scene.add(clouds);
-  function sortClouds() { clouds.visible = false; }   // billboard puffs retired: cloud-lab bridge owns the sky now
+  const order = new Uint32Array(NP).map((_, i) => i), dist = new Float32Array(NP);
+  let sortTimer = 0;
+  function sortClouds(dt, force) {
+    sortTimer -= dt;
+    if (sortTimer > 0 && !force) return;
+    sortTimer = 0.2;
+    const p = camera.position;
+    let activeCount = 0;
+    for (let i = 0; i < NP; i++) {
+      const q = puffs[i], b = banks[q.bi];
+      if (!b.on) continue;
+      dist[i] = (q.x + b.wx - p.x) ** 2 + (q.y - p.y) ** 2 + (q.z + b.wz - p.z) ** 2;
+      order[activeCount++] = i;
+    }
+    order.subarray(0, activeCount).sort((a, b) => dist[b] - dist[a]);
+    for (let k = 0; k < activeCount; k++) {
+      const q = puffs[order[k]], b = banks[q.bi];
+      aOff.array[k * 3] = q.x + b.wx; aOff.array[k * 3 + 1] = q.y; aOff.array[k * 3 + 2] = q.z + b.wz;
+      aData.array[k * 4] = q.s; aData.array[k * 4 + 1] = q.h; aData.array[k * 4 + 2] = q.rot; aData.array[k * 4 + 3] = q.tile;
+      aExt.array[k * 2] = q.str; aExt.array[k * 2 + 1] = q.al * (b.edgeAlpha === undefined ? 1 : b.edgeAlpha);
+    }
+    cloudGeo.instanceCount = activeCount;
+    aOff.needsUpdate = true; aData.needsUpdate = true; aExt.needsUpdate = true;
+  }
   sortClouds(0, true);
 
   let coverage = 1;
@@ -2227,7 +2246,6 @@ export function createVFX(THREE, env) {
     deckThr = cloudSea ? 0.44 : 0.64 - 0.38 * k;
     [deckBase, deckThick] = cloudSea ? DECK_SEA : DECK_HI;
     deckWin.k = cloudSea ? 1 : 0;
-    cloudLab.setPreset(coverage, cloudSea, SUN.y);
     const u = deckMat.uniforms;
     u.uThr.value = deckThr; u.uDeckY.value.set(deckBase, deckThick); u.uHoleK.value = deckWin.k;
     deckWin.list.forEach((w, i) => u.uWin.value[i].set(w.x, w.z, w.r));
@@ -2635,8 +2653,6 @@ export function createVFX(THREE, env) {
     rooster.update(dt);
     wake.update(dt);
     updateWind(dt);
-    cloudLab.update(dt, cloudTime, camera, SUN);
-    deck.visible = !cloudLab.ready;
     updateMist(dt);
     sortClouds(dt, false);
   }
@@ -2658,7 +2674,6 @@ export function createVFX(THREE, env) {
     // v1.2.66: raymarched deck step budget (hardware tier / gfx level), 4..32.
     setCloudSteps(n) { deckMat.uniforms.uCloudSteps.value = Math.max(4, Math.min(32, Math.floor(n) || 32)); },
     dispose() {
-      cloudLab.dispose();
       if (cloudVolTex) cloudVolTex.dispose();
       noiseTex.dispose();
       deckMat.dispose();
