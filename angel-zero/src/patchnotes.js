@@ -3,6 +3,10 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.5.12', title: 'NATURAL VOLUMETRIC CUMULUS FIELD & ?DEBUG TUNING OVERLAY', bullets: [
+    'Replaced the two-tier layered cloud envelope with a unified multi-scale 3D cumulus field driven by per-dome height modulation, core-gated 3-scale Worley sculpting, 3-step binary-search surface bisection, empty-space skipping with a 48-step floor, smooth bilinear jitter, 2-tap valley AO, and raised cloud decks (5,800-8,200 ft standard, 4,500-6,800 ft cloud sea) synced with CPU canopy-rain sampling (src/cloud_volume.js, src/vfx.js).',
+    'Added a collapsible ?debug-only live cloud & atmosphere tuning overlay (src/debug_tuning.js, Backquote toggle) with real-time uniform sliders, color pickers, Copy Config, and Reset.'
+  ] },
   { version: 'v1.5.11', title: 'MULTI-SCALE 3D CAULIFLOWER CUMULUS, CIRRUS & VISUAL EVAL', bullets: [
     'Upgraded 3D volumetric clouds to a 2D world-space weather map (22 km) driving grounded vertical cumulus towers and a rolling cloud-sea base (smax blended) with 3-scale isotropic 3D Worley cauliflower sculpting, asymmetric lobe displacement, smooth non-clipped 64^3 Worley volume data, and high-altitude wispy cirrus streaks (src/cloud_volume.js, src/vfx.js).',
     'Upgraded cloud lighting and raymarching to a 6-tap sun march (35-1900 m) with Beer-Powder relief, cool sky-blue shadow fill, up to 80 raymarch steps, and CPU canopy-rain parity (72/72 unit tests, 9/9 editor checks passing).',
