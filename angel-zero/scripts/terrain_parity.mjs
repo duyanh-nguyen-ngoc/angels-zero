@@ -12,7 +12,7 @@ import { dirname, join } from 'node:path';
 import { assemblePack, createSampler } from '../src/terrainpack.js';
 import { createGeography, RWY, CORE, CRAG_AMP } from '../src/geography.js';
 import { createNoise2D, fbm } from '../src/noise.js';
-import { GORGE_X0, GORGE_Z0, GORGE_CRATER_Z, GORGE_HALF_W, _gorgeCentreX, gorgeDist } from '../src/maps.js';
+import { GORGE_X0, GORGE_Z0, GORGE_CRATER_Z, GORGE_HALF_W, gorgeDist } from '../src/maps.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'terrain');
 const _geo = createGeography({ createNoise2D, fbm });
