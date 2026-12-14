@@ -3,6 +3,10 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.5.9', title: 'CRISP 3D CUMULUS CLOUDS (SWIRL & LIGHTING FIX)', bullets: [
+    'Eliminated the liquid swirling distortion in src/cloud_volume.js by reducing 3D domain-warp multipliers from 1.7/1.15 to natural cumulus values (0.08/0.05) and removing sinusoidal advect() wobble.',
+    'Scaled sun-march optical depth tau (*= 0.0065) into the physical [0..7] range so 3-order multiple scattering renders bright sunlit creamy cumulus tops with soft cool undersides (72/72 unit tests passing).'
+  ] },
   { version: 'v1.5.8', title: 'RESTORED NATIVE 3D SKY & VOLUMETRIC CLOUDS', bullets: [
     'Removed the vendored cloud-lab offscreen-canvas sky bridge (-3.5 MB from dist) and restored ANGELS ZERO\'s native 3D atmosphere sky dome and Data3DTexture volumetric clouds (src/vfx.js, src/atmosphere.js).'
   ] },
