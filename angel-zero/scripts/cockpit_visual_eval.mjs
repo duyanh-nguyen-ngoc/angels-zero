@@ -53,14 +53,15 @@ async function waitForServer() {
 
 const SHOTS = [
   {
-    id: '01_closeup_panel_day',
-    label: '1. CLOSE-UP PANEL & CONSOLES',
+    id: '01_oblique_3q_day',
+    label: '1. 3/4 OBLIQUE SMOOTHNESS',
     weather: 'CLEAR',
     atmo: 'DAYLIGHT',
-    az: 155,
+    az: 148,
     fov: 58,
-    localPos: [0, -0.02, 0.14],
-    localLook: [0, -0.36, -0.58]
+    hideJet: true,
+    localPos: [-0.74, 0.36, 0.42],
+    localLook: [0.02, -0.38, -0.34]
   },
   {
     id: '02_pilot_hud_day',
@@ -73,14 +74,14 @@ const SHOTS = [
     localLook: [0, -0.14, -1.0]
   },
   {
-    id: '03_hotas_consoles_day',
-    label: '3. HOTAS & SIDE CONSOLES',
+    id: '03_closeup_panel_day',
+    label: '3. CLOSE-UP PANEL & CONSOLES',
     weather: 'CLEAR',
     atmo: 'DAYLIGHT',
     az: 155,
-    fov: 72,
-    localPos: [0, -0.05, 0.22],
-    localLook: [0, -0.45, -0.34]
+    fov: 68,
+    localPos: [0, -0.04, -0.10],
+    localLook: [0, -0.40, -0.62]
   },
   {
     id: '04_pilot_hud_night',
@@ -151,6 +152,7 @@ try {
         az.jet.updateMatrixWorld(true);
       }
       az.setView('COCKPIT');
+      if (az.jet) az.jet.visible = !s.hideJet;
       az.cockpit.setActive(true);
       az.state.pitch = 0;
       az.state.bank = 0;

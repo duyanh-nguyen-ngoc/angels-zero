@@ -41,8 +41,10 @@ REPORT = os.path.join(ROOT, "assets", "f22_cockpit_report.json")
 ARGV = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 PREVIEW = ARGV[ARGV.index('--preview') + 1] if '--preview' in ARGV else None
 NOBAKE = '--nobake' in ARGV
+PBR_BAKE = '--pbr-bake' in ARGV
 AO_RES = 2048
-AO_SAMPLES = 160
+PBR_RES = 1024
+AO_SAMPLES = 96 if PBR_BAKE else 128
 AO_DIST = 0.22
 D2R = math.pi / 180
 
@@ -53,24 +55,26 @@ COL = scene.collection
 # ------------------------------------------------------------------ materials
 PALETTE = {
     # name            sRGB       rough  metal
-    'ckp_shroud':    ('#262a30', 0.80, 0.10),
-    'ckp_panel':     ('#32373e', 0.74, 0.14),
-    'ckp_tubwall':   ('#7a8189', 0.50, 0.42),
-    'ckp_rail':      ('#697078', 0.54, 0.35),
-    'ckp_bezel':     ('#14171a', 0.56, 0.22),
-    'ckp_osb':       ('#2c3138', 0.52, 0.08),
-    'ckp_key':       ('#262b31', 0.52, 0.08),
-    'ckp_sill':      ('#7e858e', 0.38, 0.72),
-    'ckp_metal':     ('#9ba2aa', 0.34, 0.85),
-    'ckp_seat':      ('#2c302b', 0.90, 0.00),
-    'ckp_yellow':    ('#dfb020', 0.52, 0.05),
-    'ckp_red':       ('#b82d27', 0.48, 0.05),
-    'ckp_black':     ('#0c0d0f', 0.68, 0.05),
-    'ckp_white':     ('#dfe3e7', 0.58, 0.00),
-    'ckp_floor':     ('#1b1e22', 0.90, 0.05),
-    'ckp_hudframe':  ('#1a1d22', 0.52, 0.32),
-    'ckp_lcd':       ('#081710', 0.24, 0.00),
-    'ckp_gearknob':  ('#e8ecf0', 0.40, 0.05),
+    'ckp_shroud':    ('#2c3138', 0.68, 0.14),
+    'ckp_panel':     ('#242930', 0.62, 0.22),
+    'ckp_tubwall':   ('#7f8790', 0.44, 0.52),
+    'ckp_rail':      ('#707880', 0.46, 0.44),
+    'ckp_bezel':     ('#15181c', 0.42, 0.55),
+    'ckp_osb':       ('#2b3038', 0.46, 0.16),
+    'ckp_key':       ('#262b31', 0.50, 0.12),
+    'ckp_sill':      ('#343a42', 0.46, 0.38),
+    'ckp_metal':     ('#9ba2aa', 0.30, 0.88),
+    'ckp_seat':      ('#282c2a', 0.90, 0.00),
+    'ckp_yellow':    ('#dfb020', 0.46, 0.08),
+    'ckp_red':       ('#b82d27', 0.44, 0.08),
+    'ckp_o2':        ('#269c48', 0.36, 0.15),
+    'ckp_lens':      ('#0a1822', 0.06, 0.35),
+    'ckp_black':     ('#0c0d0f', 0.62, 0.08),
+    'ckp_white':     ('#dfe3e7', 0.52, 0.05),
+    'ckp_floor':     ('#1b1e22', 0.88, 0.05),
+    'ckp_hudframe':  ('#1a1d22', 0.44, 0.45),
+    'ckp_lcd':       ('#081710', 0.20, 0.05),
+    'ckp_gearknob':  ('#e8ecf0', 0.36, 0.08),
     'ckp_green_emit':('#1c7a42', 0.40, 0.00),
 }
 
@@ -185,7 +189,7 @@ def bm_screen(w, h):
 # ------------------------------------------------------------------ objects
 STATIC = []
 COUNTS = {}
-def mk(name, bm, mat, M=I4, parent=None, bevel=0.0, seg=2, subsurf=0, solid=0.0, static=True, smooth=False):
+def mk(name, bm, mat, M=I4, parent=None, bevel=0.0, seg=3, subsurf=0, solid=0.0, static=True, smooth=True):
     COUNTS[name] = COUNTS.get(name, 0) + 1
     nm = name if COUNTS[name] == 1 else '%s.%03d' % (name, COUNTS[name])
     me = bpy.data.meshes.new(nm)
@@ -205,6 +209,9 @@ def mk(name, bm, mat, M=I4, parent=None, bevel=0.0, seg=2, subsurf=0, solid=0.0,
         md.limit_method = 'ANGLE'; md.angle_limit = 30 * D2R
     if subsurf:
         md = ob.modifiers.new('sub', 'SUBSURF'); md.levels = subsurf; md.render_levels = subsurf
+    if not static and smooth and (bevel or subsurf):
+        wn = ob.modifiers.new('wn', 'WEIGHTED_NORMAL')
+        wn.mode = 'FACE_AREA'; wn.weight = 50; wn.keep_sharp = False
     if static and parent is None:
         STATIC.append(ob)
     return ob
@@ -229,16 +236,24 @@ OUTLINE = [(-0.340, -0.155), (0.340, -0.155), (0.352, 0.095), (0.258, 0.132),
            (0.205, 0.246), (-0.205, 0.246), (-0.258, 0.132), (-0.352, 0.095)]
 mk('Shroud_Face', bm_prism(OUTLINE, 0.032), 'ckp_shroud', PANEL, bevel=0.006)
 ring_a = [pf(u, v, -0.032) for u, v in OUTLINE]
-ring_b = [pf(u * 1.12, v - 0.03, -0.36) for u, v in OUTLINE]
+ring_b = [pf(u * 0.94, v - 0.03, -0.36) for u, v in OUTLINE]
 mk('Shroud_Body', bm_loft(ring_a, ring_b), 'ckp_shroud', I4, bevel=0.01)
 
 # Sculpted trapezoidal glare-shield cowl wrapping cleanly over ICP + UFDs
 HOOD = PANEL @ T(0, 0.252, 0) @ Rx(-10)
 mk('Hood', bm_loft(
-    [Vector((-0.208, 0.014, 0.082)), Vector((0.208, 0.014, 0.082)), Vector((0.218, -0.012, 0.082)), Vector((-0.218, -0.012, 0.082))],
-    [Vector((-0.265, 0.002, -0.11)), Vector((0.265, 0.002, -0.11)), Vector((0.285, -0.028, -0.11)), Vector((-0.285, -0.028, -0.11))]),
-   'ckp_shroud', HOOD, bevel=0.006)
-box('Hood_Lip', (0.422, 0.012, 0.014), 'ckp_black', HOOD @ T(0, -0.008, 0.078), bevel=0.003)
+    [Vector((-0.204, 0.014, 0.072)), Vector((0.204, 0.014, 0.072)), Vector((0.212, -0.012, 0.072)), Vector((-0.212, -0.012, 0.072))],
+    [Vector((-0.235, 0.002, -0.13)), Vector((0.235, 0.002, -0.13)), Vector((0.250, -0.028, -0.13)), Vector((-0.250, -0.028, -0.13))]),
+   'ckp_shroud', HOOD, bevel=0.008)
+box('Hood_Lip', (0.396, 0.010, 0.012), 'ckp_black', HOOD @ T(0, -0.008, 0.070), bevel=0.003)
+# Recessed top access hatch + flush rivet rows on glare-shield cowl (TurboSquid ref)
+box('Hood_Hatch_Frame', (0.158, 0.008, 0.108), 'ckp_rail', HOOD @ T(0, 0.014, -0.025), bevel=0.002, seg=2)
+box('Hood_Hatch', (0.142, 0.010, 0.092), 'ckp_shroud', HOOD @ T(0, 0.016, -0.025), bevel=0.002, seg=2)
+box('Hood_Hatch_Latch', (0.032, 0.006, 0.018), 'ckp_bezel', HOOD @ T(0, 0.021, 0.008), bevel=0.001, seg=1)
+for s in (-1, 1):
+    for ri in range(6):
+        mk('Hood_Rivet', bm_cyl(0.0038, 0.0038, 0.003, 8, 'Y'), 'ckp_metal',
+           HOOD @ T(s * (0.185 + ri * 0.006), 0.015 - ri * 0.002, 0.045 - ri * 0.024), seg=1, smooth=False)
 
 # Canted trapezoidal cheek cowls running down from hood corners to outer SMFD edges
 for s in (-1, 1):
@@ -276,18 +291,18 @@ def display(sid, M, sw, sh, bw, bh, n_h, n_v, depth=0.024, screws=True):
     for i in range(n_h):
         x = (i - (n_h - 1) / 2) * (sw * 0.82 / max(1, n_h - 1))
         for sy in (-1, 1):
-            box(sid + '_OSB', (0.013, 0.010, 0.006), 'ckp_osb', M @ T(x, sy * my, depth + 0.003), bevel=0.0012)
+            box(sid + '_OSB', (0.013, 0.010, 0.006), 'ckp_osb', M @ T(x, sy * my, depth + 0.003), bevel=0.0015, seg=1)
     for i in range(n_v):
         y = (i - (n_v - 1) / 2) * (sh * 0.80 / max(1, n_v - 1))
         for sx in (-1, 1):
-            box(sid + '_OSB', (0.010, 0.013, 0.006), 'ckp_osb', M @ T(sx * mx, y, depth + 0.003), bevel=0.0012)
+            box(sid + '_OSB', (0.010, 0.013, 0.006), 'ckp_osb', M @ T(sx * mx, y, depth + 0.003), bevel=0.0015, seg=1)
     if screws and n_h and n_v:
         for sx in (-1, 1):
             for sy in (-1, 1):
                 box(sid + '_Rocker', (0.014, 0.007, 0.006), 'ckp_osb',
-                    M @ T(sx * (bw / 2 - 0.016), sy * (bh / 2 - 0.010), depth + 0.003) @ Rz(sx * sy * 45), bevel=0.001)
+                    M @ T(sx * (bw / 2 - 0.016), sy * (bh / 2 - 0.010), depth + 0.003) @ Rz(sx * sy * 45), bevel=0.001, seg=1)
                 mk(sid + '_Screw', bm_cyl(0.003, 0.003, 0.004, 8, 'Z'), 'ckp_metal',
-                   M @ T(sx * (bw / 2 - 0.007), sy * (bh / 2 - 0.007), depth + 0.002))
+                   M @ T(sx * (bw / 2 - 0.007), sy * (bh / 2 - 0.007), depth + 0.002), seg=1, smooth=False)
 
 # Tight 1:1 T-cluster matching Photo 1 & Photo 2
 display('PMFD',   PANEL @ T(0.0,   -0.015, 0), 0.184, 0.184, 0.246, 0.246, 5, 5)
@@ -330,11 +345,27 @@ for c in range(3):
 CON_TOP = -0.445
 for s in (-1, 1):
     # Matte-black canopy sill + silver latch hooks + white stencil placards
-    box('Sill', (0.110, 0.048, 1.12), 'ckp_sill', T(s * 0.478, -0.215, -0.155), bevel=0.006)
-    box('Sill_Rail', (0.018, 0.042, 1.12), 'ckp_bezel', T(s * 0.542, -0.180, -0.155), bevel=0.004)
+    box('Sill', (0.110, 0.048, 1.12), 'ckp_sill', T(s * 0.478, -0.215, -0.155), bevel=0.008)
+    box('Sill_Rail', (0.018, 0.042, 1.12), 'ckp_bezel', T(s * 0.542, -0.180, -0.155), bevel=0.005)
+    # Closed solid curved outer fuselage coaming shoulder wrapping sill perimeter (TurboSquid ref)
+    hull_rings = []
+    for hz in (-0.98, -0.78, -0.52, -0.20, 0.12, 0.44):
+        w_in = 0.44 if hz < -0.75 else 0.520
+        w_out = 0.54 if hz < -0.75 else 0.640
+        y_top = -0.205 if hz < -0.75 else -0.180
+        ring = [
+            Vector((s * w_in, y_top, hz)),
+            Vector((s * (w_out - 0.03), y_top - 0.022, hz)),
+            Vector((s * w_out, -0.35, hz)),
+            Vector((s * (w_out - 0.02), -0.56, hz)),
+            Vector((s * (w_in - 0.02), -0.56, hz)),
+        ]
+        hull_rings.append(ring if s > 0 else ring[::-1])
+    mk('Coaming_Hull', bm_loft_rings(hull_rings), 'ckp_shroud', I4, subsurf=1, smooth=True)
     for z in (-0.54, -0.26, 0.02, 0.28):
         box('Latch', (0.030, 0.022, 0.045), 'ckp_metal', T(s * 0.455, -0.180, z), bevel=0.004)
         box('Latch_Hook', (0.012, 0.016, 0.020), 'ckp_bezel', T(s * 0.440, -0.162, z - 0.014), bevel=0.002)
+        mk('Latch_Scallop', bm_cyl(0.022, 0.022, 0.024, 14, 'X'), 'ckp_rail', T(s * 0.520, -0.170, z), bevel=0.003)
     # Light-grey perforated structural side rails with circular lightening holes (Photo 2)
     box('Perf_Rail', (0.028, 0.072, 1.06), 'ckp_rail', T(s * 0.448, -0.195, -0.145) @ Rz(s * 14), bevel=0.004)
     for i in range(13):
@@ -433,21 +464,45 @@ for r in range(3):
 box('Gear_Lights', (0.018, 0.042, 0.006), 'ckp_lcd', GEAR_M @ T(-0.008, 0.012, 0.022), bevel=0.001)
 box('Gear_GreenPip', (0.010, 0.010, 0.002), 'ckp_green_emit', GEAR_M @ T(-0.008, 0.022, 0.025), bevel=0.0)
 
-# ================================================================== 5. SEAT, FLOOR, PEDALS
+# ================================================================== 5. CONTOURED ACES II SEAT, EJECTION LOOP, FLOOR, PEDALS
 box('Floor', (0.86, 0.04, 1.40), 'ckp_floor', T(0, -1.02, -0.30))
-box('Seat_Pan', (0.44, 0.11, 0.46), 'ckp_seat', T(0, -0.82, 0.08), bevel=0.028, seg=3)
-box('Seat_FrontLip', (0.34, 0.085, 0.14), 'ckp_seat', T(0, -0.69, -0.18) @ Rx(-12), bevel=0.024, seg=3)
-box('Seat_Back', (0.42, 0.70, 0.12), 'ckp_seat', T(0, -0.46, 0.36) @ Rx(-12), bevel=0.03, seg=3)
-box('Headbox', (0.30, 0.26, 0.16), 'ckp_seat', T(0, 0.08, 0.43) @ Rx(-12), bevel=0.03, seg=3)
+# Contoured ACES II seat pan + thigh bolsters + sculpted backrest + chute pack
+seat_pan_rings = [
+    [Vector((-0.21, -0.75, 0.26)), Vector((0.21, -0.75, 0.26)), Vector((0.21, -0.66, 0.26)), Vector((-0.21, -0.66, 0.26))],
+    [Vector((-0.22, -0.75, 0.06)), Vector((0.22, -0.75, 0.06)), Vector((0.22, -0.63, 0.06)), Vector((-0.22, -0.63, 0.06))],
+    [Vector((-0.19, -0.70, -0.16)), Vector((0.19, -0.70, -0.16)), Vector((0.19, -0.59, -0.16)), Vector((-0.19, -0.59, -0.16))],
+    [Vector((-0.16, -0.66, -0.38)), Vector((0.16, -0.66, -0.38)), Vector((0.16, -0.57, -0.38)), Vector((-0.16, -0.57, -0.38))],
+]
+mk('Seat_Pan', bm_loft_rings(seat_pan_rings), 'ckp_seat', I4, subsurf=1, smooth=True)
 for s in (-1, 1):
-    box('Seat_Rail', (0.04, 0.80, 0.06), 'ckp_bezel', T(s * 0.25, -0.50, 0.40) @ Rx(-12), bevel=0.006)
-for x in (-0.07, 0.0, 0.07):
-    box('Eject_Handle', (0.06 if x == 0 else 0.016, 0.016, 0.03), 'ckp_yellow', T(x, -0.78, -0.13), bevel=0.004)
+    box('Seat_Bolster', (0.075, 0.095, 0.50), 'ckp_seat', T(s * 0.195, -0.62, -0.05) @ Rz(-s * 12), bevel=0.024, seg=3)
+    box('Seat_Harness', (0.042, 0.48, 0.018), 'ckp_rail', T(s * 0.105, -0.32, 0.28) @ Rx(-12), bevel=0.005, seg=2)
+    box('Seat_Rail', (0.045, 0.80, 0.065), 'ckp_bezel', T(s * 0.25, -0.46, 0.40) @ Rx(-12), bevel=0.008, seg=3)
+box('Seat_Back', (0.40, 0.68, 0.12), 'ckp_seat', T(0, -0.42, 0.36) @ Rx(-12), bevel=0.036, seg=3)
+box('Headbox', (0.28, 0.24, 0.15), 'ckp_seat', T(0, 0.08, 0.43) @ Rx(-12), bevel=0.036, seg=3)
+mk('Seat_Chute', bm_cyl(0.115, 0.125, 0.24, 16, 'Y'), 'ckp_seat', T(0, 0.14, 0.45) @ Rx(-12), subsurf=1, smooth=True)
+# Green emergency O2 cylinder + placard plates on visible right seat flank (TurboSquid ref)
+mk('Seat_O2', bm_cyl(0.034, 0.034, 0.22, 16, 'Y'), 'ckp_o2', T(0.255, -0.52, 0.06) @ Rx(-12))
+box('Seat_Placard_W', (0.004, 0.045, 0.075), 'ckp_white', T(0.274, -0.40, 0.33) @ Rx(-12), bevel=0.001, seg=1)
+box('Seat_Placard_R', (0.004, 0.035, 0.065), 'ckp_red', T(0.274, -0.30, 0.35) @ Rx(-12), bevel=0.001, seg=1)
+# Curved yellow-black ejection pull handle loop at front-center of seat pan (TurboSquid ref)
+eject_rings = []
+for i in range(9):
+    ang = math.pi * (i / 8.0)
+    cx, cy, cz = 0.055 * math.cos(ang), -0.585 + 0.055 * math.sin(ang), -0.405 + 0.022 * math.sin(ang)
+    r = 0.012
+    eject_rings.append([Vector((cx + r * math.cos(a), cy + r * math.sin(a), cz)) for a in (j * math.pi / 4 for j in range(8))])
+mk('Eject_Loop', bm_loft_rings(eject_rings), 'ckp_yellow', I4, subsurf=1, smooth=True)
+box('Eject_Mount', (0.125, 0.030, 0.025), 'ckp_bezel', T(0, -0.615, -0.405), bevel=0.004, seg=2)
 for s in (-1, 1):
     box('Pedal', (0.09, 0.16, 0.025), 'ckp_bezel', T(s * 0.13, -0.92, -0.86) @ Rx(-25), bevel=0.006)
 
-# ================================================================== 6. CLOSED-LOOP HUD COMBINER ARCH
-box('HUD_Body', (0.215, 0.078, 0.180), 'ckp_hudframe', T(0, -0.150, -0.830), bevel=0.008)
+# ================================================================== 6. CLOSED-LOOP HUD COMBINER ARCH & PROJECTOR LENS
+box('HUD_Body', (0.245, 0.076, 0.200), 'ckp_hudframe', T(0, -0.130, -0.815), bevel=0.014, seg=3)
+for s in (-1, 1):
+    box('HUD_Cheek', (0.032, 0.092, 0.110), 'ckp_hudframe', T(s * 0.124, -0.094, -0.790) @ Rx(HUD_TILT), bevel=0.006, seg=3)
+mk('HUD_Lens_Ring', bm_cyl(0.072, 0.072, 0.012, 28, 'Y'), 'ckp_bezel', T(0, -0.096, -0.815) @ Rx(HUD_TILT))
+mk('HUD_Lens', bm_cyl(0.062, 0.062, 0.014, 28, 'Y'), 'ckp_lens', T(0, -0.094, -0.815) @ Rx(HUD_TILT))
 HUD_M = T(*HUD_ANCHOR) @ Rx(HUD_TILT)
 # Continuous closed rounded arch framing hudGlass (left, top curve, right, sill)
 arch_pts_outer = [Vector((-0.128, 0.0, 0.0))]
@@ -492,7 +547,7 @@ grip_rings = [
     ring8(-0.004, 0.158, -0.020, 0.022, 0.028),
     ring8(-0.005, 0.184, -0.026, 0.028, 0.034),  # angled top head flare
 ]
-mk('Stick_Grip', bm_loft_rings(grip_rings), 'ckp_black', I4, parent=stick, subsurf=1, smooth=True, static=False)
+mk('Stick_Grip', bm_loft_rings(grip_rings), 'ckp_black', I4, parent=stick, subsurf=2, smooth=True, static=False)
 mk('Stick_Pommel', bm_box(0.048, 0.022, 0.064), 'ckp_bezel', T(-0.005, 0.192, -0.026) @ Rx(-16),
    parent=stick, subsurf=1, smooth=True, static=False)
 # 3 bright grey/white castle & trim hats + 1 red pickle button on head plate
@@ -559,6 +614,8 @@ def merge_static(obs, name):
     return ob
 
 static = merge_static(STATIC, 'Cockpit_Static')
+wn_s = static.modifiers.new('wn', 'WEIGHTED_NORMAL')
+wn_s.mode = 'FACE_AREA'; wn_s.weight = 50; wn_s.keep_sharp = False
 log('merged static: %d verts, %d faces, %d materials' % (len(static.data.vertices), len(static.data.polygons), len(static.data.materials)))
 
 # ================================================================== 9. UV + AO BAKE
@@ -596,6 +653,25 @@ for m in static.data.materials:
     nt = m.node_tree
     n = nt.nodes.new('ShaderNodeTexImage'); n.image = ao_img; n.name = 'AO'
     nt.nodes.active = n
+    if PBR_BAKE:
+        b = nt.nodes.get('Principled BSDF')
+        tc = nt.nodes.new('ShaderNodeTexCoord')
+        ns = nt.nodes.new('ShaderNodeTexNoise')
+        ns.inputs['Scale'].default_value = 90.0 if 'seat' in m.name else 45.0
+        ns.inputs['Detail'].default_value = 6.0
+        ns.inputs['Roughness'].default_value = 0.65
+        nt.links.new(tc.outputs['Object'], ns.inputs['Vector'])
+        bmp = nt.nodes.new('ShaderNodeBump')
+        bmp.inputs['Strength'].default_value = 0.08 if 'seat' in m.name else 0.03
+        bmp.inputs['Distance'].default_value = 0.002
+        nt.links.new(ns.outputs['Fac'], bmp.inputs['Height'])
+        nt.links.new(bmp.outputs['Normal'], b.inputs['Normal'])
+        rm = nt.nodes.new('ShaderNodeMapRange')
+        base_r = b.inputs['Roughness'].default_value
+        rm.inputs['To Min'].default_value = max(0.04, base_r - 0.06)
+        rm.inputs['To Max'].default_value = min(0.98, base_r + 0.06)
+        nt.links.new(ns.outputs['Fac'], rm.inputs['Value'])
+        nt.links.new(rm.outputs['Result'], b.inputs['Roughness'])
 
 if NOBAKE:
     ao_img.generated_color = (1, 1, 1, 1)
@@ -606,10 +682,39 @@ ao_path = os.path.join(bpy.app.tempdir or os.path.dirname(OUT), 'f22_cockpit_ao.
 ao_img.filepath_raw = ao_path
 ao_img.file_format = 'PNG'
 ao_img.save()
+
+if PBR_BAKE and not NOBAKE:
+    rgh_img = bpy.data.images.new('f22_cockpit_rough', PBR_RES, PBR_RES, alpha=False)
+    rgh_img.colorspace_settings.name = 'Non-Color'
+    nrm_img = bpy.data.images.new('f22_cockpit_norm', PBR_RES, PBR_RES, alpha=False)
+    nrm_img.colorspace_settings.name = 'Non-Color'
+    for m in static.data.materials:
+        nt = m.node_tree
+        nr = nt.nodes.new('ShaderNodeTexImage'); nr.image = rgh_img; nr.name = 'RGH'
+        nt.nodes.active = nr
+    bpy.ops.object.bake(type='ROUGHNESS', margin=4, use_clear=True)
+    rgh_path = os.path.join(bpy.app.tempdir or os.path.dirname(OUT), 'f22_cockpit_rough.png')
+    rgh_img.filepath_raw = rgh_path; rgh_img.file_format = 'PNG'; rgh_img.save()
+    log('roughness baked')
+    for m in static.data.materials:
+        nt = m.node_tree
+        nn = nt.nodes.new('ShaderNodeTexImage'); nn.image = nrm_img; nn.name = 'NRM'
+        nt.nodes.active = nn
+    bpy.ops.object.bake(type='NORMAL', normal_space='TANGENT', margin=4, use_clear=True)
+    nrm_path = os.path.join(bpy.app.tempdir or os.path.dirname(OUT), 'f22_cockpit_norm.png')
+    nrm_img.filepath_raw = nrm_path; nrm_img.file_format = 'PNG'; nrm_img.save()
+    log('normal baked')
+
 for m in static.data.materials:
     nt = m.node_tree
     b = nt.nodes.get('Principled BSDF')
     nt.links.new(nt.nodes['AO'].outputs['Color'], b.inputs['Base Color'])
+    if PBR_BAKE and not NOBAKE:
+        nt.links.new(nt.nodes['RGH'].outputs['Color'], b.inputs['Roughness'])
+        nm_node = nt.nodes.new('ShaderNodeNormalMap')
+        nm_node.inputs['Strength'].default_value = 0.65
+        nt.links.new(nt.nodes['NRM'].outputs['Color'], nm_node.inputs['Color'])
+        nt.links.new(nm_node.outputs['Normal'], b.inputs['Normal'])
 
 # ================================================================== 10. PREVIEW RENDER (optional)
 if PREVIEW:

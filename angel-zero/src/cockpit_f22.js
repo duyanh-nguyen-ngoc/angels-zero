@@ -20,14 +20,14 @@ import { createHeadLook } from './headlook.js?v=e613ab26';
 // @ts-ignore
 import { disposeObject3D } from './mem.js?v=7e7000b7';
 
-const COCKPIT_GLB = 'assets/f22_cockpit.glb?v=003bfc7f';
+const COCKPIT_GLB = 'assets/f22_cockpit.glb?v=ce8a0e8a';
 
 /**
  * @param {any} THREE
  * @param {any} env
  */
 export function createCockpitF22(THREE, env) {
-  const { scene, camera, sunLight, state: S, combat: C } = env;
+  const { scene, camera, sunLight, envTex, state: S, combat: C } = env;
   const headLook = createHeadLook(THREE);
   const _hlCtx = { bank: 0, rollRate: 0, pitchRate: 0, gZ: 1, barrelRoll: false, suppress: false, aimLockK: 0 };
   const D2R = Math.PI / 180;
@@ -79,9 +79,10 @@ export function createCockpitF22(THREE, env) {
     side: THREE.DoubleSide, depthWrite: false
   });
   const matHudGlass = new THREE.MeshPhysicalMaterial({
-    color: 0x76e8b8, emissive: 0x0b3324, emissiveIntensity: 0.12,
-    metalness: 0.05, roughness: 0.05, transparent: true, opacity: 0.14,
-    side: THREE.DoubleSide, depthWrite: false
+    color: 0x76e8b8, emissive: 0x0b3324, emissiveIntensity: 0.10,
+    metalness: 0.05, roughness: 0.04, clearcoat: 1.0, clearcoatRoughness: 0.04, reflectivity: 0.9,
+    envMap: envTex || null, envMapIntensity: 1.35,
+    transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false
   });
 
   const canopyArch = new THREE.CylinderGeometry(0.44, 0.44, 0.96, 32, 1, true, -Math.PI * 0.42, Math.PI * 0.84);
@@ -175,6 +176,29 @@ export function createCockpitF22(THREE, env) {
     x2.putImageData(img, 0, 0);
     const t = new THREE.CanvasTexture(c);
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 8;
+    return t;
+  })();
+
+  // Cordura fabric weave normal map for ACES II seat cushions (0 extra GLB bytes).
+  const fabricNormal = (() => {
+    const N = 128;
+    const c = document.createElement('canvas'); c.width = c.height = N;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    const img = ctx.createImageData(N, N);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const k = (y * N + x) * 4;
+      const wx = Math.sin(x * 0.7854) * 0.35;
+      const wy = Math.cos(y * 0.7854) * 0.35;
+      const inv = 1 / Math.hypot(wx, wy, 1);
+      img.data[k] = (wx * inv * 0.5 + 0.5) * 255;
+      img.data[k + 1] = (wy * inv * 0.5 + 0.5) * 255;
+      img.data[k + 2] = (inv * 0.5 + 0.5) * 255;
+      img.data[k + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(48, 48);
+    t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4;
     return t;
   })();
 
@@ -277,11 +301,22 @@ export function createCockpitF22(THREE, env) {
       if (!m || tuned.has(m)) return;
       tuned.add(m);
       if (m.userData && m.userData.ckp_rgb) m.color.set(m.userData.ckp_rgb);
+      if (envTex) {
+        m.envMap = envTex;
+        if (/^ckp_(metal|lens)/.test(m.name)) m.envMapIntensity = 1.25;
+        else if (/^ckp_(sill|shroud|rail|tubwall|hudframe)/.test(m.name)) m.envMapIntensity = 0.75;
+        else if (/^ckp_(bezel|panel|osb|key|black)/.test(m.name)) m.envMapIntensity = 0.65;
+        else if (/^ckp_(seat|floor)/.test(m.name)) m.envMapIntensity = 0.30;
+        else m.envMapIntensity = 0.55;
+      }
       if (/^ckp_shroud/.test(m.name)) matShroud = m;
       if (/^ckp_(shroud|panel|bezel|tubwall|console|stick|throttle)/.test(m.name)) {
-        m.bumpMap = microGrainTex;
-        m.bumpScale = 0.0016;
-        m.roughnessMap = microGrainTex;
+        if (!m.normalMap) { m.bumpMap = microGrainTex; m.bumpScale = 0.0014; }
+        if (!m.roughnessMap) m.roughnessMap = microGrainTex;
+      }
+      if (/^ckp_seat/.test(m.name) && !m.normalMap) {
+        m.normalMap = fabricNormal;
+        m.normalScale.set(0.45, 0.45);
       }
       if (m.name === 'ckp_green_emit') {
         m.emissive.setHex(0x22c55e);
@@ -289,10 +324,12 @@ export function createCockpitF22(THREE, env) {
         emitMats.push(m);
       }
       if (/^ckp_sill/.test(m.name)) {
-        m.normalMap = diamondNormal;
-        m.normalScale.set(0.9, 0.9);
-        const rep = 1 / (uvPerM * 0.064);   // one 128 px tile = 64 mm of tread
-        diamondNormal.repeat.set(rep, rep);
+        if (!m.normalMap) {
+          m.normalMap = diamondNormal;
+          m.normalScale.set(0.25, 0.25);
+          const rep = 1 / (uvPerM * 0.064);   // one 128 px tile = 64 mm of tread
+          diamondNormal.repeat.set(rep, rep);
+        }
       }
       if (m.name === 'ckp_gearknob') {
         gearKnobMat = m.clone();

@@ -1,27 +1,29 @@
 {
-  "glb_bytes": 4305544,
-  "tris": 53249,
+  "glb_bytes": 3659672,
+  "tris": 72637,
   "ao_res": 2048,
   "ao_baked": true,
   "static_materials": [
     "ckp_shroud_ao",
     "ckp_black_ao",
+    "ckp_rail_ao",
+    "ckp_bezel_ao",
     "ckp_metal_ao",
     "ckp_floor_ao",
-    "ckp_bezel_ao",
     "ckp_osb_ao",
     "ckp_key_ao",
     "ckp_green_emit_ao",
     "ckp_lcd_ao",
     "ckp_white_ao",
     "ckp_sill_ao",
-    "ckp_rail_ao",
     "ckp_panel_ao",
     "ckp_tubwall_ao",
     "ckp_red_ao",
     "ckp_seat_ao",
     "ckp_yellow_ao",
-    "ckp_hudframe_ao"
+    "ckp_o2_ao",
+    "ckp_hudframe_ao",
+    "ckp_lens_ao"
   ],
   "nodes": {
     "Screen_PMFD": [
@@ -82,5 +84,5 @@
   },
   "panel_tilt_deg": 26,
   "hud_tilt_deg": 20,
-  "uv_per_m": 0.1517
+  "uv_per_m": 0.1338
 }
