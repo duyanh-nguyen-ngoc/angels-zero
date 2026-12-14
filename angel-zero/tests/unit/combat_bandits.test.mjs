@@ -90,6 +90,78 @@ test('bandits: orient applies bank roll about the body axis', () => {
   assert.ok(Math.abs(up1.y) < 1e-6, '90deg bank puts up vector horizontal');
 });
 
+test('bandits: makeAce scales roll/G by aceMult and stamps C.ace', () => {
+  const b = makeBandits();
+  const e = b.enemies[0];
+  const C = {};
+  let tinted = 0;
+  b.makeAce(e, { aceMult: 1.2, C, tintFleet: () => { tinted++; } });
+  assert.equal(e.ace, true);
+  assert.equal(e.hp, 360);
+  assert.equal(e.wingL, 70);
+  assert.equal(e.flaresLeft, 6);
+  assert.ok(Math.abs(e.rollRate - 175 * Math.PI / 180 * 1.2) < 1e-9);
+  assert.ok(Math.abs(e.gMax - Math.min(10.2, 8.5 * 1.2)) < 1e-9);
+  assert.equal(C.ace.name, 'CRIMSON VULTURE');
+  assert.equal(tinted, 1);
+});
+
+test('bandits: clearAce restores bandit identity for ace/bomber/aceFlight', () => {
+  const b = makeBandits();
+  const e = b.enemies[2];
+  let tinted = 0;
+  const ctx = { tintFleet: () => { tinted++; } };
+  e.ace = true; e.duel = true; e.bfm = {}; e.hpMax = 360;
+  b.clearAce(e, ctx);
+  assert.equal(e.ace, false);
+  assert.equal(e.duel, false);
+  assert.equal(e.bfm, null);
+  assert.equal(e.label, 'BANDIT 03');
+  assert.equal(e.hpMax, 100);
+  e.bomber = true; e.type = 'SU-34';
+  b.clearAce(e, ctx);
+  assert.equal(e.bomber, false);
+  assert.equal(e.type, 'SU-35S');
+  e.aceFlight = true; e.ace = false;
+  const before = tinted;
+  b.clearAce(e, ctx);
+  assert.equal(e.aceFlight, false);
+  assert.equal(tinted, before, 'aceFlight clear does not retint (ace branch only)');
+});
+
+test('bandits: makeBomber locks strike profile', () => {
+  const b = makeBandits();
+  const e = b.enemies[4];
+  b.makeBomber(e, 2);
+  assert.equal(e.bomber, true);
+  assert.equal(e.label, 'STRIKE 2');
+  assert.equal(e.hp, 260);
+  assert.equal(e.scale, 1.35);
+  assert.equal(e.mslCD, 999);
+});
+
+test('bandits: hitZone routes wing/core/engine/tail and respects sever + envelope', () => {
+  const b = makeBandits();
+  const e = b.enemies[0];
+  const V = (x, y, z) => ({ x, y, z });
+  assert.equal(b.hitZone(e, V(-3, 0, 0), 1), 'L');
+  assert.equal(b.hitZone(e, V(3, 0, 0), 1), 'R');
+  assert.equal(b.hitZone(e, V(0, 0, 0), 1), 'CORE');
+  assert.equal(b.hitZone(e, V(0, 0, 5), 1), 'ENG');
+  assert.equal(b.hitZone(e, V(3, 0, 8), 1), 'TAIL');
+  assert.equal(b.hitZone(e, V(0, 5, 0), 1), null, 'above envelope misses');
+  assert.equal(b.hitZone(e, V(9, 0, 0), 1), null, 'beyond wingtip span misses');
+  assert.equal(b.hitZone(e, V(0, 0, 20), 1), null, 'behind airframe misses');
+  // Severed wing passes through.
+  e.wingOffL = true;
+  assert.equal(b.hitZone(e, V(-3, 0, 0), 1), null, 'severed left wing is air');
+  assert.equal(b.hitZone(e, V(3, 0, 0), 1), 'R');
+  // Forgiving scale widens the envelope.
+  assert.equal(b.hitZone(e, V(5, 0, 0), 1), 'R');
+  assert.equal(b.hitZone(e, V(9, 0, 0), 1.5), 'R', 'k=1.5 admits x=9');
+  assert.equal(b.WING_HP, 30);
+});
+
 test('bandits: damage-tell release frees slot and zeroes accumulators', () => {
   const released = [];
   const b = createBandits({

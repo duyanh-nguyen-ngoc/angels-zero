@@ -686,7 +686,7 @@ const droneStats = droneSwarm.stats;
   /* ---- enemy records: extracted to src/combat_bandits.js (Phase 8) ---- */
   const bandits = createBandits({ THREE, rand, D2R, KT, WAVE_SIZE, WING_HP: 30, dmgTrails: env.dmgTrails });
   const enemies = bandits.enemies, resetAI = bandits.resetAI,
-    orient = bandits.orient, TYPES = bandits.TYPES, ACE = bandits.ACE, BOMBER = bandits.BOMBER,
+    orient = bandits.orient, ACE = bandits.ACE, BOMBER = bandits.BOMBER,
     ai = bandits.ai, releaseDamageTell = bandits.releaseDamageTell;
 
 
@@ -708,25 +708,9 @@ const droneStats = droneSwarm.stats;
     missionPhase: 1, mpT: 0, obj: { done: 0, total: WAVE_SIZE } });
   let furT = 0, waveKill0 = 0;
   const _primary = new Array(8);
-  function makeAce(e) {
-    e.ace = true; e.label = ACE.label; e.type = ACE.type;
-    e.hp = e.hpMax = ACE.hp; e.wingL = e.wingR = ACE.wing; e.flaresLeft = ACE.flares;
-    e.cruise = ACE.cruise * KT; e.abSpeed = ACE.ab * KT; e.speed = e.cruise;
-    e.mslCD = 5 + rand() * 3; e.burstCD = 1.5; e.aceTaunt = false;
-    e.rollRate = 175 * D2R * (DIFF.aceMult || 1); e.gMax = Math.min(10.2, 8.5 * (DIFF.aceMult || 1));   // skilled rival, difficulty-scaled
-    C.ace = { label: ACE.label, name: ACE.name, type: ACE.type, hp: e.hp, hpMax: e.hpMax, alive: true };
-    tintFleet();
-  }
-  function clearAce(e) {
-    if (e.bomber) { e.bomber = false; e.bombed = false; e.label = 'BANDIT ' + String(e.id + 1).padStart(2, '0'); e.type = TYPES[e.id % 6]; e.hpMax = 100; e.scale = 1; }
-    if (e.aceFlight) { e.aceFlight = false; e.label = 'BANDIT ' + String(e.id + 1).padStart(2, '0'); e.type = TYPES[e.id % 6]; e.hpMax = 100; e.scale = 1; }
-    if (!e.ace) return; e.ace = false; e.duel = false; e.bfm = null; e.label = 'BANDIT ' + String(e.id + 1).padStart(2, '0'); e.type = TYPES[e.id % 6]; e.hpMax = 100; tintFleet();
-  }
-  function makeBomber(e, n) {
-    e.bomber = true; e.bombed = false; e.type = BOMBER.type; e.label = 'STRIKE ' + n; e.scale = BOMBER.scale;
-    e.hp = e.hpMax = BOMBER.hp; e.cruise = BOMBER.cruise * KT; e.abSpeed = BOMBER.ab * KT; e.speed = e.cruise;
-    e.flaresLeft = 2; e.mslCD = 999; e.burstCD = 999;
-  }
+  function makeAce(e) { bandits.makeAce(e, { aceMult: DIFF.aceMult || 1, C, tintFleet }); }
+  function clearAce(e) { bandits.clearAce(e, { tintFleet }); }
+  function makeBomber(e, n) { bandits.makeBomber(e, n); }
   function tintFleet() {
     if (!fleetByType.size) return;
     // Recolor through the SAME pool assignment writeFleet uses this frame:
@@ -1805,20 +1789,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
   const WING_HP = 30, HIT_IMPULSE = 0.45;
   const DBG_HITS = [];                                          // debug: first hits on bandit 0 (zone@local x/y/z)
   const _hl = new THREE.Vector3(), _qi = new THREE.Quaternion();
-  function hitZone(e, l) {
-    const k = DIFF.gunZoneScale;                                           // >1 = more forgiving envelope
-    if (Math.abs(l.y) > 2.6 * k || l.z < -10.5 * k || l.z > 10.5 * k) return null;
-    const ax = Math.abs(l.x);
-    if (ax > 6.9 * k) return null;
-    if (ax > 1.8) {
-      if (l.z >= -1.5 * k && l.z <= 6.2) {
-        const side = l.x < 0 ? 'L' : 'R';
-        return (side === 'L' ? e.wingOffL : e.wingOffR) ? null : side;   // a severed wing is just air
-      }
-      return l.z > 6.2 && ax < 4.8 * k ? 'TAIL' : null;                   // all-moving tailplanes
-    }
-    return l.z > 2.2 ? 'ENG' : 'CORE';
-  }
+  function hitZone(e, l) { return bandits.hitZone(e, l, DIFF.gunZoneScale); }
   function hitEnemy(e, zone, p, v) {
     hitSparks(p, v);
     C.gunHitsP++;

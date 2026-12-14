@@ -47,6 +47,19 @@ test('MACRO_SWELLS: 320 m primary + cross-sea non-collinear headings', () => {
   }
 });
 
+test('ocean DST: spectrum invariants hold across 200 randomized wind headings', () => {
+  let a = 2463534242;
+  const rnd = () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  for (let i = 0; i < 200; i++) {
+    const ws = buildWaveSpectrum((rnd() - 0.5) * Math.PI * 4);
+    assert.equal(ws.length, 8);
+    for (const w of ws) {
+      assert.ok(Number.isFinite(w.QA) && w.QA > 0, `heading ${i}: QA`);
+      assert.ok(Math.abs(Math.hypot(w.dx, w.dz) - 1) < 1e-9, `heading ${i}: unit dir`);
+    }
+  }
+});
+
 test('getOceanPreset: calibrated per-theatre presets + safe fallback', () => {
   const valid = p => p && Number.isInteger(p.deep) && Number.isInteger(p.shallow) &&
     p.deep > 0 && p.shallow > 0 && p.swell > 0 && p.chop >= 0 && p.chop <= 1;

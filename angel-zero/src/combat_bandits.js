@@ -19,7 +19,7 @@
 
 /**
  * @param {BanditsEnv} env
- * @returns {{ enemies: any[], makeEnemy: (i:number) => any, resetAI: (e:any) => void, orient: (e:any) => void, releaseDamageTell: (e:any) => void, resetDamageTell: (e:any) => void, TYPES: string[], ACE: any, BOMBER: any, ai: any, DMG_SMOKE_FRAC: number }}
+ * @returns {{ enemies: any[], makeEnemy: (i:number) => any, resetAI: (e:any) => void, orient: (e:any) => void, makeAce: (e:any, ctx:any) => void, clearAce: (e:any, ctx:any) => void, makeBomber: (e:any, n:number) => void, hitZone: (e:any, l:any, gunZoneScale:number) => string | null, releaseDamageTell: (e:any) => void, resetDamageTell: (e:any) => void, TYPES: string[], ACE: any, BOMBER: any, ai: any, DMG_SMOKE_FRAC: number, WING_HP: number }}
  */
 export function createBandits(env) {
   const { THREE, rand, D2R, KT, WAVE_SIZE, WING_HP } = env;
@@ -87,5 +87,54 @@ export function createBandits(env) {
       crippled: null, crippleT: 0, rollVel: 0, dipV: 0, zoneLog: null,
       aceFlight: false, duel: false, bfm: null, snapCD: 0, decoys: 0, chaffN: 0, decoyCD: 0, ambush: false, ambushT: 0 });
   }
-  return { enemies, makeEnemy, resetAI, orient, releaseDamageTell, resetDamageTell, TYPES, ACE, BOMBER, ai, DMG_SMOKE_FRAC };
+  /**
+   * Ace role assignment. ctx = { aceMult, C, tintFleet } supplied by the host.
+   * @param {any} e @param {{ aceMult:number, C:any, tintFleet:() => void }} ctx
+   */
+  function makeAce(e, ctx) {
+    e.ace = true; e.label = ACE.label; e.type = ACE.type;
+    e.hp = e.hpMax = ACE.hp; e.wingL = e.wingR = ACE.wing; e.flaresLeft = ACE.flares;
+    e.cruise = ACE.cruise * KT; e.abSpeed = ACE.ab * KT; e.speed = e.cruise;
+    e.mslCD = 5 + rand() * 3; e.burstCD = 1.5; e.aceTaunt = false;
+    e.rollRate = 175 * D2R * (ctx.aceMult || 1); e.gMax = Math.min(10.2, 8.5 * (ctx.aceMult || 1));   // skilled rival, difficulty-scaled
+    ctx.C.ace = { label: ACE.label, name: ACE.name, type: ACE.type, hp: e.hp, hpMax: e.hpMax, alive: true };
+    ctx.tintFleet();
+  }
+  /**
+   * @param {any} e @param {{ tintFleet:() => void }} ctx
+   */
+  function clearAce(e, ctx) {
+    if (e.bomber) { e.bomber = false; e.bombed = false; e.label = 'BANDIT ' + String(e.id + 1).padStart(2, '0'); e.type = TYPES[e.id % 6]; e.hpMax = 100; e.scale = 1; }
+    if (e.aceFlight) { e.aceFlight = false; e.label = 'BANDIT ' + String(e.id + 1).padStart(2, '0'); e.type = TYPES[e.id % 6]; e.hpMax = 100; e.scale = 1; }
+    if (!e.ace) return; e.ace = false; e.duel = false; e.bfm = null; e.label = 'BANDIT ' + String(e.id + 1).padStart(2, '0'); e.type = TYPES[e.id % 6]; e.hpMax = 100; ctx.tintFleet();
+  }
+  /**
+   * @param {any} e @param {number} n
+   */
+  function makeBomber(e, n) {
+    e.bomber = true; e.bombed = false; e.type = BOMBER.type; e.label = 'STRIKE ' + n; e.scale = BOMBER.scale;
+    e.hp = e.hpMax = BOMBER.hp; e.cruise = BOMBER.cruise * KT; e.abSpeed = BOMBER.ab * KT; e.speed = e.cruise;
+    e.flaresLeft = 2; e.mslCD = 999; e.burstCD = 999;
+  }
+  /**
+   * Route a bullet hit (bandit-local frame: x right, y up, z aft) to a structural
+   * zone. `gunZoneScale` (>1 = more forgiving envelope) comes from DIFF.
+   * @param {any} e @param {{ x:number, y:number, z:number }} l @param {number} gunZoneScale
+   * @returns {string | null} 'L' | 'R' | 'TAIL' | 'ENG' | 'CORE' | null (miss)
+   */
+  function hitZoneFn(e, l, gunZoneScale) {
+    const k = gunZoneScale;
+    if (Math.abs(l.y) > 2.6 * k || l.z < -10.5 * k || l.z > 10.5 * k) return null;
+    const ax = Math.abs(l.x);
+    if (ax > 6.9 * k) return null;
+    if (ax > 1.8) {
+      if (l.z >= -1.5 * k && l.z <= 6.2) {
+        const side = l.x < 0 ? 'L' : 'R';
+        return (side === 'L' ? e.wingOffL : e.wingOffR) ? null : side;   // a severed wing is just air
+      }
+      return l.z > 6.2 && ax < 4.8 * k ? 'TAIL' : null;                   // all-moving tailplanes
+    }
+    return l.z > 2.2 ? 'ENG' : 'CORE';
+  }
+  return { enemies, makeEnemy, resetAI, orient, makeAce, clearAce, makeBomber, hitZone: hitZoneFn, releaseDamageTell, resetDamageTell, TYPES, ACE, BOMBER, ai, DMG_SMOKE_FRAC, WING_HP: 30 };
 }
