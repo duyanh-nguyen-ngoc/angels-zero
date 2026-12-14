@@ -9,15 +9,16 @@
 
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { sweptClosestSq, createInputBuffer } from './missile_guidance.js';
-import { createDroneSwarm } from './drones.js?v=9330134b';
-import { createAceBFM } from './ace_bfm.js?v=03e26d99';
-import { DIFFICULTY_PRESETS } from './difficulty.js?v=87c2c2de';
-import { SPW } from './loadout.js?v=49016b0c';
-import { missionConfig } from './missions.js?v=3e51f3f1';
+import { createDroneSwarm } from './drones.js?v=242f3239';
+import { createAceBFM } from './ace_bfm.js?v=705d4a6e';
+import { DIFFICULTY_PRESETS } from './difficulty.js?v=fbfad3d4';
+import { SPW } from './loadout.js?v=aed9a954';
+import { missionConfig } from './missions.js?v=918e9479';
 import { createCombatNaval } from './combat_naval.js?v=d3e18206';
-import { disposeObject3D } from './mem.js?v=a75767d2';
+import { disposeObject3D } from './mem.js?v=e8174d32';
+import { createCountermeasures } from './combat_countermeasures.js';
 import { steerUrbanAvoidance, urbanSteerOut, citySphereOut, citySegmentBlocked } from './urban_ai.js?v=c0803c21';
-import { gorgeCentreX, gorgeSlope, gorgeHeading, gorgeDist, GORGE_GATE_Z, GORGE_GATE_N, GORGE_FLOOR_Y, GORGE_RIM_Y, GORGE_CRATER_Z, GORGE_CRATER_R, GORGE_CRATER_WALL_Y, GORGE_FORT, GORGE_ARC_M, GORGE_SPAWN_Z, GORGE_Z0, GORGE_RAMP_W, CEIL_M, GORGE_SC_X, GORGE_SC_ZA, GORGE_SC_ZB, GORGE_SC_HALF_W, GORGE_SC_ARCH_Z, GORGE_SC_ARCH_Y0, _GORGE_SC_ARCH_W, GORGE_SC_SKIP, GORGE_SC_SAVE_M } from './maps.js?v=488d6c94';
+import { gorgeCentreX, gorgeSlope, gorgeHeading, gorgeDist, GORGE_GATE_Z, GORGE_GATE_N, GORGE_FLOOR_Y, GORGE_RIM_Y, GORGE_CRATER_Z, GORGE_CRATER_R, GORGE_CRATER_WALL_Y, GORGE_FORT, GORGE_ARC_M, GORGE_SPAWN_Z, GORGE_Z0, GORGE_RAMP_W, CEIL_M, GORGE_SC_X, GORGE_SC_ZA, GORGE_SC_ZB, GORGE_SC_HALF_W, GORGE_SC_ARCH_Z, GORGE_SC_ARCH_Y0, _GORGE_SC_ARCH_W, GORGE_SC_SKIP, GORGE_SC_SAVE_M } from './maps.js?v=50bd2671';
 
 const NM = 1852, FT = 0.3048, G0 = 9.81;
 // Allied CVN model: same 360 m deck as the procedural ship, re-anchored to the GLB.
@@ -2052,7 +2053,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     if (kind === 'WING_RIP' || kind === 'GUNS_KILL') {
       const had = C.flares;
       C.flares = Math.min(C.flareMax, C.flares + 1);
-      if (C.flares >= C.flareMax) flareRecharge = 0;
+      if (C.flares >= C.flareMax) cm.setFlareRecharge(0);
       flr = C.flares > had;
       if (flr) C.refillFlash.flr = nowMs;
       refill = vent ? (flr ? 'HEAT -50% // +1 FLR' : 'HEAT -50% // FLR FULL') : flr ? '+1 FLR' : 'FLR FULL';
@@ -4392,164 +4393,17 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
       g.r.material.opacity = (1 - k) * (g.water ? 0.55 : 0.8);
     }
   }
-
-  /* ================================================== flares and chaff */
-  // X / G: six magnesium flares + chaff from the tail dispensers. FLR 4 -> 0,
-  // +1 every 8 s. Bandit missiles within 1.2 NM of a burning flare roll once per
-  // salvo: 85 % divert onto a flare ("MISSILE EVADED"). Dispensing also breaks
-  // every bandit's seeker lock (bLock -> 0).
-  // v1.2.67 pooled countermeasures: fixed objects+vectors claimed/released by
-  // hand — dispensing a salvo allocates nothing (was push/clone/splice churn).
-  const flarePool = Array.from({ length: 96 }, () => ({ pos: new THREE.Vector3(), vel: new THREE.Vector3(), kick: new THREE.Vector3(), side: 0, age: 0, life: 1, alive: false, isFlare: true, salvo: 0, emit: 0, owner: null }));
-  function claimFlare() { for (let i = 0; i < flarePool.length; i++) if (!flarePool[i].alive) return flarePool[i]; return null; }
-  const _bfR = new THREE.Vector3(), _bfU = new THREE.Vector3(), _flP = new THREE.Vector3(), _flV = new THREE.Vector3(), _flF = new THREE.Vector3();
-  const DISPENSERS = [new THREE.Vector3(-0.9, -0.55, 6.4), new THREE.Vector3(0.9, -0.55, 6.4)];
-  const flareLights = Array.from({ length: 2 }, () => { const l = new THREE.PointLight(0xffe0a0, 0, 260, 1.8); scene.add(l); return l; });
-  let flareCD = 0, flareRecharge = 0, flareSalvo = 0, playerActiveNow = false;
-  const chaffPool = Array.from({ length: 32 }, () => ({ pos: new THREE.Vector3(), vel: new THREE.Vector3(), life: 0, isChaff: true, id: 0, alive: false }));
-  function claimChaff() { for (let i = 0; i < chaffPool.length; i++) if (!chaffPool[i].alive) return chaffPool[i]; return null; }
-  let chaffCD = 0, chaffRecharge = 0, chaffSalvo = 0;
-  const CHAFF_CD = 0.5, CHAFF_RECHARGE = 10, CHAFF_LIFE = 4.5, CHAFF_DECOY_RANGE = 900;
-  function dispenseFlares() {
-    if (C.mcfg && C.mcfg.freeFlight) return false;
-    if (!env.isReady() || C.dead || C.flares <= 0 || flareCD > 0) {
-      if (!drainingBuf && env.isReady() && !C.dead && (flareCD > 0 || (C.flares <= 0 && flareRecharge > 0 && flareRecharge <= INPUT_BUFFER_S))) {
-        inputBuf.flare = INPUT_BUFFER_S;
-      }
-      return false;
-    }
-    C.flares--; flareCD = 0.45; flareSalvo++;
-    if (C.flares < FLR_MAX && flareRecharge <= 0) flareRecharge = FLR_RECHARGE;
-    const right = _bfR.set(1, 0, 0).applyQuaternion(S.quaternion), up = _bfU.set(0, 1, 0).applyQuaternion(S.quaternion);
-    const fwd = _flF.set(0, 0, -1).applyQuaternion(S.quaternion);
-    for (let i = 0; i < FLR_PER_SALVO; i++) {
-      const side = i % 2 ? 1 : -1;
-      const f = claimFlare(); if (!f) continue;
-      f.pos.copy(DISPENSERS[i % 2]).applyQuaternion(S.quaternion).add(S.position);
-      f.kick.set(0, 0, 0).addScaledVector(right, side * (10 + rand() * 14)).addScaledVector(up, -(6 + rand() * 10)).addScaledVector(fwd, -(2 + rand() * 4));
-      f.vel.copy(S.velocity).multiplyScalar(0.92).add(f.kick);
-      f.side = i % 2; f.age = -i * 0.07; f.life = 3.4 + rand() * 0.8; f.alive = true; f.isFlare = true; f.salvo = flareSalvo; f.emit = 0; f.owner = null;
-    }
-    for (let i = 0; i < 28; i++) {                      // hot orange flare sparks
-      const p = _flP.copy(DISPENSERS[i % 2]).applyQuaternion(S.quaternion).add(S.position);
-      const v = _flV.copy(S.velocity).multiplyScalar(0.85); v.x += (rand() - 0.5) * 40; v.y += (rand() - 0.5) * 40; v.z += (rand() - 0.5) * 40;
-      fire.spawn(spo(p.x, p.y, p.z, v.x, v.y, v.z, 0.35 + rand() * 0.45, 0.9, 0.5, 0.95, 0.5, 0.12, 0.8, 2.6));
-    }
-    for (const e of enemies) if (e.alive && e.pos.distanceTo(S.position) < 2500) e.bLock = 0;   // nearby seekers break lock
-    say('FLARES — ' + C.flares + ' LEFT', 1.0, '#ffe0a0');
-    if (env.onSfx) env.onSfx('flare', S.position, 1);
-    return true;
-  }
-  // Z: chaff cartridge. One cartridge -> a slow foil cloud that decoys RADAR
-  // seekers inside 900 m (one roll per cloud per missile).
-  function dispenseChaff() {
-    if (C.mcfg && C.mcfg.freeFlight) return false;
-    if (!env.isReady() || C.dead || C.chaff <= 0 || chaffCD > 0) {
-      if (!drainingBuf && env.isReady() && !C.dead && (chaffCD > 0 || (C.chaff <= 0 && chaffRecharge > 0 && chaffRecharge <= INPUT_BUFFER_S))) {
-        inputBuf.chaff = INPUT_BUFFER_S;
-      }
-      return false;
-    }
-    C.chaff--; chaffCD = CHAFF_CD;
-    if (C.chaff < C.chaffMax && chaffRecharge <= 0) chaffRecharge = CHAFF_RECHARGE;
-    const cloud = claimChaff();
-    if (!cloud) return true;                              // pool exhausted: cartridge spent, no cloud (32 deep, life 4.5 s)
-    cloud.pos.copy(DISPENSERS[0]).applyQuaternion(S.quaternion).add(S.position);
-    cloud.pos.add(_flP.copy(DISPENSERS[1]).applyQuaternion(S.quaternion).add(S.position)).multiplyScalar(0.5);
-    cloud.vel.copy(S.velocity).multiplyScalar(0.35);
-    cloud.life = CHAFF_LIFE; cloud.isChaff = true; cloud.id = ++chaffSalvo; cloud.alive = true;
-    const p = cloud.pos;
-    for (let i = 0; i < 90; i++) {
-      fire.spawn(spo(p.x + (rand() - 0.5) * 6, p.y + (rand() - 0.5) * 4, p.z + (rand() - 0.5) * 6, cloud.vel.x + (rand() - 0.5) * 14, cloud.vel.y + (rand() - 0.5) * 8, cloud.vel.z + (rand() - 0.5) * 14, 0.45 + rand() * 0.75, 0.7, 0.25, 0.7, 0.7, 0.7, 0.7, 3));
-    }
-    // Radar trackers beyond 2.5 km lose the picture (mirrors the flare rule close in).
-    for (const e of enemies) if (e.alive && e.pos.distanceTo(S.position) > 2500) e.bLock = 0;
-    say('CHAFF — ' + C.chaff + ' LEFT', 1.0, '#d8e4ee');
-    if (env.onSfx) env.onSfx('chaff', S.position, 1);
-    return true;
-  }
-  function updateChaff(dt) {
-    chaffCD = Math.max(0, chaffCD - dt);
-    if (!(C.mcfg && C.mcfg.freeFlight) && C.chaff < C.chaffMax) {
-      chaffRecharge -= dt;
-      if (chaffRecharge <= 0) { C.chaff++; chaffRecharge = C.chaff < C.chaffMax ? CHAFF_RECHARGE : 0; }
-    }
-    for (let i = chaffPool.length - 1; i >= 0; i--) {
-      const c = chaffPool[i];
-      if (!c.alive) continue;
-      c.pos.addScaledVector(c.vel, dt); c.life -= dt;
-      if (c.life <= 0) { c.alive = false; continue; }
-      for (const m of missiles) {
-        if (!m.active || m.guidance !== 'RADAR' || !m.enemy || !m.target || !m.target.isPlayer || m.lostTrack) continue;
-        if (m.chaffSalvo === c.id || m.mesh.position.distanceTo(c.pos) > CHAFF_DECOY_RANGE) continue;
-        m.chaffSalvo = c.id;
-        if (rand() < DIFF.chaffDecoyP) {
-          m.target = c; m.lostTrack = false; m.losPrev.copy(c.pos).sub(m.mesh.position).normalize();
-          C.decoyed = (C.decoyed || 0) + 1; C.score += 250;
-          pushEvent('EVADED', 'CHAFF // RADAR DECOYED', 250, '#d8e4ee');
-          say('CHAFF // RADAR DECOYED', 1.6, '#d8e4ee');
-        }
-      }
-    }
-  }
-  const _flCentre = [new THREE.Vector3(), new THREE.Vector3()], _flCnt = [0, 0];
-  function updateFlares(dt) {
-    flareCD = Math.max(0, flareCD - dt);
-    if (!(C.mcfg && C.mcfg.freeFlight) && C.flares < FLR_MAX) {
-      flareRecharge -= dt;
-      if (flareRecharge <= 0) { C.flares++; flareRecharge = C.flares < FLR_MAX ? FLR_RECHARGE : 0; }
-    }
-    let lit = 0; const centre = _flCentre, cnt = _flCnt;
-    centre[0].set(0, 0, 0); centre[1].set(0, 0, 0); cnt[0] = 0; cnt[1] = 0;
-    for (let i = flarePool.length - 1; i >= 0; i--) {
-      const f = flarePool[i];
-      if (!f.alive) continue;
-      f.age += dt;
-      if (f.age < 0) {                                   // staggered ejection: ride the dispenser until fired
-        f.pos.copy(DISPENSERS[f.side]).applyQuaternion(S.quaternion).add(S.position);
-        f.vel.copy(S.velocity).multiplyScalar(0.92).add(f.kick);
-        continue;
-      }
-      f.vel.multiplyScalar(Math.exp(-dt * 0.6)); f.vel.y -= G0 * 0.55 * dt;
-      f.pos.addScaledVector(f.vel, dt);
-      if (f.age > f.life || f.pos.y < groundLevel(f.pos.x, f.pos.z) || !f.alive) { f.alive = false; continue; }
-      const k = 1 - f.age / f.life;
-      // Blinding magnesium core: one big short-lived additive point per frame, flickering.
-      fire.spawn(spo(f.pos.x, f.pos.y, f.pos.z, f.vel.x, f.vel.y, f.vel.z, 0.05, (16 + rand() * 10) * (0.55 + 0.45 * k), 12, 1, 0.97, 0.85, 1, 0));
-      f.emit += dt * 40;
-      while (f.emit >= 1) {
-        f.emit -= 1;
-        const hot = rand();
-        fire.spawn(spo(f.pos.x, f.pos.y, f.pos.z, f.vel.x * 0.3 + (rand() - 0.5) * 4, f.vel.y * 0.3 + (rand() - 0.5) * 4, f.vel.z * 0.3 + (rand() - 0.5) * 4, 0.18 + rand() * 0.16, (5 + hot * 4) * (0.5 + 0.5 * k), 1.5, 1, 0.9 + 0.1 * hot, 0.55 + 0.4 * hot, 1, 1.5));
-        if (rand() < 0.45) smoke.spawn(spo(f.pos.x, f.pos.y, f.pos.z, (rand() - 0.5) * 2, (rand() - 0.5) * 2, (rand() - 0.5) * 2, 4 + rand() * 2.5, 2.5, 16 + rand() * 8, 0.93, 0.93, 0.92, 0.55, 0.9, 0.8));
-      }
-      const j = lit++ % 2; centre[j].add(f.pos); cnt[j]++;
-    }
-    for (let j = 0; j < flareLights.length; j++) {
-      const l = flareLights[j];
-      if (cnt[j]) { l.position.copy(centre[j].divideScalar(cnt[j])); l.intensity = 220 * (0.7 + 0.3 * rand()); } else l.intensity = 0;
-    }
-    // Decoy roll for bandit missiles near any burning flare (once per missile per salvo).
-    for (const m of missiles) {
-      if (!m.active || !m.enemy || !m.target || !m.target.isPlayer || m.lostTrack) continue;
-      const samDecoy = !!m.sam && !!m.samFlared;
-      if (!samDecoy && m.guidance !== 'IR') continue;
-      let near = null;
-      for (let k = 0; k < flarePool.length; k++) {
-        const f = flarePool[k];
-        if (f.alive && !f.owner && f.age >= 0 && f.salvo !== m.flareSalvo && f.pos.distanceTo(m.mesh.position) < FLR_DECOY_RANGE) { near = f; break; }
-      }
-      if (!near) continue;
-      m.flareSalvo = near.salvo;
-      if (rand() < DIFF.flareDecoyP) {
-        m.target = near; m.losPrev.copy(near.pos).sub(m.mesh.position).normalize();
-        C.decoyed = (C.decoyed || 0) + 1; C.score += 250;
-        if (samDecoy) C.samFlared++;
-        pushEvent('EVADED', 'MISSILE EVADED', 250, '#52ff9c');
-        say('MISSILE EVADED', 1.8, '#4dff91');
-      }
-    }
-  }
+  /* ---- flares and chaff: extracted to src/combat_countermeasures.js (Phase 5) ---- */
+  const cm = createCountermeasures({
+    THREE, S, C, scene, isReady: () => env.isReady(), getDrainingBuf: () => drainingBuf,
+    inputBuf, INPUT_BUFFER_S, DIFF, enemies, missiles, spo, fire, smoke, groundLevel, say,
+    onSfx: env.onSfx, pushEvent, FLR_MAX, FLR_RECHARGE, FLR_PER_SALVO, FLR_DECOY_RANGE, NM, G0, rand,
+  });
+  const dispenseFlares = cm.dispenseFlares, dispenseChaff = cm.dispenseChaff,
+    updateChaff = cm.updateChaff, updateFlares = cm.updateFlares,
+    flarePool = cm.flarePool, chaffPool = cm.chaffPool, claimFlare = cm.claimFlare,
+    DISPENSERS = cm.DISPENSERS, _bfR = cm._bfR, _bfU = cm._bfU;
+  let playerActiveNow = false;   // per-frame host flag (set in update from opts.playerActive)
 
   /* ===================================================== surface targets */
   // Strike targets for >UGB: three SA-type SAM sites on flat island ground and
@@ -5678,8 +5532,8 @@ const lockList = [];
     if (!C.weaponsLock.msl) rearm('msl');
     if (!C.weaponsLock.spw) rearm('bomb');
     for (const st of stores.msl) st.aamHidden = false;
-    ripple.length = 0; aamRack = 0; flareRecharge = 0; clearInputBuffer();
-    for (const c of chaffPool) c.alive = false; chaffCD = 0; chaffRecharge = 0; C.chaff = C.chaffMax; C.notchT = 0;
+    ripple.length = 0; aamRack = 0; cm.setFlareRecharge(0); clearInputBuffer();
+    cm.resetPools();
     Object.assign(C, { bombs: stores.bomb.length, bombReload: 0, flares: FLR_MAX, aam4: AAM4_MAX, aam4Reload: 0, qaam: QAAM_MAX, qaamReload: 0, ammo: GUN_MAX, missiles: MSL_MAX,
       reload: 0, missileReload: 0, gunHeat: 0, gunOverheat: false, engineOut: null, engineFire: false, hydraulic: false, health: 100, hitFlash: 0 });
     if (C.weaponsLock.msl) { C.missiles = 0; C.aam4 = 0; C.qaam = 0; }
@@ -5703,8 +5557,7 @@ const lockList = [];
     C.zones.L_WING = C.zones.R_WING = C.zones.L_FUSE = C.zones.R_FUSE = C.zones.TAIL = 0;
     resetEngines();
     director.reset();
-    flareRecharge = 0;
-    for (const c of chaffPool) c.alive = false; chaffCD = 0; chaffRecharge = 0; C.chaff = C.chaffMax; C.notchT = 0;
+    cm.resetPools();
     Object.assign(C, { ammo: C.weaponsLock.gun ? 0 : GUN_MAX, missiles: C.weaponsLock.msl ? 0 : MSL_MAX, reload: 0, missileReload: 0, lockTarget: null, nextTarget: null, designated: null, health: 100, dead: false, hitFlash: 0, missileWarning: 0,
       lockProgress: 0, lockState: 'NONE', rwrTrack: false, banditLock: 0, events: [], tti: undefined, pitbull: false,
       gunRounds: 0, gunHitsP: 0, mslFiredP: 0, mslHitsP: 0, playerLaunches: 0, maxDmg: 0, traps: 0, furballKills: 0, lowHpSaid: false });
