@@ -209,34 +209,35 @@ export function buildCloudDeckFragmentGLSL(opts = {}) {
         if (hole <= 0.0) return 0.0;
         vec3 q = advect(p, h);
         // Broad 2D weather map grounded in world xz.
-        vec2 wUv = (q.xz + uWind.xz) / 22000.0;
+        vec2 wUv = (q.xz + uWind.xz) / 14000.0;
         vec4 wx = volSample(vec3(wUv + vec2(uMorph * 0.006, 0.0), 0.19));
-        vec4 wx2 = volSample(vec3(wUv * 2.3 + vec2(0.37, 0.61), 0.57));
+        vec4 wx2 = volSample(vec3(wUv * 2.4 + vec2(0.37, 0.61), 0.57));
         float wCov = clamp(wx.r * 0.72 + wx2.r * 0.28, 0.0, 1.0);
-        float wType = clamp(wx.g * 0.65 + wx2.g * 0.35, 0.0, 1.0);
-        float seaTop = mix(0.26, 0.52, wType);
-        float baseSea = uHoleK * ssf(0.0, 0.08, h) * ssf(seaTop, seaTop * 0.45, h) * ssf(uThr - 0.12, uThr + 0.16, wCov);
-        float topH = mix(0.34, 0.96, pow(wType, 1.40));
-        float hFrac = clamp(h / max(topH, 0.08), 0.0, 1.0);
-        float taperCov = wCov * 0.74 + wType * 0.34 - 0.12 * pow(hFrac, 1.8);
-        float towerEnv = h <= topH ? ssf(0.0, 0.08, hFrac) * ssf(1.0, 0.86, hFrac) * ssf(uThr - 0.04, uThr + 0.18, taperCov) : 0.0;
-        float env = smax(baseSea * 0.92, towerEnv, 0.12);
-        if (env <= 0.005) return 0.0;
-        // 3-scale isotropic 1:1:1 world-space cauliflower sculpting with asymmetric turret displacement.
-        vec3 sp = (q + vec3(uWind.x, 0.0, uWind.z)) / 2000.0;
+        float wType = clamp(wx.g * 0.68 + wx2.g * 0.32, 0.0, 1.0);
+        float thr = uHoleK > 0.5 ? uThr - 0.16 : uThr - 0.08;
+        float cov = ssf(thr, thr + 0.34, wCov);
+        if (cov <= 0.005) return 0.0;
+        // 3-scale isotropic 1:1:1 world-space cauliflower sculpting with multi-scale dome heights.
+        vec3 sp = (q + vec3(uWind.x, 0.0, uWind.z)) / 1800.0;
         sp.y -= uTime * 0.008;   // slow upward thermal convection
         vec4 w1 = volSample(sp + vec3(0.31, 0.17, uMorph * 0.012));
+        float wHeight = mix(0.24, 0.98, pow(wType, 1.65));
+        float localTop = clamp(wHeight * (0.42 + 0.72 * w1.r) + (wx2.g - 0.5) * 0.26, 0.18, 0.98);
+        if (h >= localTop) return 0.0;
+        float hFrac = h / localTop;
+        float hGrad = ssf(0.0, 0.11, hFrac) * pow(1.0 - hFrac, 0.60);
         vec3 spDisplaced = sp + (w1.gba - 0.5) * 0.14 * hFrac;
-        vec4 w2 = volSample(spDisplaced * 2.25 + vec3(0.19, 0.43, 0.07));
-        vec4 w3 = volSample(spDisplaced * 3.8 + vec3(0.13, 0.41, uTime * 0.004));
+        vec4 w2 = volSample(spDisplaced * 2.15 + vec3(0.19, 0.43, 0.07));
+        vec4 w3 = volSample(spDisplaced * 4.1 + vec3(0.13, 0.41, uTime * 0.004));
         float macroW = dot(w1.gba, vec3(0.625, 0.25, 0.125));
         float medW = dot(w2.gba, vec3(0.625, 0.25, 0.125));
         float fineW = dot(w3.gba, vec3(0.625, 0.25, 0.125));
-        float puff = 0.42 * macroW + 0.38 * medW + 0.20 * fineW;
-        float ridge = smoothstep(0.18, 0.78, puff);
-        float shape = ssf(0.08, 0.72, clamp(env - (1.0 - ridge) * 0.85 * (1.0 - env * 0.28), 0.0, 1.0));
+        float puff = 0.56 * macroW + 0.30 * medW + 0.14 * fineW;
+        float env = cov * hGrad;
+        float coreGate = ssf(0.06, 0.28, env);
+        float shape = ssf(0.14, 0.66, clamp(env * (0.58 + 0.92 * puff) - (1.0 - puff) * 0.32 * coreGate, 0.0, 1.0));
         if (shape <= 0.004) return 0.0;
-        float erode = (1.0 - (0.45 * medW + 0.55 * fineW)) * 0.26 * uErosion * (1.0 - shape * 0.55) * mix(0.25, 1.0, h);
+        float erode = (1.0 - (0.50 * medW + 0.50 * fineW)) * 0.22 * uErosion * (1.0 - shape * 0.60) * mix(0.25, 1.0, hFrac);
         float d = clamp(shape - erode, 0.0, 1.0);
         for (int i = 0; i < ${carveN}; i++) {
           if (uCarveMeta[i].x > 0.01) {
@@ -245,7 +246,7 @@ export function buildCloudDeckFragmentGLSL(opts = {}) {
             if (cd < r) d -= ssf(r, uCarvePos[i].w * 0.35, cd) * uCarveMeta[i].x * 1.35;
           }
         }
-        return clamp(d * 1.45, 0.0, 1.0) * hole;
+        return clamp(d * 1.65, 0.0, 1.0) * hole;
       }
       float hg(float c, float g) { float g2 = g * g; return (1.0 - g2) / (12.566 * pow(1.0 + g2 - 2.0 * g * c, 1.5)); }
       void main() {
