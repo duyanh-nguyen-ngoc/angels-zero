@@ -393,8 +393,8 @@ export function createOcean(THREE, env) {
           float s = sin(th), c = cos(th);
           hgt += A * s;
           float kA = w.z * A, kQA = w.z * QA;
-          dPdx.x -= kQA * w.x * w.x * s; dPdx.y += kA * w.x * c; dPdx.z -= kQA * w.x * w.y * s;
-          dPdz.x -= kQA * w.x * w.y * s; dPdz.y += kA * w.y * c; dPdz.z -= kQA * w.y * w.y * s;
+          dPdx.x -= kQA * w.x * w.x * s; dPdx.y += kA * 1.35 * w.x * c; dPdx.z -= kQA * w.x * w.y * s;
+          dPdz.x -= kQA * w.x * w.y * s; dPdz.y += kA * 1.35 * w.y * c; dPdz.z -= kQA * w.y * w.y * s;
         }
       }
       // Long swell (height-only, absolute world coords: continuous across snaps) folded into the derivatives.
@@ -453,13 +453,13 @@ export function createOcean(THREE, env) {
         float specEnv = 0.42 + 0.88 * sp0.r;
         ${macroFrag}
         hgt += ((sp0.r - 0.5) * 1.85 * sf0 + (sp1.r - 0.5) * 0.95 * sf1 + (sp2.r - 0.5) * 0.35 * sf2) * sw;
-        vec2 spSl0 = (sp0.gb - 0.5) * 0.44 * sf0;
-        vec2 spSl1r = (sp1.gb - 0.5) * 0.36 * sf1;
+        vec2 spSl0 = (sp0.gb - 0.5) * 0.62 * sf0;
+        vec2 spSl1r = (sp1.gb - 0.5) * 0.50 * sf1;
         vec2 spSl1 = vec2(spSl1r.x * 0.86 + spSl1r.y * 0.51, -spSl1r.x * 0.51 + spSl1r.y * 0.86);
-        vec2 spSl2r = (sp2.gb - 0.5) * 0.28 * sf2;
+        vec2 spSl2r = (sp2.gb - 0.5) * 0.36 * sf2;
         vec2 spSl2 = vec2(spSl2r.x * 0.64 - spSl2r.y * 0.77, spSl2r.x * 0.77 + spSl2r.y * 0.64);
         vec2 specSlope = (spSl0 + spSl1 + spSl2) * sw;
-        float specCrest = clamp(((sp1.a - 0.42) * 1.65 * sf1 + (sp2.a - 0.42) * 1.25 * sf2) * (0.55 + 0.75 * uChop), 0.0, 1.0);
+        float specCrest = clamp(((sp1.a - 0.48) * 1.45 * sf1 + (sp2.a - 0.46) * 1.15 * sf2) * (0.55 + 0.75 * uChop), 0.0, 1.0);
         vec3 Ng = normalize(cross(dPdz, dPdx));
         float J = dPdx.x * dPdz.z - dPdx.z * dPdz.x;                    // Jacobian: < 1 where crests bunch
 
@@ -548,8 +548,12 @@ export function createOcean(THREE, env) {
         float cMask = smoothstep(0.26, 0.74, cRaw);
         float cShad = mix(1.0, mix(0.38, 1.0, cMask), uCloudShadowK * (1.0 - smoothstep(18000.0, 44000.0, dist)));
         float face = clamp(1.0 - N.y, 0.0, 1.0);
-        vec3 deepC = uDeep * (1.35 + 1.05 * NdV + 0.85 * NdL) + vec3(0.018, 0.082, 0.165) * (0.40 + 0.60 * NdL) * (0.35 + 0.65 * face);
-        deepC *= cShad * mix(0.55, 1.0, smoothstep(0.04, 0.24, L.y));
+        float waveLit = smoothstep(-0.45, 0.95, mix(hgt, vWaveH, 0.45));
+        float slopeSun = clamp(NdL * 1.35 - 0.15, 0.0, 1.0);
+        vec3 troughCol = uDeep * 2.1 + vec3(0.012, 0.065, 0.145);
+        vec3 crestCol = uDeep * 2.8 + vec3(0.032, 0.165, 0.275);
+        vec3 deepC = mix(troughCol, crestCol, clamp(waveLit * 0.65 + slopeSun * 0.45, 0.0, 1.0)) * (0.72 + 0.42 * NdV);
+        deepC *= cShad * mix(0.42, 1.0, smoothstep(0.04, 0.24, L.y));
         vec2 lh = normalize(L.xz + vec2(1e-5));
         float toward = pow(max(dot(-V.xz / max(length(V.xz), 1e-4), lh), 0.0), 2.4);
         float sharpCrest = smoothstep(0.45, 1.35, mix(hgt, vWaveH, 0.45) - (sp0.r - 0.5) * 1.6);
@@ -601,10 +605,10 @@ export function createOcean(THREE, env) {
             }
           }
         }
-        float fres = (0.02 + 0.98 * pow(1.0 - NdV, 5.0)) * (1.0 - 0.34 * clamp(shoalTurq + seabedVis * 0.5, 0.0, 1.0));
+        float fres = (0.06 + 0.94 * pow(1.0 - NdV, 4.2)) * (1.0 - 0.34 * clamp(shoalTurq + seabedVis * 0.5, 0.0, 1.0));
         float nearObjRefl = reflAlpha * smoothstep(140.0, 25.0, dist) * 0.26;
-        float maxRefl = mix(0.26, 0.32, smoothstep(0.05, 0.25, L.y));
-        float reflMix = clamp(fres * 0.42 + nearObjRefl, 0.0, mix(maxRefl, 0.56, smoothstep(5000.0, 24000.0, dist)));
+        float maxRefl = mix(0.26, 0.38, smoothstep(0.05, 0.25, L.y));
+        float reflMix = clamp(fres * 0.46 + nearObjRefl, 0.0, mix(maxRefl, 0.62, smoothstep(5000.0, 24000.0, dist)));
         vec3 col = mix(body, refl * 0.94, reflMix);
 
         // Distance-filtered GGX sun specular + close-range capillary diamond glints.
@@ -625,19 +629,20 @@ export function createOcean(THREE, env) {
         float sunShadowK = mix(0.24, 1.0, mix(1.0, cMask, uCloudShadowK));
         vec3 spec = uSunColor * (sheen + diamond) * sunShadowK * clamp(uGlitter, 0.0, 1.3) * step(0.0, L.y) * mix(1.0, 0.45, wk.g);
 
-        // Foam: strictly crest/wake-gated Jacobian + spectral crest compression + wind-advected lacy trails (no lattice).
-        float waveGrp = smoothstep(0.32, 0.76, texture2D(uN1, p * 0.00043 + vec2(0.17, 0.41)).r * 0.6 + texture2D(uN2, p * 0.00113 + vec2(0.53, 0.19)).g * 0.4);
-        float crestFoam = max(smoothstep(0.76, 0.36, J) * smoothstep(0.08, 0.72, mix(hgt, vWaveH, 0.5) + 0.25), specCrest * smoothstep(0.16, 0.85, hk)) * (0.15 + 0.95 * waveGrp) * (0.50 + 0.70 * uChop);
-        vec4 ft = texture2D(uDetail, q / 9.0 + uFoamOff);
-        vec4 ft2 = texture2D(uDetail, q / 3.3 + uFoamOff2);
-        float pattern = ft.b * 0.62 + ft2.b * 0.38;
-        float wakeLace = max(wk.r * 0.82 * (0.28 + 0.72 * pattern), wk.g * 0.85 * (0.35 + 0.65 * (ft.a * 0.5 + pattern * 0.5)));
-        float mask = clamp(max(crestFoam * 1.10, wakeLace), 0.0, 1.0);
-        float foam = smoothstep(0.14, 0.50, mask) * smoothstep(0.66 - mask * 0.50, 1.04 - mask * 0.50, pattern * 0.95 + mask * 0.42) * (1.0 - smoothstep(180.0, 3200.0, dist));
-        // Wind-advected lacy foam filaments stretched along uWindDir, strictly trailing breaking crests & wakes.
+        // Foam: strictly crest/wake-gated Jacobian + elongated crest ridges + rippling carrier/jet wakes.
         vec2 wperp = vec2(-uWindDir.y, uWindDir.x);
         float along = dot(q, uWindDir), across = dot(q, wperp);
-        float streak = smoothstep(0.38, 0.86, texture2D(uDetail, vec2(along / 42.0, across / 6.5) + uFoamOff).b)
+        float waveGrp = smoothstep(0.32, 0.76, texture2D(uN1, p * 0.00043 + vec2(0.17, 0.41)).r * 0.6 + texture2D(uN2, p * 0.00113 + vec2(0.53, 0.19)).g * 0.4);
+        float crestFoam = max(smoothstep(0.80, 0.38, J) * smoothstep(0.06, 0.68, mix(hgt, vWaveH, 0.5) + 0.28), specCrest * smoothstep(0.22, 0.85, hk)) * (0.20 + 0.90 * waveGrp) * (0.50 + 0.70 * uChop);
+        vec4 ft = texture2D(uDetail, q / 9.0 + uFoamOff);
+        vec4 ft2 = texture2D(uDetail, q / 4.2 + uFoamOff2);
+        float crestRidge = texture2D(uDetail, vec2(along / 18.0, across / 6.5) + uFoamOff2).b;
+        float pattern = ft.b * 0.42 + ft2.b * 0.28 + crestRidge * 0.30;
+        float wakeLace = max(wk.r * 0.85 * smoothstep(0.18, 0.85, pattern * 0.78 + wk.r * 0.45), wk.g * 0.88 * (0.32 + 0.68 * (ft.a * 0.5 + pattern * 0.5)));
+        float mask = clamp(max(crestFoam * 1.15, wakeLace), 0.0, 1.0);
+        float foam = smoothstep(0.14, 0.48, mask) * smoothstep(0.64 - mask * 0.50, 1.02 - mask * 0.50, pattern * 0.96 + mask * 0.42) * (1.0 - smoothstep(180.0, 3200.0, dist));
+        // Wind-advected lacy foam filaments stretched along uWindDir, strictly trailing breaking crests & wakes.
+        float streak = smoothstep(0.36, 0.84, texture2D(uDetail, vec2(along / 42.0, across / 6.5) + uFoamOff).b)
           * smoothstep(0.30, 0.80, texture2D(uDetail, vec2(along / 120.0, across / 20.0) + uFoamOff2).a);
         float langmuir = streak * (0.42 + 0.58 * uChop) * (1.0 - smoothstep(240.0, 3800.0, dist)) * smoothstep(0.14, 0.52, crestFoam * 1.35 + wk.g) * (0.25 + 0.75 * waveGrp);
         foam = clamp(max(max(foam, langmuir * 0.95), wakeLace * 0.85), 0.0, 1.0);
