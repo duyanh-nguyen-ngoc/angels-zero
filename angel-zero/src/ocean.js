@@ -548,8 +548,8 @@ export function createOcean(THREE, env) {
         float cMask = smoothstep(0.26, 0.74, cRaw);
         float cShad = mix(1.0, mix(0.38, 1.0, cMask), uCloudShadowK * (1.0 - smoothstep(18000.0, 44000.0, dist)));
         float face = clamp(1.0 - N.y, 0.0, 1.0);
-        vec3 deepC = uDeep * (0.95 + 0.85 * NdV + 0.65 * NdL) + vec3(0.010, 0.048, 0.105) * (0.35 + 0.65 * NdL) * (0.35 + 0.65 * face);
-        deepC *= cShad * mix(0.58, 1.0, smoothstep(0.04, 0.24, L.y));
+        vec3 deepC = uDeep * (1.35 + 1.05 * NdV + 0.85 * NdL) + vec3(0.018, 0.082, 0.165) * (0.40 + 0.60 * NdL) * (0.35 + 0.65 * face);
+        deepC *= cShad * mix(0.55, 1.0, smoothstep(0.04, 0.24, L.y));
         vec2 lh = normalize(L.xz + vec2(1e-5));
         float toward = pow(max(dot(-V.xz / max(length(V.xz), 1e-4), lh), 0.0), 2.4);
         float sharpCrest = smoothstep(0.45, 1.35, mix(hgt, vWaveH, 0.45) - (sp0.r - 0.5) * 1.6);

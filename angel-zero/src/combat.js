@@ -14,7 +14,7 @@ import { createAceBFM } from './ace_bfm.js?v=62f3462e';
 import { DIFFICULTY_PRESETS } from './difficulty.js?v=99f3cb09';
 import { SPW } from './loadout.js?v=7ca34302';
 import { missionConfig } from './missions.js?v=8eb9faf7';
-import { createCombatNaval } from './combat_naval.js?v=c42c50ce';
+import { createCombatNaval } from './combat_naval.js?v=7a958b39';
 import { disposeObject3D } from './mem.js?v=7e7000b7';
 import { steerUrbanAvoidance, urbanSteerOut, citySphereOut, citySegmentBlocked } from './urban_ai.js?v=c0803c21';
 import { gorgeCentreX, gorgeSlope, gorgeHeading, gorgeDist, GORGE_GATE_Z, GORGE_GATE_N, GORGE_FLOOR_Y, GORGE_RIM_Y, GORGE_CRATER_Z, GORGE_CRATER_R, GORGE_CRATER_WALL_Y, GORGE_FORT, GORGE_ARC_M, GORGE_SPAWN_Z, GORGE_Z0, GORGE_RAMP_W, CEIL_M, GORGE_SC_X, GORGE_SC_ZA, GORGE_SC_ZB, GORGE_SC_HALF_W, GORGE_SC_ARCH_Z, GORGE_SC_ARCH_Y0, GORGE_SC_ARCH_W, GORGE_SC_SKIP, GORGE_SC_SAVE_M } from './maps.js?v=488d6c94';
@@ -4960,28 +4960,23 @@ const lockList = [];
   }
   // Async GLB swap: env.loadCarrier() fetches + precompiles the scene; everything
   // below (measurement, orientation, light placement) runs once, never per frame.
+  let carrierLoadInFlight = null;
   async function loadCarrier(url) {
     const a = C.ally;
-    if (!a || !env.loadCarrier) return false;              // keep carrierReady pending until init() builds the ally
+    if (!a || !env.loadCarrier) return false;
     if (a.glb) { if (resolveCarrierReady) resolveCarrierReady(true); return true; }
+    if (carrierLoadInFlight) return carrierLoadInFlight;
+    let root = null;
+    carrierLoadInFlight = (async () => {
     try {
-      const glb = await env.loadCarrier(url);
-      const old = a.g;
-      const oldPos = a.pos.clone(), oldRotY = a.g.rotation.y;
-      // (a) Mount the GLB under the persistent root immediately, before any measurement.
-      const root = new THREE.Group();
-      root.name = 'CVN-ALLY-ROOT';
-      a.root = root;
-      glb.position.set(0, 0, 0);
-      root.add(glb); scene.add(root);
+      const glb = await env.loadCarrier(url), old = a.g, oldPos = a.pos.clone(), oldRotY = a.g.rotation.y;
+      root = new THREE.Group(); root.name = 'CVN-ALLY-ROOT'; a.root = root;
+      glb.position.set(0, 0, 0); root.add(glb); scene.add(root);
       console.assert(glb.parent === root && root === a.root, 'carrier GLB must be mounted under allyRoot');
       // One-time bounding/culling setup; stepAlly owns runtime visibility.
       glb.traverse(o => {
         if (!o.isMesh) return;
-        if (o.geometry) {
-          if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
-          if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
-        }
+        if (o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); }
         o.frustumCulled = true; o.visible = true;
       });
       glb.scale.setScalar(CARRIER_SCALE);
@@ -5090,10 +5085,13 @@ const lockList = [];
       if (resolveCarrierReady) resolveCarrierReady(true);
       return true;
     } catch (e) {
+      if (root) { scene.remove(root); if (a.root === root) a.root = a.g; }
       console.warn('[ANGELS_ZERO] carrier GLB missing — procedural fallback', e && e.message);
       if (resolveCarrierReady) resolveCarrierReady(false);
       return false;
-    }
+    } finally { carrierLoadInFlight = null; }
+    })();
+    return carrierLoadInFlight;
   }
   // Two local-space hitboxes. No volume above the deck except the island, so the
   // landing lane over the angled deck and centreline stays clear.
