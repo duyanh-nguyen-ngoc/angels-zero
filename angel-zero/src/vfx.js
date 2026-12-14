@@ -1788,12 +1788,9 @@ export function createVFX(THREE, env) {
   const runway = env.runway || null;
   const cr = rng(31337);
   const ARENA = { x: 0, z: -3000, r: 12500 };
-  // Deck slab: two-tier cumulus 3,200-13,700 ft normally (flat ~975 m condensation
-  // base, towering turrets to ~4,175 m); in DAYLIGHT // CLOUD SEA it drops to the
-  // 2,200-9,700 ft band and opens soft sky windows over the arena. syncCamera()
-  // shrinks the deck sphere to 160 m at/above the base so the cloud sea stays
-  // visible from above (depth test), behind the jet and ahead of ocean/terrain.
-  const DECK_HI = [3000 * FT, 7800 * FT], DECK_SEA = [2000 * FT, 6200 * FT];
+  // Deck slab: two-tier cumulus 5,800-14,000 ft normally (cleanly above terrain peaks);
+  // in DAYLIGHT // CLOUD SEA it sits at 4,500-11,300 ft with soft sky windows over the arena.
+  const DECK_HI = [5800 * FT, 8200 * FT], DECK_SEA = [4500 * FT, 6800 * FT];
   let deckBase = DECK_HI[0], deckThick = DECK_HI[1];
   const DECK_SCALE = 9000;
   // Sea mode: the deck fills the whole band, with feathered sky windows (list set below).

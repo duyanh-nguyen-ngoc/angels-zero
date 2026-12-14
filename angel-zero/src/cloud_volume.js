@@ -267,8 +267,8 @@ export function buildCloudDeckFragmentGLSL(opts = {}) {
         const float GROW = 1.008;
         float stepL = len * (GROW - 1.0) / (pow(GROW, float(steps)) - 1.0);
         gLod = 0.0;
-        float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)) + uFrame * 0.618034));
-        float t = t0 + stepL * jit;
+        float jit = volSample(vec3(rd.xz * 3.5 / (abs(rd.y) + 0.35) + vec2(0.13, 0.71), 0.37)).b;
+        float t = t0 + min(stepL, 110.0) * (jit * 0.45);
         float T = 1.0, tHit = -1.0;
         vec3 col = vec3(0.0);
         float cosT = dot(rd, uSun);
@@ -307,14 +307,14 @@ export function buildCloudDeckFragmentGLSL(opts = {}) {
             vec3 shadowTint = mix(uBelly * vec3(0.45, 0.62, 1.05), vec3(0.52, 0.66, 0.90), 0.30);
             vec3 amb = mix(shadowTint, uTop * vec3(0.72, 0.80, 0.94), clamp(h * 0.58 + 0.42 * openSky, 0.0, 1.0));
             vec3 S = amb * (0.28 + 0.36 * openSky) + uSunCol * ms * (0.18 + phase * 1.65) * shoulder * 1.38 + vec3(0.75, 0.8, 1.0) * uFlash * 0.6;
-            float inStep = min(stepL * 0.55, 130.0);
+            float inStep = min(stepL * 0.65, 115.0);
             float a = 1.0 - exp(-d * 0.017 * inStep);
             col += T * a * S;
             T *= 1.0 - a;
             if (T < 0.02) break;
             t += inStep;
           } else {
-            t += stepL * 1.45;
+            t += stepL * 1.20;
           }
           stepL *= GROW;
         }
