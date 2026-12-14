@@ -271,8 +271,8 @@ export function createInputExt(THREE, env) {
   }
 
   function toggleGyro() {
-    if (!gyroOn && typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-      DeviceOrientationEvent.requestPermission().then(res => {
+    if (!gyroOn && typeof DeviceOrientationEvent !== 'undefined' && typeof (/** @type {any} */ (DeviceOrientationEvent)).requestPermission === 'function') {
+      (/** @type {any} */ (DeviceOrientationEvent)).requestPermission().then((/** @type {any} */ res) => {
         if (res === 'granted') { gyroOn = true; gyroBaseBeta = null; gyroBaseGamma = null; try { localStorage.setItem(GYRO_KEY, '1'); } catch (_) {} syncSysLabels(); toast('GYRO STEERING ON'); }
         else toast('GYRO PERMISSION DENIED');
       }).catch(() => toast('GYRO UNAVAILABLE'));

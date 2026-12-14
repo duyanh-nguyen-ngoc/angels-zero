@@ -10,7 +10,7 @@ export function createRadioUI(THREE, deps) {
   const crtBox = document.getElementById('crtBox'), activePortrait = document.getElementById('activePortrait');
   const crtTag = document.getElementById('crtTag'), crtSub = document.getElementById('crtSub');
   const crtWave = document.getElementById('crtWave');
-  const crtCtx = crtWave.getContext('2d', { willReadFrequently: true });
+  const crtCtx = (/** @type {HTMLCanvasElement} */ (crtWave)).getContext('2d', { willReadFrequently: true });
   activePortrait.onerror = () => { activePortrait.hidden = true; };
   const PORTRAIT = {
     'AWACS': 'assets/portraits/awacs.webp',
@@ -51,7 +51,7 @@ export function createRadioUI(THREE, deps) {
     setTimeout(() => { if (crtBox.classList.contains('flash')) { crtBox.classList.remove('flash'); crtBox.classList.add('talk'); } }, 90);
     const key = CH_PORTRAIT[ch], entry = key && PORTRAIT[key] ? portraitImg[key] : null;
     if (entry && !entry.failed) {
-      activePortrait.hidden = false; activePortrait.src = PORTRAIT[key];
+      activePortrait.hidden = false; (/** @type {HTMLImageElement} */ (activePortrait)).src = PORTRAIT[key];
       void activePortrait.offsetWidth;
       activePortrait.classList.remove('crt-on'); activePortrait.classList.add('crt-on');
     } else activePortrait.hidden = true;

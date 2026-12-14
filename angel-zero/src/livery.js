@@ -176,7 +176,7 @@ export function createLivery(THREE, model, LIVERIES, wingMeshes = []) {
     // Debug: painted mesh / material counts and the share of trim-masked vertices.
     stats() {
       let n = 0, t = 0;
-      for (const o of meshes) { const m = o.geometry.userData.trimMask; n += m.length; for (let i = 0; i < m.length; i++) t += m[i] > 0.5; }
+      for (const o of meshes) { const m = o.geometry.userData.trimMask; n += m.length; for (let i = 0; i < m.length; i++) t += m[i] > 0.5 ? 1 : 0; }
       return { meshes: meshes.length, materials: bodyMats.size, verts: n, trimShare: +(t / Math.max(1, n)).toFixed(3), decals: decals.length, current };
     }
   };

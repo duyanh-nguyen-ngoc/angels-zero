@@ -9,7 +9,7 @@ export function createSocialUI(deps) {
     isSyncEnabled, setSyncEnabled, syncNow, getSyncId, setSyncId, setRefreshCallback, DEBUG,
   } = deps;
 
-  const dbCallsign = document.getElementById('dbCallsign');
+  const dbCallsign = /** @type {HTMLInputElement} */ (document.getElementById('dbCallsign'));
   const dbSocialMsg = document.getElementById('dbSocialMsg');
   const lbOverlay = document.getElementById('lbOverlay');
   let sharedReplay = null;
@@ -149,10 +149,12 @@ export function createSocialUI(deps) {
     el.addEventListener('keyup', e => e.stopPropagation());
   }
   document.getElementById('psSyncId').textContent = 'SYNC ID: ' + getSyncId();
-  document.getElementById('psSyncEnabled').checked = isSyncEnabled();
-  document.getElementById('psSyncEnabled').addEventListener('change', e => {
-    setSyncEnabled(e.target.checked);
-    psFlash(e.target.checked ? 'AUTO SYNC ON' : 'AUTO SYNC OFF');
+  const psSyncEnabled = /** @type {HTMLInputElement} */ (document.getElementById('psSyncEnabled'));
+  psSyncEnabled.checked = isSyncEnabled();
+  psSyncEnabled.addEventListener('change', e => {
+    const on = (/** @type {HTMLInputElement} */ (e.target)).checked;
+    setSyncEnabled(on);
+    psFlash(on ? 'AUTO SYNC ON' : 'AUTO SYNC OFF');
   });
   document.getElementById('psCopyCode').addEventListener('click', async e => {
     e.stopPropagation();
@@ -162,7 +164,7 @@ export function createSocialUI(deps) {
   });
   document.getElementById('psRestoreCode').addEventListener('click', async e => {
     e.stopPropagation();
-    const res = await importPilotCode(document.getElementById('psCodeInput').value);
+    const res = await importPilotCode((/** @type {HTMLInputElement} */ (document.getElementById('psCodeInput'))).value);
     psFlash(res.ok ? 'RESTORED ' + res.keys + ' KEYS' : 'FAILED: ' + (res.reason || 'invalid'));
   });
   document.getElementById('psExportJson').addEventListener('click', e => {

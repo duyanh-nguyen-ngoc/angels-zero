@@ -165,7 +165,7 @@ export function createBlastFX(THREE, env) {
     constructor(max, frag, { blending = THREE.NormalBlending, order = 8, uniforms = {}, fog = true } = {}) {
       this.max = max; this.next = 0; this.live = 0;
       this.it = Array.from({ length: max }, () => ({ on: false, t: 0, life: 1, delay: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0,
-        s0: 1, s1: 1, rot: 0, spin: 0, v: 0, drag: 0, grav: 0, rise: 0, kind: 0, a: 1, r: 1, g: 1, b: 1, seed: 0 }));
+        cr: 0, cg: 0, cb: 0, ca: 0, s0: 1, s1: 1, rot: 0, spin: 0, v: 0, drag: 0, grav: 0, rise: 0, kind: 0, a: 1, r: 1, g: 1, b: 1, seed: 0 }));
       const q = new THREE.PlaneGeometry(1, 1);
       const g = new THREE.InstancedBufferGeometry();
       g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv);

@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — coastal archipelago, winding canyon fortress & naval fjord strait.
 //
 // Terrain v2: each theatre is an offline-baked 2048^2 heightfield + splat over a 40 x 40 km
@@ -32,27 +33,28 @@
 // (same Uint16 bilinear + crag + horizon), so crashes, missiles, bombs and props agree with
 // what is on screen (scripts/terrain_parity.mjs checks it).
 
-export { WORLD, RWY, CORE } from './geography.js?v=830fb57f';
+export { WORLD, RWY, CORE } from './geography.js';
 const _FT = 0.3048;
-import { WORLD, RWY, _CORE, createGeography } from './geography.js?v=830fb57f';
+import { WORLD, RWY, CORE as _CORE, createGeography } from './geography.js';
 
+// @ts-ignore - three/addons resolved by the importmap at runtime
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loadTerrainPack, evictTerrainPack, createSampler } from './terrainpack.js?v=9d7402c0';
-import { createClipmap, CM_VERTEX_PARS, CM_VERTEX_BODY, TERRAIN_HEIGHT_GLSL } from './clipmap.js?v=93564fa2';
-import { gorgePropSites } from './gorgesites.js?v=609f41e0';
-import { createClutter } from './clutter.js?v=81c58b24';
-import { disposeObject3D } from './mem.js?v=a75767d2';
-import { createArchipelagoTheatre } from './theatres/archipelago.js?v=00dd164b';
-import { createGorgeTheatre } from './theatres/gorge.js?v=592a0818';
-import { createStraitTheatre } from './theatres/strait.js?v=54822bc6';
-import { generateHarborCity } from './harbor_city_gen.js?v=0f3fbae2';
-import { createCityCollider } from './city_collider.js?v=4c6b79a8';
-import { createManhattanTheatre } from './theatres/manhattan.js?v=c25d9cb5';
-import { gorgeCentreX, _gorgeSlope, _gorgeHeading, gorgeDist, GORGE_FLOOR_Y, GORGE_RIM_Y, GORGE_CRATER_R,
-  _GORGE_CRATER_WALL_Y, GORGE_CRATER_Z, _GORGE_GATE_Z, _GORGE_GATE_N, GORGE_FORT, _CEIL_M,
-  GORGE_BBOX, _GORGE_HALF_W, _GORGE_RAMP_W, SEA_FLOOR_Y, RUNWAY_BBOX,
-  _GORGE_SC_X, _GORGE_SC_ZA, _GORGE_SC_ZB, _GORGE_SC_HALF_W, _GORGE_SC_RAMP_W, _GORGE_SC_FLOOR_Y,
-  _GORGE_SC_ARCH_Z, _GORGE_SC_ARCH_Y0, _GORGE_SC_ARCH_Y1, _GORGE_SC_ARCH_W, _GORGE_SC_ARCH_D } from './maps.js?v=488d6c94';
+import { loadTerrainPack, evictTerrainPack, createSampler } from './terrainpack.js';
+import { createClipmap, CM_VERTEX_PARS, CM_VERTEX_BODY, TERRAIN_HEIGHT_GLSL } from './clipmap.js';
+import { gorgePropSites } from './gorgesites.js';
+import { createClutter } from './clutter.js';
+import { disposeObject3D } from './mem.js';
+import { createArchipelagoTheatre } from './theatres/archipelago.js';
+import { createGorgeTheatre } from './theatres/gorge.js';
+import { createStraitTheatre } from './theatres/strait.js';
+import { generateHarborCity } from './harbor_city_gen.js';
+import { createCityCollider } from './city_collider.js';
+import { createManhattanTheatre } from './theatres/manhattan.js';
+import { gorgeCentreX, gorgeSlope as _gorgeSlope, gorgeHeading as _gorgeHeading, gorgeDist, GORGE_FLOOR_Y, GORGE_RIM_Y, GORGE_CRATER_R,
+  GORGE_CRATER_WALL_Y as _GORGE_CRATER_WALL_Y, GORGE_CRATER_Z, GORGE_GATE_Z as _GORGE_GATE_Z, GORGE_GATE_N as _GORGE_GATE_N, GORGE_FORT, CEIL_M as _CEIL_M,
+  GORGE_BBOX, GORGE_HALF_W as _GORGE_HALF_W, GORGE_RAMP_W as _GORGE_RAMP_W, SEA_FLOOR_Y, RUNWAY_BBOX,
+  GORGE_SC_X as _GORGE_SC_X, GORGE_SC_ZA as _GORGE_SC_ZA, GORGE_SC_ZB as _GORGE_SC_ZB, GORGE_SC_HALF_W as _GORGE_SC_HALF_W, GORGE_SC_RAMP_W as _GORGE_SC_RAMP_W, GORGE_SC_FLOOR_Y as _GORGE_SC_FLOOR_Y,
+  GORGE_SC_ARCH_Z as _GORGE_SC_ARCH_Z, GORGE_SC_ARCH_Y0 as _GORGE_SC_ARCH_Y0, GORGE_SC_ARCH_Y1 as _GORGE_SC_ARCH_Y1, GORGE_SC_ARCH_W as _GORGE_SC_ARCH_W, GORGE_SC_ARCH_D as _GORGE_SC_ARCH_D } from './maps.js';
 
 export function createWorld(THREE, env) {
   const { scene, createNoise2D, fbm } = env;
@@ -837,7 +839,7 @@ export function createWorld(THREE, env) {
     x.fillStyle = '#ebebe4';
     x.fillRect(2 * sx, 0, 0.95 * sx, 4096); x.fillRect(256 - 2.95 * sx, 0, 0.95 * sx, 4096);   // edge stripes
     for (let zz = 155; zz < RL - 155; zz += 60) x.fillRect(128 - 0.48 * sx, zz * sz, 0.96 * sx, 32 * sz);   // centreline dashes
-    for (const [z0, flip] of [[68, false], [RL - 68, true]]) {
+    for (const [z0, flip] of /** @type {Array<[number, boolean]>} */ ([[68, false], [RL - 68, true]])) {
       const dir = flip ? -1 : 1;
       for (let k = 0; k < 8; k++) {                                        // threshold piano keys
         const kx = 5.5 * sx + k * 4.7 * sx + (k >= 4 ? 6.2 * sx : 0);
@@ -1434,7 +1436,8 @@ export function createWorld(THREE, env) {
     const inRect = (x, z, r, pad = 0) => x > r.x - pad && x < r.y + pad && z > r.z - pad && z < r.w + pad;
     const AFB = FARM_U.uAfb.value, TOWN = FARM_U.uTown.value;
     const bSeg = bridgeInfo.map(b => [b.a.x, b.a.z, b.b.x, b.b.z]);
-    const segD = (x, z, [ax, az, bx, bz]) => {
+    /** @param {number} x @param {number} z @param {number[]} s */
+    const segD = (x, z, s) => { const [ax, az, bx, bz] = /** @type {[number, number, number, number]} */ (s);
       const dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1);
       return Math.hypot(x - ax - dx * t, z - az - dz * t);
     };

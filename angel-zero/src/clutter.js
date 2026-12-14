@@ -221,6 +221,7 @@ export function createClutter(THREE, env) {
   }
 
   // Flat-site finder: best-scoring grid cells (low relief over radius r) with spacing.
+  /** @param {any} S @param {any} mode @param {{ n: any, spacing: any, r: any, hMin: any, hMax: any, maxRelief: any, ok: any, grid?: any, prefer?: any }} _opts */
   function findSites(S, mode, { n, spacing, r, hMin, hMax, maxRelief, ok, grid = 500, prefer }) {
     const c = S.pack.meta.core, x0 = c.cx - c.size / 2 + 2000, z0 = c.cz - c.size / 2 + 2000, span = c.size - 4000;
     const cand = [];

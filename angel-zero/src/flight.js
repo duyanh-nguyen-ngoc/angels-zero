@@ -56,8 +56,8 @@ function updatePhysics(dt) {
         E.iceCautionT = performance.now();
         combat.iceBannerT = E.iceCautionT;
         audio.masterCaution();
-        if (performance.now() / 1000 - (window.__iceRadioT || -1e9) > 30) {
-          window.__iceRadioT = performance.now() / 1000;
+        if (performance.now() / 1000 - (/** @type {any} */ (window).__iceRadioT || -1e9) > 30) {
+          /** @type {any} */ (window).__iceRadioT = performance.now() / 1000;
           rq.say({ id: 'ICE_WARN', text: "ANGEL, YOU'RE ICING UP — GET OUT OF THE SOUP OR LIGHT THE BURNERS", pri: 3, cat: 'MISSILE', ch: 'AWACS', duration: 4 }, { bypass: true });
         }
       }
