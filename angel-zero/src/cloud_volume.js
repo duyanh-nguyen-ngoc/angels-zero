@@ -195,9 +195,7 @@ export function buildCloudDeckFragmentGLSL(opts = {}) {
       float cellOf(vec4 a) { return dot(a.gba, vec3(0.64, 0.265, 0.095)) - 0.485; }
       vec3 advect(vec3 p, float h) {
         vec2 wdir = length(uWind.xz) > 0.001 ? normalize(uWind.xz) : vec2(1.0, 0.0);
-        p.xz += wdir * (h * h * uShear * 320.0);
-        p.x += sin(p.y * 0.0016 + uTime * 0.05) * 54.0 * h;
-        p.z += cos(p.x * 0.0009 - uTime * 0.04) * 54.0 * h;
+        p.xz += wdir * (h * h * uShear * 220.0);   // clean altitude shear only (no liquid ripple wobble)
         return p;
       }
       float deckDensity3D(vec3 p) {
@@ -208,15 +206,14 @@ export function buildCloudDeckFragmentGLSL(opts = {}) {
         if (hole <= 0.0) return 0.0;
         vec3 q = advect(p, h);
         vec2 uv0 = (q.xz + uWind.xz) / ${deckScale.toFixed(1)};
-        vec3 sp = vec3(uv0 * 1.5, h * 2.2);
-        vec4 w1 = volSample(sp * 0.11 + vec3(uMorph * 0.02));
-        vec3 pA = sp + (w1.gba - 0.5) * 1.7;
-        vec4 w2 = volSample(pA * 0.23 + vec3(0.37));
-        vec3 pB = pA + (w2.gba - 0.5) * 1.15;
-        vec4 fin = volSample(pB * 0.11);
-        float billow = cellOf(fin);
-        vec4 mac = volSample(vec3(uv0 * 0.8, h * 0.9));
-        float s = 0.55 * mac.r + 0.45 * (billow + 0.5);
+        vec3 sp = vec3(uv0 * 1.4, h * 1.6);
+        vec4 mac = volSample(sp * 0.55 + vec3(uMorph * 0.015, 0.0, 0.0));
+        vec3 pA = sp * 1.35 + (mac.gba - 0.5) * 0.08;
+        vec4 w1 = volSample(pA + vec3(0.37, 0.19, uMorph * 0.02));
+        vec3 pB = sp * 2.8 + (w1.gba - 0.5) * 0.05;
+        vec4 fin = volSample(pB);
+        float billow = 0.62 * cellOf(w1) + 0.38 * cellOf(fin);
+        float s = 0.58 * mac.r + 0.42 * (billow + 0.5);
         float turret = pow(clamp(0.65 * mac.r + 0.35 * fin.g, 0.0, 1.0), 1.65);
         float lift = uThr + 0.28 * h * h - 0.30 * turret * ssf(0.12, 0.88, h);
         float cov = ssf(lift, lift + 0.16, s);
@@ -224,7 +221,7 @@ export function buildCloudDeckFragmentGLSL(opts = {}) {
         float d = cov * ssf(0.0, 0.16, h) * ssf(1.0, 0.78, h);
         if (d > 0.01 && d < 0.45) {
           float fine = volSample(pB * 0.85 + vec3(0.0, 0.0, uTime * 0.004)).a;
-          d -= (0.5 - fine) * 0.5 * uErosion * (1.0 - 0.25 * h);
+          d -= (0.5 - fine) * 0.24 * uErosion * (1.0 - 0.25 * h);
         }
         for (int i = 0; i < ${carveN}; i++) {
           if (uCarveMeta[i].x > 0.01) {
@@ -280,12 +277,13 @@ export function buildCloudDeckFragmentGLSL(opts = {}) {
               tau += deckDensity3D(p + sunL * 1150.0) * 650.0;
               gLod = lodV;
             }
+            tau *= 0.0065;   // physical optical depth 0..7 (raw march taps sum to ~1140)
             float ms = (0.406 + 0.103 * cosT) * exp(-0.32 * tau) + (0.221 + 0.02 * cosT) * exp(-0.094 * tau) + 0.068 * exp(-0.034 * tau);
             float openSky = exp(-deckDensity3D(p + vec3(0.0, 620.0, 0.0)) * 1.6);
-            float shoulder = clamp(1.18 - tau * 0.012, 0.35, 1.18);
+            float shoulder = clamp(1.12 - tau * 0.06, 0.45, 1.12);
             float h = clamp((p.y - y0) / (y1 - y0), 0.0, 1.0);
             vec3 amb = mix(uBelly * vec3(0.72, 0.78, 0.92), uTop * 1.06, smoothstep(0.06, 0.84, h));
-            vec3 S = amb * (0.36 + 0.34 * openSky) + uSunCol * ms * phase * shoulder * 3.4 + vec3(0.75, 0.8, 1.0) * uFlash * 0.6;
+            vec3 S = amb * (0.48 + 0.32 * openSky) + uSunCol * ms * (0.55 + phase * 1.35) * shoulder * 1.45 + vec3(0.75, 0.8, 1.0) * uFlash * 0.6;
             float a = 1.0 - exp(-d * 0.0048 * stepL);
             col += T * a * S;
             T *= 1.0 - a;
