@@ -4,6 +4,12 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.5.17', title: 'F-22A RAM SHEEN, HUD OPTICS ZOOM, CHASE ROLL-LAG & REAR-ASPECT AUDIO', bullets: [
+    'Calibrated F-22A exterior Have-Glass-V RAM metallic charcoal PBR finish across Body and Tail materials without altering canopy glass, stores, or F-15C liveries (src/f22_ram_material.js).',
+    'Added smooth F-22A cockpit HUD optics zoom (I / = toggle, 74 -> 50 deg with +4 deg HUD centering), adaptive day/night emerald combiner glass (src/cockpit_optics.js, src/cockpit_f22.js), and clean combiner clipping with zero overlapping labels (src/hud.js).',
+    'Decoupled 3rd-person chase-camera axial roll lag (0.32s half-life) and gated partial horizon stabilization (0.55) from tight pitch/yaw tracking via swing-twist decomposition (src/chase_cam.js).',
+    'Added rear-aspect 3rd-person chase engine audio directivity (1800 -> 10500 Hz exhaust low-pass, >= 8 dB high-shelf contrast, and forward intake whine balance in src/audio_directivity.js, src/audio.js).'
+  ] },
   { version: 'v1.5.16', title: 'MODULAR COMBAT ARCHITECTURE, COLLISION HARDENING & CALIBRATED OCEAN SPEED', bullets: [
     'Decomposed core combat and UI subsystems into focused typed modules (src/combat_scoring.js, src/combat_rwr.js, src/combat_guns.js, src/combat_missiles.js, src/combat_sam_aaa.js, src/combat_bandits.js, src/combat_countermeasures.js, src/gfx_quality.js, src/photo_mode.js) with 100% @ts-check coverage (89/89 runtime modules) and 243 unit & 10,000-tick deterministic simulation tests.',
     'Hardened terrain and water collision detection and continuous sweep checks across all theatres (src/collision.js, src/world.js, src/flight.js).',
