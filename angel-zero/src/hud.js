@@ -384,7 +384,7 @@ export function createHUD(THREE, A) {
       ctx.moveTo(x + dir * 10, y);
       ctx.lineTo(x + dir * (10 + (major ? 7 : 3)), y);
       ctx.stroke();
-      if (major && v >= 0 && Math.abs(y - cy) > 15) {
+      if (major && v >= 0 && Math.abs(y - cy) > (compact ? 19 : 16)) {
         ctx.textAlign = side === 'left' ? 'right' : 'left';
         labelText(ctx, String(v), x + dir * 5, y, col, 1);
       }
@@ -1977,82 +1977,6 @@ export function createHUD(THREE, A) {
 
   let spdPrev = null, spdAcc = 0;
 
-  // Curved canopy arcs (first-person combiner). Scalars only; text via labelText.
-  function drawCurvedCanopyArcs(ctx, g, hudCol, kts) {
-    const R = g.boxW * 0.44, cx = g.cx, cy = g.cy, D2Rc = Math.PI / 180;
-    const fuelK = clamp((S.fuel || 0) / 13455, 0, 1);
-    const thrK = clamp((S.throttle || 0) + (S.afterburner || 0) * 0.25, 0, 1.25);
-    // Left FUEL arc: 145deg -> 215deg through the left side (canvas angles).
-    noGlow(ctx);
-    ctx.strokeStyle = 'rgba(104, 247, 204, 0.55)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(cx, cy, R, 145 * D2Rc, 215 * D2Rc); ctx.stroke();
-    ctx.strokeStyle = '#68f7cc'; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.arc(cx, cy, R, 145 * D2Rc, (145 + 70 * fuelK) * D2Rc); ctx.stroke();
-    const topA = 215 * D2Rc, botA = 145 * D2Rc;
-    ctx.strokeStyle = 'rgba(104, 247, 204, 0.35)'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.arc(cx, cy, R * 0.94, 145 * D2Rc, 215 * D2Rc); ctx.stroke();
-    ctx.font = f(13, true); ctx.textBaseline = 'middle';
-    ctx.textAlign = 'center';
-    labelText(ctx, `${Math.round(fuelK * 100)}%`, cx + Math.cos(topA) * R, cy + Math.sin(topA) * R - 12, hudCol, 3);
-    labelText(ctx, 'FUEL', cx + Math.cos(botA) * R, cy + Math.sin(botA) * R + 12, hudCol, 3);
-    ctx.textAlign = 'left'; ctx.font = f(12, true);
-    const lx = cx - R + 14;
-    labelText(ctx, `${Math.round(kts)} KT`, lx, cy - 30, hudCol, 3);
-    labelText(ctx, `A ${((S.alpha || 0) * R2D).toFixed(1)}`, lx, cy - 12, hudCol, 3);
-    labelText(ctx, `M ${(S.mach || 0).toFixed(2)}`, lx, cy + 6, hudCol, 3);
-    labelText(ctx, `G ${(S.gLoad || 1).toFixed(1)}`, lx, cy + 24, hudCol, 3);
-
-    // Right arc: -35deg -> +35deg through the right side.
-    ctx.strokeStyle = 'rgba(104, 247, 204, 0.55)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(cx, cy, R, -35 * D2Rc, 35 * D2Rc); ctx.stroke();
-    ctx.strokeStyle = '#68f7cc'; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.arc(cx, cy, R, -35 * D2Rc, (-35 + 70 * clamp(thrK, 0, 1)) * D2Rc); ctx.stroke();
-    if ((S.afterburner || 0) > 0.2) {
-      ctx.strokeStyle = AMBER; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.arc(cx, cy, R, 18 * D2Rc, 35 * D2Rc); ctx.stroke();
-    }
-    const gearDown = (S.gear || 0) > 0.9, gearMove = (S.gear || 0) > 0.01 && !gearDown;
-    const braking = !!((S.ctl && S.ctl.airbrake > 0.05) || S.wheelBrake || S.brakeLatch);
-    ctx.textAlign = 'right'; ctx.font = f(12, true);
-    const rx = cx + R - 14;
-    labelText(ctx, gearDown ? 'GEAR DOWN' : gearMove ? 'GEAR MOV' : 'GEAR UP', rx, cy - 48, gearDown ? G : gearMove ? AMBER : GD, 3);
-    labelText(ctx, braking ? 'BRAKE' : '', rx, cy - 30, AMBER, 3);
-    const vsiMs = S.velocity ? S.velocity.y : 0;
-    labelText(ctx, `${vsiMs >= 0 ? '+' : ''}${vsiMs.toFixed(1)}m/s`, rx, cy - 12, hudCol, 3);
-    labelText(ctx, `${Math.round(S.position.y)}m`, rx, cy + 6, hudCol, 3);
-    labelText(ctx, `R[${Math.max(0, Math.round(S.radalt || 0))}m]`, rx, cy + 24, hudCol, 3);
-    // Circular THROTTLE dial, bottom-right inside the arc.
-    const tx = cx + R * 0.84, ty = cy + R * 0.57, tr = 22;
-    ctx.strokeStyle = 'rgba(104, 247, 204, 0.45)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(tx, ty, tr, 0, Math.PI * 2); ctx.stroke();
-    ctx.strokeStyle = '#68f7cc'; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.arc(tx, ty, tr, 135 * D2Rc, (135 + 270 * clamp(thrK, 0, 1)) * D2Rc); ctx.stroke();
-    if ((S.afterburner || 0) > 0.2) {
-      ctx.strokeStyle = AMBER;
-      ctx.beginPath(); ctx.arc(tx, ty, tr, 330 * D2Rc, 405 * D2Rc); ctx.stroke();
-    }
-    ctx.font = f(11, true); ctx.textAlign = 'center';
-    labelText(ctx, `${Math.round(clamp(thrK, 0, 1) * 100)}%`, tx, ty, hudCol, 3);
-    labelText(ctx, 'THR', tx, ty + 32, hudCol, 3);
-    if (braking) labelText(ctx, 'AIRBRAKE', tx, ty + 46, AMBER, 3);
-    // Top-right wing/flap wireframe schematic.
-    const wx = g.maxX - 86, wy = g.minY + 58;
-    ctx.strokeStyle = '#68f7cc'; ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(wx, wy - 22); ctx.lineTo(wx, wy + 22);
-    ctx.moveTo(wx, wy - 10); ctx.lineTo(wx + 42, wy + 18);
-    ctx.moveTo(wx - 42, wy + 18); ctx.lineTo(wx, wy - 10);
-    ctx.stroke();
-    const flapDeg = gearDown ? 25 : 0;
-    ctx.strokeStyle = AMBER;
-    ctx.beginPath(); ctx.moveTo(wx + 18, wy + 8); ctx.lineTo(wx + 42, wy + 18 + flapDeg * 0.4); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(wx - 18, wy + 8); ctx.lineTo(wx - 42, wy + 18 + flapDeg * 0.4); ctx.stroke();
-    ctx.textAlign = 'center'; ctx.font = f(11, true);
-    labelText(ctx, `WING ${gearDown ? 'DN' : 'UP'}`, wx, wy + 42, hudCol, 3);
-    labelText(ctx, `FLAP ${flapDeg}`, wx, wy + 56, hudCol, 3);
-    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-  }
-
   function drawCentralHUD(ctx, g, dt, compact) {
     if (spdPrev !== null && dt > 0) spdAcc += (((S.speed - spdPrev) / dt) - spdAcc) * Math.min(1, dt * 2.5);
     spdPrev = S.speed;
@@ -2099,14 +2023,18 @@ export function createHUD(THREE, A) {
     if (!(C.mcfg && C.mcfg.freeFlight)) drawGunFunnel(ctx, hudCol);
 
     if (compact) {
-      drawHeadingStrip(ctx, g.cx, g.minY + 18, g.boxW * 0.56, hudCol, true);
-      drawSlimTape(ctx, { x: g.minX + 68, top: g.minY + 72, bot: g.maxY - 30, value: kts, pxPerUnit: 1.3, step: 10, side: 'left',
-        label: 'SPEED', sub: 'MACH ' + S.mach.toFixed(2), next: kts + spdAcc * 1.94384 * 5, compact: true }, spdCol);
-      drawSlimTape(ctx, { x: g.maxX - 68, top: g.minY + 72, bot: g.maxY - 30, value: altFt, pxPerUnit: 0.13, step: 100, side: 'right',
+      const hdgTop = g.minY + Math.max(22, g.boxH * 0.12);
+      const tapeX = Math.max(54, g.boxW * 0.20);
+      const tapeTop = g.minY + Math.max(44, g.boxH * 0.22);
+      const tapeBot = g.maxY - Math.max(32, g.boxH * 0.18);
+      const tagX = g.minX + Math.max(22, g.boxW * 0.08);
+      drawHeadingStrip(ctx, g.cx, hdgTop, g.boxW * 0.48, hudCol, true);
+      drawSlimTape(ctx, { x: g.minX + tapeX, top: tapeTop, bot: tapeBot, value: kts, pxPerUnit: 1.3, step: 10, side: 'left',
+        label: 'SPEED', sub: 'M ' + S.mach.toFixed(2), next: kts + spdAcc * 1.94384 * 5, compact: true }, spdCol);
+      drawSlimTape(ctx, { x: g.maxX - tapeX, top: tapeTop, bot: tapeBot, value: altFt, pxPerUnit: 0.13, step: 100, side: 'right',
         label: 'ALT', sub: raltFt < 1000 ? raltText : '', subCol: raltCol, compact: true }, altCol);
-      if (S.afterburner > 0.3) drawModeTag(ctx, g.minX + 18, g.minY + 14, 'A/B', AMBER, true);
-      if (!C.dead && !(C.mcfg && C.mcfg.freeFlight) && (C.missiles > 0 || C.ammo > 0)) drawModeTag(ctx, g.minX + 18, g.minY + 35, 'ARM', hudCol, true);
-      drawCurvedCanopyArcs(ctx, g, hudCol, kts);
+      if (S.afterburner > 0.3) drawModeTag(ctx, tagX, tapeTop - 14, 'A/B', AMBER, true);
+      if (!C.dead && !(C.mcfg && C.mcfg.freeFlight) && (C.missiles > 0 || C.ammo > 0)) drawModeTag(ctx, tagX, tapeTop + 6, 'ARM', hudCol, true);
     }
 
     ctx.restore();

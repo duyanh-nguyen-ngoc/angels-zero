@@ -30,6 +30,7 @@
 <link rel="modulepreload" href="./src/clipmap.js?v=a06dbceb" />
 <link rel="modulepreload" href="./src/cloud_moisture.js?v=1ea4564d" />
 <link rel="modulepreload" href="./src/clutter.js?v=7d5b6f1f" />
+<link rel="modulepreload" href="./src/cockpit_optics.js?v=2d1c2427" />
 <link rel="modulepreload" href="./src/combat_naval.js?v=d3e18206" />
 <link rel="modulepreload" href="./src/damagefx.js?v=4bc8fae7" />
 <link rel="modulepreload" href="./src/debug_tuning.js?v=9af58a45" />
@@ -47,7 +48,7 @@
 <link rel="modulepreload" href="./src/gforceShader.js?v=6ff56f10" />
 <link rel="modulepreload" href="./src/gorgesites.js?v=c2391a7e" />
 <link rel="modulepreload" href="./src/headlook.js?v=cec5bacd" />
-<link rel="modulepreload" href="./src/hud.js?v=a31e8ea8" />
+<link rel="modulepreload" href="./src/hud.js?v=2f10212d" />
 <link rel="modulepreload" href="./src/hw_profile.js?v=460b44b9" />
 <link rel="modulepreload" href="./src/input_ext.js?v=6e5693ea" />
 <link rel="modulepreload" href="./src/input_math.js?v=41309f3b" />
@@ -497,11 +498,10 @@ import { createAmbient } from './src/ambient.js?v=f4c6f065';
 import { createStormFX } from './src/stormfx.js?v=db3c8e4b';
 import { createWetDeck } from './src/wetdeck.js?v=c2618b70';
 import { createBlastFX } from './src/blastfx.js?v=f7e88022';
-import { createHUD } from './src/hud.js?v=a31e8ea8';
+import { createHUD } from './src/hud.js?v=2f10212d';
 import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=9f9e6738';
 import { shaped } from './src/input_math.js'; import { createGameState } from './src/state.js?v=9c4db3a9';
-import { createEjection } from './src/eject.js?v=f2d380d3';
-import { createAudio } from './src/audio.js?v=d5ec68a5';
+import { createEjection } from './src/eject.js?v=f2d380d3'; import { createAudio } from './src/audio.js?v=d5ec68a5';
 import { createYouTubeMusic } from './src/ytmusic.js?v=6f3ec414';
 import { createRadio } from './src/radio.js?v=87a947fc';
 import { createProfile, createCampaign, LIVERIES, liveryById, BW_KEY } from './src/profile.js?v=1bc0a230';
@@ -3158,7 +3158,7 @@ addEventListener('keydown', e => {
     if (e.code === 'Digit2' && !e.repeat) { advanceColdStart(1); return; }
     if (e.code === 'Digit3' && !e.repeat) { advanceColdStart(2); return; }
     if (e.code === 'Enter' && !e.repeat) { e.preventDefault(); skipColdStart(); return; }
-  }
+  } else if ((e.code === 'KeyI' || e.code === 'Equal') && !e.repeat && firstPerson && appMode === 'PLAY' && !uiModal && cockpit.toggleOpticsZoom) { cockpit.toggleOpticsZoom(); audio.mfdClick(); return; }
   if (e.code === 'KeyO' && !e.repeat && appMode === 'PLAY' && !uiModal && !e.ctrlKey && !e.altKey && !e.metaKey) {
     if (firstPerson) {
       hudMinimalFP = !hudMinimalFP;
@@ -5066,7 +5066,7 @@ function stubCockpit() {
   return {
     rig: new THREE.Group(), active: false, head: {}, hotas: {}, headLook: null,
     setActive() {}, update() {}, setPower() {}, setMfdPage() {}, flash() {},
-    setFreeLook() {}, setNVG() {}, missionClock: () => '', glassOutlineWorld: () => null,
+    setFreeLook() {}, setNVG() {}, setOpticsZoom() {}, toggleOpticsZoom: () => false, missionClock: () => '', glassOutlineWorld: () => null,
     dispose() {}
   };
 }
@@ -5093,7 +5093,7 @@ async function hotSwapCockpit() {
 function ensureCockpit() {
   if (!cockpitReady) cockpitReady = (async () => {
     const famF22 = AC.cockpitFamily === 'f22' || AC.id === 'F22A';
-    const m = famF22 ? await import('./src/cockpit_f22.js?v=d2345214') : await import('./src/cockpit3d.js?v=d0b39c36');
+    const m = famF22 ? await import('./src/cockpit_f22.js?v=44fd633d') : await import('./src/cockpit3d.js?v=d0b39c36');
     cockpit = famF22 ? m.createCockpitF22(THREE, cockpitOpts) : m.createCockpit3D(THREE, cockpitOpts);
     cockpit.setFreeLook(freeLook.view);
     canopyGlass = createCanopyGlass(THREE, { parent: cockpit.rig, sunDir: SUN_DIR, fogColor: scene.fog.color, distortScene: nvg.distortScene });

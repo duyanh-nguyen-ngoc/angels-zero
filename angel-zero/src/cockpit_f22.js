@@ -19,6 +19,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { createHeadLook } from './headlook.js?v=cec5bacd';
 // @ts-ignore
 import { disposeObject3D } from './mem.js?v=e8174d32';
+import { createCockpitOptics } from './cockpit_optics.js';
 
 const COCKPIT_GLB = 'assets/f22_cockpit.glb?v=ce8a0e8a';
 
@@ -103,6 +104,8 @@ export function createCockpitF22(THREE, env) {
   const hudGlassGeo = new THREE.ExtrudeGeometry(hudShape, {
     depth: 0.004, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.0015, bevelSegments: 2, curveSegments: 16
   });
+  hudGlassGeo.computeBoundingBox();
+  const hudCenterY = hudGlassGeo.boundingBox ? (hudGlassGeo.boundingBox.min.y + hudGlassGeo.boundingBox.max.y) * 0.5 : 0;
   hudGlassGeo.center();
   const hudGlass = add(new THREE.Mesh(hudGlassGeo, matHudGlass), hudG);
   hudGlass.position.set(0, 0.075, 0).applyAxisAngle(new THREE.Vector3(1, 0, 0), HUD_TILT);
@@ -110,7 +113,7 @@ export function createCockpitF22(THREE, env) {
   hudGlass.renderOrder = 5;
   hudGlass.updateMatrix();
 
-  // glassOutline (73 points, rig space) for glassOutlineWorld()
+  // glassOutline (73 points, rig space) for glassOutlineWorld(), inset inside hudGlass bounds
   const glassOutline = [];
   for (let i = 0; i < 73; i++) {
     const u = i / 72;
@@ -124,7 +127,7 @@ export function createCockpitF22(THREE, env) {
     } else {
       const t = (u - 0.7) / 0.3; lx = 0.11; ly = THREE.MathUtils.lerp(0.065, -0.065, t);
     }
-    const v = new THREE.Vector3(lx, ly, 0).applyMatrix4(hudGlass.matrix);
+    const v = new THREE.Vector3(lx * 0.92, (ly - hudCenterY) * 0.90, 0).applyMatrix4(hudGlass.matrix);
     glassOutline.push(v.add(hudG.position));
   }
   const glassOutlineW = glassOutline.map(p => p.clone());
@@ -725,6 +728,9 @@ export function createCockpitF22(THREE, env) {
   const head = { yaw: 0, roll: 0, pitch: 0, look: 0, lookYaw: 0, off: new THREE.Vector3() };
   const MAX_ROLL_LAG = 11 * D2R, _LOOK_PITCH = 14 * D2R, _LOOK_YAW = 12 * D2R;
   const _e = new THREE.Euler(0, 0, 0, 'YXZ'), _q = new THREE.Quaternion(), _offT = new THREE.Vector3(), _lean = new THREE.Vector3();
+  const optics = createCockpitOptics();
+  const _glassOut = { opacity: 0.15, emissiveIntensity: 0.05, envMapIntensity: 1.05, dayK: 1 };
+  const _HUD_DAY_COL = new THREE.Color(0x1f6e47), _HUD_NIGHT_COL = new THREE.Color(0x4ec48e);
   const hotas = { pitch: 0, roll: 0, trig: 0, pickle: 0, thr: 0 };
   let active = false, frame = 0, freeLook = null, glareT = 0, glareK = 0, wasGlitching = false;
 
@@ -737,6 +743,7 @@ export function createCockpitF22(THREE, env) {
   function setActive(on) {
     active = on; rig.visible = on; sunLight.castShadow = false;
     if (!on) {
+      optics.reset();
       glareT = 0; glareK = 0; matShroud.emissiveIntensity = 0;
       wasGlitching = false;
       for (const key in SCREENS) SCREENS[key].mat.color.setScalar(1.4 * power);
@@ -752,6 +759,13 @@ export function createCockpitF22(THREE, env) {
     }
     if (!active) return;
     frame++;
+    optics.step(dt, active);
+    if (Math.abs(camera.fov - optics.fov) > 0.02) { camera.fov = optics.fov; camera.updateProjectionMatrix(); }
+    optics.computeGlass(sunLight ? sunLight.intensity : 1, nvgMode, _glassOut);
+    matHudGlass.opacity = _glassOut.opacity;
+    matHudGlass.emissiveIntensity = _glassOut.emissiveIntensity;
+    matHudGlass.envMapIntensity = _glassOut.envMapIntensity;
+    matHudGlass.color.copy(_HUD_NIGHT_COL).lerp(_HUD_DAY_COL, _glassOut.dayK);
     rig.position.copy(eyeWorld); rig.quaternion.copy(jetQuat); rig.updateMatrixWorld(true);
     const ex = k => Math.min(1, k * dt);
 
@@ -782,7 +796,7 @@ export function createCockpitF22(THREE, env) {
     const fy = freeLook ? freeLook.yaw : 0, fpch = freeLook ? freeLook.pitch : 0, lean = freeLook ? freeLook.lean : 0;
     _lean.set(-0.12 * lean, 0.02 * Math.abs(lean), -0.08 * Math.abs(lean));
     const gf = S.gf, bx = gf ? gf.head.bx : 0, by = gf ? gf.head.by : 0;
-    _e.set(PITCH_BASE + head.look + head.pitch + fpch + (gf ? gf.head.pitch : 0) + by,
+    _e.set(PITCH_BASE + head.look + head.pitch + fpch + optics.pitchBias + (gf ? gf.head.pitch : 0) + by,
       head.lookYaw + head.yaw + fy + bx,
       head.roll);
     _q.setFromEuler(_e);
@@ -831,6 +845,9 @@ export function createCockpitF22(THREE, env) {
 
   return {
     rig, setActive, update, missionClock, setNVG, setFreeLook, setPower, loadCockpit,
+    setOpticsZoom(on) { optics.setZoom(!!on); },
+    toggleOpticsZoom() { return optics.toggle(); },
+    get opticsZoom() { return optics.k; },
     // v1.2.67 hot-swap disposal: cancel any pending GLB mount, then free the
     // whole rig (geometries/materials/textures; canvas bitmaps zeroed).
     dispose() {
