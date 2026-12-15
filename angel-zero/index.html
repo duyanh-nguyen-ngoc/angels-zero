@@ -22,14 +22,16 @@
 <link rel="modulepreload" href="./src/ace_bfm.js?v=705d4a6e" />
 <link rel="modulepreload" href="./src/ambient.js?v=f4c6f065" />
 <link rel="modulepreload" href="./src/atmosphere.js?v=31623852" />
-<link rel="modulepreload" href="./src/audio.js?v=d5ec68a5" />
+<link rel="modulepreload" href="./src/audio.js?v=7a67483d" />
 <link rel="modulepreload" href="./src/blastfx.js?v=f7e88022" />
 <link rel="modulepreload" href="./src/canopy.js?v=de16f9c9" />
 <link rel="modulepreload" href="./src/canopyglass.js?v=e73b0b8a" />
 <link rel="modulepreload" href="./src/carrier_deck.js?v=ab7960b5" />
+<link rel="modulepreload" href="./src/chase_cam.js?v=6862fc94" />
 <link rel="modulepreload" href="./src/clipmap.js?v=a06dbceb" />
 <link rel="modulepreload" href="./src/cloud_moisture.js?v=1ea4564d" />
 <link rel="modulepreload" href="./src/clutter.js?v=7d5b6f1f" />
+<link rel="modulepreload" href="./src/cockpit_optics.js?v=2d1c2427" />
 <link rel="modulepreload" href="./src/combat_naval.js?v=d3e18206" />
 <link rel="modulepreload" href="./src/damagefx.js?v=4bc8fae7" />
 <link rel="modulepreload" href="./src/debug_tuning.js?v=9af58a45" />
@@ -37,6 +39,7 @@
 <link rel="modulepreload" href="./src/drones.js?v=242f3239" />
 <link rel="modulepreload" href="./src/eject.js?v=f2d380d3" />
 <link rel="modulepreload" href="./src/erosion.js?v=41641ef9" />
+<link rel="modulepreload" href="./src/f22_ram_material.js?v=11fdbd55" />
 <link rel="modulepreload" href="./src/flight.js?v=c2405669" />
 <link rel="modulepreload" href="./src/freeflight.js?v=15122841" />
 <link rel="modulepreload" href="./src/freelook.js?v=da67982c" />
@@ -46,7 +49,7 @@
 <link rel="modulepreload" href="./src/gforceShader.js?v=6ff56f10" />
 <link rel="modulepreload" href="./src/gorgesites.js?v=c2391a7e" />
 <link rel="modulepreload" href="./src/headlook.js?v=cec5bacd" />
-<link rel="modulepreload" href="./src/hud.js?v=a31e8ea8" />
+<link rel="modulepreload" href="./src/hud.js?v=2f10212d" />
 <link rel="modulepreload" href="./src/hw_profile.js?v=460b44b9" />
 <link rel="modulepreload" href="./src/input_ext.js?v=6e5693ea" />
 <link rel="modulepreload" href="./src/input_math.js?v=41309f3b" />
@@ -496,16 +499,14 @@ import { createAmbient } from './src/ambient.js?v=f4c6f065';
 import { createStormFX } from './src/stormfx.js?v=db3c8e4b';
 import { createWetDeck } from './src/wetdeck.js?v=c2618b70';
 import { createBlastFX } from './src/blastfx.js?v=f7e88022';
-import { createHUD } from './src/hud.js?v=a31e8ea8';
+import { createHUD } from './src/hud.js?v=2f10212d';
 import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=9f9e6738';
-import { shaped } from './src/input_math.js';
-import { createGameState } from './src/state.js?v=9c4db3a9';
-import { createEjection } from './src/eject.js?v=f2d380d3';
-import { createAudio } from './src/audio.js?v=d5ec68a5';
+import { shaped } from './src/input_math.js'; import { createGameState } from './src/state.js?v=9c4db3a9';
+import { createEjection } from './src/eject.js?v=f2d380d3'; import { createAudio } from './src/audio.js?v=7a67483d';
 import { createYouTubeMusic } from './src/ytmusic.js?v=6f3ec414';
 import { createRadio } from './src/radio.js?v=87a947fc';
 import { createProfile, createCampaign, LIVERIES, liveryById, BW_KEY } from './src/profile.js?v=1bc0a230';
-import { createLivery } from './src/livery.js?v=6e706f85';
+import { createLivery } from './src/livery.js?v=6e706f85'; import { applyF22RamFinish } from './src/f22_ram_material.js?v=11fdbd55'; import { createChaseCam } from './src/chase_cam.js?v=6862fc94';
 import { createGear, GEAR_H, GEAR_PTS, GEAR_UNITS, setGearPoints } from './src/gear.js?v=5385f168';
 import { createAtmosphere, PRESETS } from './src/atmosphere.js?v=31623852';
 import { createCanopyFX } from './src/canopy.js?v=de16f9c9';
@@ -1301,7 +1302,7 @@ function onFlyby({ dist, k, side, vRel = 0 }) {
   if (dist < 75) { combat.nearMissT = performance.now(); radioEvent('ON_NEAR_MISS'); }
   audio.flybyWhoosh(k, firstPerson, vRel || 0);
 }
-const camFrame = new THREE.Quaternion(), _camQ = new THREE.Quaternion(), _camAlign = new THREE.Quaternion(), _camNose = new THREE.Vector3();
+const chaseCam = createChaseCam(THREE), camFrame = chaseCam.frame;
 const prevPlanePos = new THREE.Vector3();
 const CAM_OFFSET = new THREE.Vector3(0, 4.4, 26);
 const LOOK_OFFSET = new THREE.Vector3(0, 1.6, -14);
@@ -1389,7 +1390,7 @@ function resetAircraft() {
   vfx.clearTrails(); if (blast) blast.clear(); hud.resetMaxG();
   jet.visible = true;
   camera.position.copy(CAM_OFFSET).applyQuaternion(state.quaternion).add(state.position);
-  camVelocity.set(0, 0, 0); camFrame.copy(state.quaternion);
+  camVelocity.set(0, 0, 0); chaseCam.reset(state.quaternion);
   prevPlanePos.copy(state.position);
 }
 
@@ -1450,7 +1451,7 @@ function setView(mode) {
   for (const m of cockpitHidden) m.visible = !fp && !nose;
   if (fp) updateCockpitClip(); else disableCockpitClip();
   cockpit.setActive(fp);
-  if (camMode === 'CHASE') { camera.position.copy(CAM_OFFSET).applyQuaternion(state.quaternion).add(state.position); camVelocity.set(0, 0, 0); prevPlanePos.copy(state.position); }
+  if (camMode === 'CHASE') { camera.position.copy(CAM_OFFSET).applyQuaternion(state.quaternion).add(state.position); camVelocity.set(0, 0, 0); prevPlanePos.copy(state.position); chaseCam.reset(state.quaternion); }
 }
 
 /* ---- GPU warm-up: zero-freeze view / NVG toggles ----------------------------
@@ -3158,7 +3159,7 @@ addEventListener('keydown', e => {
     if (e.code === 'Digit2' && !e.repeat) { advanceColdStart(1); return; }
     if (e.code === 'Digit3' && !e.repeat) { advanceColdStart(2); return; }
     if (e.code === 'Enter' && !e.repeat) { e.preventDefault(); skipColdStart(); return; }
-  }
+  } else if ((e.code === 'KeyI' || e.code === 'Equal') && !e.repeat && firstPerson && appMode === 'PLAY' && !uiModal && cockpit.toggleOpticsZoom) { cockpit.toggleOpticsZoom(); audio.mfdClick(); return; }
   if (e.code === 'KeyO' && !e.repeat && appMode === 'PLAY' && !uiModal && !e.ctrlKey && !e.altKey && !e.metaKey) {
     if (firstPerson) {
       hudMinimalFP = !hudMinimalFP;
@@ -3966,17 +3967,10 @@ function updateCameraAndVisuals(dt, now) {
     if (horiz.lengthSq() < 1e-4) horiz.set(0, 0, -1).applyQuaternion(rQuat).setY(0);
     if (horiz.lengthSq() < 1e-6) horiz.copy(lastHorizFwd);
     else { horiz.normalize(); lastHorizFwd.copy(horiz); }
-    // Camera frame: halfway between the nose and the real velocity vector, so high-AoA
-    // pulls show the jet pitched above its flight path, carving with visible inertia.
-    _camNose.set(0, 0, -1).applyQuaternion(rQuat);
-    const noseVert = THREE.MathUtils.smoothstep(Math.abs(_camNose.y), 0.82, 0.98);
-    _camAlign.setFromUnitVectors(_camNose, velDir);
-    _camQ.identity().slerp(_camAlign, 0.55).multiply(rQuat);
-    const ffCam = freeFlight.active;
-    const camOff = ffCam ? FF_CAM_OFFSET : CAM_OFFSET;
-    const lookOff = ffCam ? FF_LOOK_OFFSET : LOOK_OFFSET;
-    camFrame.slerp(_camQ, 1 - Math.exp(-dt * (ffCam ? 7.5 : 9.5)));
-    const cq = camFrame;
+    // Camera frame: halfway between the nose and the real velocity vector, with decoupled roll lag.
+    const noseVert = THREE.MathUtils.smoothstep(Math.abs(_cv.b.set(0, 0, -1).applyQuaternion(rQuat).y), 0.82, 0.98);
+    const ffCam = freeFlight.active, camOff = ffCam ? FF_CAM_OFFSET : CAM_OFFSET, lookOff = ffCam ? FF_LOOK_OFFSET : LOOK_OFFSET;
+    const cq = chaseCam.step(dt, rQuat, velDir, { freeFlight: ffCam });
     // Kulbit / PSM chase: horizon-upright, sitting 3.5 m further back and 1.2 m
     // lower. psmCamK eases back over 0.45 s after the maneuver exits.
     const psmCam = state.psm || psmState.kulbit;
@@ -4022,9 +4016,7 @@ function updateCameraAndVisuals(dt, now) {
       const s = state.afterburner * 0.10;
       camera.position.x += (Math.random() - 0.5) * s; camera.position.y += (Math.random() - 0.5) * s; camera.position.z += (Math.random() - 0.5) * s;
     }
-    camera.up.copy(AX_Y).applyQuaternion(cq).lerp(horiz, dive);
-    if (psmCamK > 0.001) camera.up.lerp(AX_Y, psmCamK * (1 - dive));
-    camera.up.normalize();
+    chaseCam.computeUp(camera.up, rQuat, { dive, psmCamK, horiz });
     camera.lookAt(_cv.des.copy(lookOff).applyQuaternion(cq).add(rPos).lerp(_cv.b.copy(rPos).addScaledVector(velDir, 45), dive));
     // Free look: orbit the chase camera about the jet at the current radius (360 deg / -70..+75 deg).
     chaseBasePos.copy(camera.position);
@@ -4537,7 +4529,7 @@ function updateAudio() {
   ap.canopySealed = coldStart.canopyClosed;
   ap.engSpool = coldStart.engSpool;
   ap.avionicsOn = coldStart.batt;
-  ap.transK = transK; ap.superK = superK; ap.wrK = wrK; ap.wrPhase = wrPhase;
+  ap.transK = transK; ap.superK = superK; ap.wrK = wrK; ap.wrPhase = wrPhase; ap.rearAspect = (_cv.a.copy(camera.position).sub(state.position).lengthSq() > 1e-6 ? _cv.a.normalize().dot(_cv.b.set(0, 0, 1).applyQuaternion(state.quaternion)) : 1);
   audio.update(ap);
   if (DEBUG && engSweepDur > 0) {
     engSweepLogT += 1 / 60;
@@ -4916,7 +4908,7 @@ atmosphere.bind({
   setSunGlare: nvg.setSunGlare,
   setSkyRays: nvg.setSkyRays,
   setCloudColors: (top, belly, sun, k) => { vfx.setCloudColors(top, belly, sun, k); vfx.setVaporTint(_vaporTint.setRGB(1, 1, 1).lerp(top, 0.65)); },
-  setEnv: k => { for (const m of airframeMats) m.envMapIntensity = k; },
+  setEnv: k => { for (const m of airframeMats) m.envMapIntensity = k * (m.userData.envMul || 1); },
   setNavLights: k => { navLevel = k; },
   setNvgGain: k => nvg.setGain(k),
   setShafts: (k, oc) => stormFx.setStrength(k, oc, atmosphere.active && (atmosphere.active.name === 'STORM_OPS' || atmosphere.active.name === 'NIGHT') ? 0xaabdd6 : 0xffd9a8),
@@ -5066,7 +5058,7 @@ function stubCockpit() {
   return {
     rig: new THREE.Group(), active: false, head: {}, hotas: {}, headLook: null,
     setActive() {}, update() {}, setPower() {}, setMfdPage() {}, flash() {},
-    setFreeLook() {}, setNVG() {}, missionClock: () => '', glassOutlineWorld: () => null,
+    setFreeLook() {}, setNVG() {}, setOpticsZoom() {}, toggleOpticsZoom: () => false, missionClock: () => '', glassOutlineWorld: () => null,
     dispose() {}
   };
 }
@@ -5093,7 +5085,7 @@ async function hotSwapCockpit() {
 function ensureCockpit() {
   if (!cockpitReady) cockpitReady = (async () => {
     const famF22 = AC.cockpitFamily === 'f22' || AC.id === 'F22A';
-    const m = famF22 ? await import('./src/cockpit_f22.js?v=d2345214') : await import('./src/cockpit3d.js?v=d0b39c36');
+    const m = famF22 ? await import('./src/cockpit_f22.js?v=44fd633d') : await import('./src/cockpit3d.js?v=d0b39c36');
     cockpit = famF22 ? m.createCockpitF22(THREE, cockpitOpts) : m.createCockpit3D(THREE, cockpitOpts);
     cockpit.setFreeLook(freeLook.view);
     canopyGlass = createCanopyGlass(THREE, { parent: cockpit.rig, sunDir: SUN_DIR, fogColor: scene.fog.color, distortScene: nvg.distortScene });
@@ -5372,7 +5364,7 @@ async function onAirframeGltf(gltf) {
     for (const m of mats) {
       if (!m) continue;
       m.side = THREE.DoubleSide;
-      if (m.isMeshStandardMaterial) { m.envMap = envTex; m.envMapIntensity = atmosphere.current.env; airframeMats.add(m); }
+      if (m.isMeshStandardMaterial) { if (AC.id === 'F22A') applyF22RamFinish(m); m.envMap = envTex; m.envMapIntensity = atmosphere.current.env * (m.userData.envMul || 1); airframeMats.add(m); }
       if (glass) { m.transparent = true; m.opacity = 0.25; m.depthWrite = false; }
       else { m.transparent = false; m.opacity = 1.0; m.depthWrite = true; }
       m.alphaTest = 0;
@@ -5605,7 +5597,7 @@ async function onAirframeGltf(gltf) {
       state.position.set(aim.x - Math.sin(ang) * d, alt || 3000, aim.z + Math.cos(ang) * d);
       state.quaternion.setFromAxisAngle(AX_Y, -ang);
       state.velocity.set(0, 0, -sp).applyQuaternion(state.quaternion);
-      state.speed = sp; camera.position.copy(CAM_OFFSET).applyQuaternion(state.quaternion).add(state.position); prevPlanePos.copy(state.position); camFrame.copy(state.quaternion);
+      state.speed = sp; camera.position.copy(CAM_OFFSET).applyQuaternion(state.quaternion).add(state.position); prevPlanePos.copy(state.position); chaseCam.reset(state.quaternion);
       combatSys.setWeapon('BOMB'); combatSys.designateGround(t);
     }
   }
@@ -6411,7 +6403,7 @@ if (DEBUG) {
     get ab() { return { prev: abPrev, k: state.afterburner, cd: abCD, count: audio.burnerCount }; },
     get trans() { return { k: transK, super: superK, quiet: audio.windQuiet, pulseCD: superCD }; },
     get wr() { return { k: wrK, phase: wrPhase, roll: wrRoll, aoa: wrAoa, bank: state.bank * 57.2958 }; },
-    updateVisuals: (dt, t) => updateCameraAndVisuals(dt, t),
+    updateVisuals: (dt, t) => updateCameraAndVisuals(dt, t), chaseCam,
     tickAudio: () => updateAudio(),
     flashCockpit: kind => cockpit.flash(kind), hotSwapCockpit, disposeCockpit,
     spawnPuff: () => vfx.launchPuff.spawn(state.position, _lpFwd.set(0, 0, -1).applyQuaternion(state.quaternion), state.velocity),
