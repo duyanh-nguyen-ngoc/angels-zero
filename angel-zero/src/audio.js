@@ -11,6 +11,7 @@
 // 12 kHz -> 550 Hz as the pilot approaches G-LOC.
 
 import { MISSIONS as _MISSIONS } from './missions.js';
+import { computeChaseDirectivity, DIRECTIVITY_DEFAULTS } from './audio_directivity.js';
 
 export function createAudio(opts = {}) {
   const isF22 = opts.soundPack ? opts.soundPack === 'f22' : opts.aircraft === 'F22A';
@@ -360,7 +361,7 @@ export function createAudio(opts = {}) {
       const fl1 = osc('sine', 30), fl2 = osc('sine', 51), wob = osc('sine', 0.7), wobAmt = gain(3), flSum = gain(0.28);
       wob.connect(wobAmt); wobAmt.connect(fl1.frequency); wobAmt.connect(fl2.frequency);
       fl1.connect(flSum); fl2.connect(flSum); flSum.connect(am.gain);
-      E.exh.push({ hp, form, drive, g, fl1, fl2, flSum, ckLP });
+      E.exh.push({ hp, form, drive, g, fl1, fl2, flSum, ckLP, chShelf, chLP });
     }
     // AB sizzle: smoothed brown-noise modulation of a soft-saturated white-noise bed.
     // No threshold, no dead zone, no clicks at full burner.
@@ -2226,6 +2227,7 @@ export function createAudio(opts = {}) {
   /* ------------------------------------------------------ F100 spool model */
   // Scalar-only spool integration. AudioParams are the only thing touched per frame;
   // all nodes were built at init. Frequencies are re-sent at <= 30 Hz.
+  const _dirOut = { chLpHz: DIRECTIVITY_DEFAULTS.chLpHz, chShelfDb: DIRECTIVITY_DEFAULTS.chShelfDb, exhaustMul: DIRECTIVITY_DEFAULTS.exhaustMul, abCrackMul: DIRECTIVITY_DEFAULTS.abCrackMul, intakeMul: DIRECTIVITY_DEFAULTS.intakeMul };
   function updateEngine(p, abTarget, live) {
     const E = N.E;
     const now = ctx.currentTime;
@@ -2255,7 +2257,9 @@ export function createAudio(opts = {}) {
     set(E.shearG.gain, 0.12 * Math.pow(Math.min(1, (p.speed || 0) / 400), 2) * (p.cockpit ? 0.42 : 1));
     const ecsOn = p.avionicsOn === false ? 0 : 1;
     set(E.ecsG.gain, (p.cockpit && sealed ? 0.038 : 0.025) * ecsOn + 0.015 * Math.min(1, (p.speed || 0) / 300) * runLive);
-    set(E.crackG.gain, 0.12 * Math.pow(abK, 1.4) * runLive);
+    // P4 rear-aspect chase directivity (external view only; cockpit mix untouched).
+    const chaseDir = p.cockpit ? null : computeChaseDirectivity(p.rearAspect, _dirOut);
+    set(E.crackG.gain, 0.12 * Math.pow(abK, 1.4) * runLive * (chaseDir ? chaseDir.abCrackMul : 1));
     E.sub.lp.frequency && set(E.sub.lp.frequency, 36 + 49 * (0.6 * rpmL + 0.4 * abK), 0.25);
     set(E.sub.bus.gain, (0.12 * rpmL + 0.75 * Math.pow(abK, 1.3)) * runLive, 0.25);
     const bothAlive = (live && aliveL && aliveR) ? 1 : 0;
@@ -2266,17 +2270,21 @@ export function createAudio(opts = {}) {
       set(ex.drive.gain, driveAmt, 0.08);
       set(ex.g.gain, exhGain * (i ? 0.97 : 1) * runLive, 0.12);
       set(ex.flSum.gain, 0.25 + 0.2 * abK, 0.12);
+      if (chaseDir && ex.chLP && ex.chShelf) {
+        set(ex.chLP.frequency, chaseDir.chLpHz, 0.12);
+        set(ex.chShelf.gain, chaseDir.chShelfDb, 0.12);
+      }
       ex.fl1.frequency && set(ex.fl1.frequency, Math.min(12000, flutterHz * (i ? DETUNE : 1)), 0.08);
       ex.fl2.frequency && set(ex.fl2.frequency, Math.min(12000, flutterHz * 1.71 * (i ? DETUNE : 1)), 0.08);
     }
     for (const c of E.choir) c.bus && set(c.bus.gain, choirK * (c.e ? 0.97 : 1) * runLive, 0.12);
     if (N.f15Whine) {
       set(N.f15Whine.playbackRate, 0.72 + 0.68 * rpmL, 0.1);
-      set(N.f15WhineG.gain, runLive ? (p.cockpit ? (sealed ? 0.068 : 0.08) : 0.12) * (0.35 + 0.65 * rpmL) * (1 - 0.35 * abK) : 0, 0.12);
+      set(N.f15WhineG.gain, runLive ? (p.cockpit ? (sealed ? 0.068 : 0.08) : 0.12) * (0.35 + 0.65 * rpmL) * (1 - 0.35 * abK) * (chaseDir ? chaseDir.intakeMul : 1) : 0, 0.12);
     }
     if (N.f15Exh) {
       set(N.f15Exh.playbackRate, 0.78 + 0.55 * rpmL, 0.1);
-      set(N.f15ExhG.gain, runLive ? (p.cockpit ? (sealed ? 0.13 : 0.14) : 0.28) * (0.2 + 0.8 * rpmL * rpmL) : 0, 0.12);
+      set(N.f15ExhG.gain, runLive ? (p.cockpit ? (sealed ? 0.13 : 0.14) : 0.28) * (0.2 + 0.8 * rpmL * rpmL) * (chaseDir ? chaseDir.exhaustMul : 1) : 0, 0.12);
     }
     if (N.f15AbIn) {
       set(N.f15AbIn.playbackRate, 0.92 + 0.2 * abK, 0.1);
@@ -2284,10 +2292,10 @@ export function createAudio(opts = {}) {
     }
     if (N.f15AbOut) {
       set(N.f15AbOut.playbackRate, 0.92 + 0.2 * abK, 0.1);
-      set(N.f15AbOutG.gain, runLive && !p.cockpit ? 0.38 * Math.pow(abK, 1.2) : 0, 0.12);
+      set(N.f15AbOutG.gain, runLive && !p.cockpit ? 0.38 * Math.pow(abK, 1.2) * (chaseDir ? chaseDir.abCrackMul : 1) : 0, 0.12);
     }
-    if (N.f15Efflux) set(N.f15EffluxG.gain, runLive && !p.cockpit ? 0.24 * (0.3 + 0.7 * rpmL) * (0.4 + 0.6 * sm(p.mach || 0, 0.4, 1.2)) : 0, 0.12);
-    if (N.f15Intake) set(N.f15IntakeG.gain, runLive ? (p.cockpit ? 0.14 : 0.10) * (0.25 + 0.75 * rpmL) * (0.4 + 0.6 * sm(p.kts || 0, 80, 450)) : 0, 0.12);
+    if (N.f15Efflux) set(N.f15EffluxG.gain, runLive && !p.cockpit ? 0.24 * (0.3 + 0.7 * rpmL) * (0.4 + 0.6 * sm(p.mach || 0, 0.4, 1.2)) * (chaseDir ? chaseDir.exhaustMul : 1) : 0, 0.12);
+    if (N.f15Intake) set(N.f15IntakeG.gain, runLive ? (p.cockpit ? 0.14 : 0.10) * (0.25 + 0.75 * rpmL) * (0.4 + 0.6 * sm(p.kts || 0, 80, 450)) * (chaseDir ? chaseDir.intakeMul : 1) : 0, 0.12);
     // View crossfade + run-state gate.
     set(E.ckMixG.gain, p.cockpit ? 1 : 0, 0.25);
     set(E.chMixG.gain, p.cockpit ? 0 : 1, 0.25);
