@@ -37,6 +37,7 @@
 <link rel="modulepreload" href="./src/drones.js?v=242f3239" />
 <link rel="modulepreload" href="./src/eject.js?v=f2d380d3" />
 <link rel="modulepreload" href="./src/erosion.js?v=41641ef9" />
+<link rel="modulepreload" href="./src/f22_ram_material.js?v=11fdbd55" />
 <link rel="modulepreload" href="./src/flight.js?v=c2405669" />
 <link rel="modulepreload" href="./src/freeflight.js?v=15122841" />
 <link rel="modulepreload" href="./src/freelook.js?v=da67982c" />
@@ -498,14 +499,13 @@ import { createWetDeck } from './src/wetdeck.js?v=c2618b70';
 import { createBlastFX } from './src/blastfx.js?v=f7e88022';
 import { createHUD } from './src/hud.js?v=a31e8ea8';
 import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=9f9e6738';
-import { shaped } from './src/input_math.js';
-import { createGameState } from './src/state.js?v=9c4db3a9';
+import { shaped } from './src/input_math.js'; import { createGameState } from './src/state.js?v=9c4db3a9';
 import { createEjection } from './src/eject.js?v=f2d380d3';
 import { createAudio } from './src/audio.js?v=d5ec68a5';
 import { createYouTubeMusic } from './src/ytmusic.js?v=6f3ec414';
 import { createRadio } from './src/radio.js?v=87a947fc';
 import { createProfile, createCampaign, LIVERIES, liveryById, BW_KEY } from './src/profile.js?v=1bc0a230';
-import { createLivery } from './src/livery.js?v=6e706f85';
+import { createLivery } from './src/livery.js?v=6e706f85'; import { applyF22RamFinish } from './src/f22_ram_material.js?v=11fdbd55';
 import { createGear, GEAR_H, GEAR_PTS, GEAR_UNITS, setGearPoints } from './src/gear.js?v=5385f168';
 import { createAtmosphere, PRESETS } from './src/atmosphere.js?v=31623852';
 import { createCanopyFX } from './src/canopy.js?v=de16f9c9';
@@ -4916,7 +4916,7 @@ atmosphere.bind({
   setSunGlare: nvg.setSunGlare,
   setSkyRays: nvg.setSkyRays,
   setCloudColors: (top, belly, sun, k) => { vfx.setCloudColors(top, belly, sun, k); vfx.setVaporTint(_vaporTint.setRGB(1, 1, 1).lerp(top, 0.65)); },
-  setEnv: k => { for (const m of airframeMats) m.envMapIntensity = k; },
+  setEnv: k => { for (const m of airframeMats) m.envMapIntensity = k * (m.userData.envMul || 1); },
   setNavLights: k => { navLevel = k; },
   setNvgGain: k => nvg.setGain(k),
   setShafts: (k, oc) => stormFx.setStrength(k, oc, atmosphere.active && (atmosphere.active.name === 'STORM_OPS' || atmosphere.active.name === 'NIGHT') ? 0xaabdd6 : 0xffd9a8),
@@ -5372,7 +5372,7 @@ async function onAirframeGltf(gltf) {
     for (const m of mats) {
       if (!m) continue;
       m.side = THREE.DoubleSide;
-      if (m.isMeshStandardMaterial) { m.envMap = envTex; m.envMapIntensity = atmosphere.current.env; airframeMats.add(m); }
+      if (m.isMeshStandardMaterial) { if (AC.id === 'F22A') applyF22RamFinish(m); m.envMap = envTex; m.envMapIntensity = atmosphere.current.env * (m.userData.envMul || 1); airframeMats.add(m); }
       if (glass) { m.transparent = true; m.opacity = 0.25; m.depthWrite = false; }
       else { m.transparent = false; m.opacity = 1.0; m.depthWrite = true; }
       m.alphaTest = 0;
