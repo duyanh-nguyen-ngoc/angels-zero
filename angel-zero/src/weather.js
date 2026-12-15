@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — randomized dynamic weather.
 // Four states rolled with the time of day on every sortie / restart (or picked
 // with the briefing's [ CYCLE WEATHER ] button):
@@ -86,7 +87,7 @@ export function createWeather(THREE, env) {
   rainMesh.frustumCulled = false; rainMesh.renderOrder = 3;
   scene.add(rainMesh);
   const wind = new THREE.Vector3(), rel = new THREE.Vector3(), base = new THREE.Vector3(), _dir = new THREE.Vector3();
-  let fallOff = 0;                                   // world-space drop drift, kept bounded
+  let _fallOff = 0;                                   // world-space drop drift, kept bounded
 
   // Distant volumetric rain curtains under the storm deck (6 pre-allocated sheets).
   const CURTAINS = [

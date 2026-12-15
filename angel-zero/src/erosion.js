@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — deterministic CPU geological sculpting + hydraulic/thermal erosion
 // for the combat-theatre height grids (ARCHIPELAGO, STRAIT, GORGE).
 //

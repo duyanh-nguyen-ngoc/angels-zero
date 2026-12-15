@@ -1,3 +1,9 @@
+// @ts-check
+/**
+ * YouTube IFrame API globals (injected by the API loader at runtime).
+ * @typedef {Window & { YT?: any, onYouTubeIframeAPIReady?: () => void }} YtWindow
+ */
+/** @type {YtWindow} */ const _win = window;
 // ANGELS ZERO — YouTube / YouTube Music playlist player.
 // Thin wrapper around the IFrame Player API. No Web Audio node is created here:
 // music is a separate <iframe> element, so all jet / radio / VWS SFX stay intact.
@@ -64,12 +70,12 @@ export function createYouTubeMusic(opts = {}) {
         player.loadVideoById(p.id);
       }
       if (wantsPlay) player.playVideo();
-    } catch (e) { info.status = 'YT ERROR'; emit(); }
+    } catch (_e) { info.status = 'YT ERROR'; emit(); }
   }
 
   // ---------------------------------------------------------------- API loading
   function apiReady() {
-    if (!window.YT || !window.YT.Player) { info.status = 'API FAIL'; emit(); return; }
+    if (!_win.YT || !_win.YT.Player) { info.status = 'API FAIL'; emit(); return; }
     const host = document.createElement('div');
     host.id = 'azYtPlayer';
     host.style.cssText = 'position:fixed;left:-2px;top:-2px;width:2px;height:2px;opacity:0.001;pointer-events:none;z-index:-1;';
@@ -78,13 +84,13 @@ export function createYouTubeMusic(opts = {}) {
     if (location.protocol === 'http:' || location.protocol === 'https:') {
       playerVars.origin = location.origin;
     }
-    player = new window.YT.Player(host, {
+    player = new _win.YT.Player(host, {
       width: '2', height: '2',
       playerVars,
       events: {
         onReady: () => {
           info.ready = true; info.status = info.playing ? 'YT PLAY' : 'YT READY';
-          try { player.setShuffle(info.shuffle ? true : false); } catch (e) { /* ignore */ }
+          try { player.setShuffle(info.shuffle ? true : false); } catch (_e) { /* ignore */ }
           applyVolume();
           if (pending) {
             const p = pending;
@@ -97,7 +103,7 @@ export function createYouTubeMusic(opts = {}) {
           emit();
         },
         onStateChange: e => {
-          const YTS = window.YT.PlayerState;
+          const YTS = _win.YT.PlayerState;
           info.playing = e.data === YTS.PLAYING;
           info.status = e.data === YTS.PLAYING ? 'YT PLAY'
             : e.data === YTS.PAUSED ? 'YT PAUSED'
@@ -113,7 +119,7 @@ export function createYouTubeMusic(opts = {}) {
           syncPlaylist();
           emit();
         },
-        onError: e => {
+        onError: _e => {
           if (currentSource && currentSource.kind === 'playlist' && currentSource.fallbackVideo) {
             const fallback = { kind: 'video', id: currentSource.fallbackVideo };
             currentSource.fallbackVideo = '';
@@ -132,7 +138,7 @@ export function createYouTubeMusic(opts = {}) {
             return;
           }
           if (info.auto && player && player.nextVideo) {
-            try { player.nextVideo(); } catch (err) { /* ignore */ }
+            try { player.nextVideo(); } catch (_err) { /* ignore */ }
           }
         }
       }
@@ -140,15 +146,15 @@ export function createYouTubeMusic(opts = {}) {
   }
   function loadApi() {
     if (noBgm || player) return;
-    if (window.YT && window.YT.Player) { apiReady(); return; }
+    if (_win.YT && _win.YT.Player) { apiReady(); return; }
     if (apiLoading) return;
     apiLoading = true;
     const tag = document.createElement('script');
     tag.src = 'https://www.youtube.com/iframe_api';
     const first = document.getElementsByTagName('script')[0];
     (first ? first.parentNode : document.head).insertBefore(tag, first);
-    const prev = window.onYouTubeIframeAPIReady;
-    window.onYouTubeIframeAPIReady = () => { if (prev) prev(); apiLoading = false; apiReady(); };
+    const prev = _win.onYouTubeIframeAPIReady;
+    _win.onYouTubeIframeAPIReady = () => { if (prev) prev(); apiLoading = false; apiReady(); };
   }
 
   // ---------------------------------------------------------------- state / emit
@@ -166,7 +172,7 @@ export function createYouTubeMusic(opts = {}) {
         playlistIds = [];
         trackIndex = -1;
       }
-    } catch (e) { /* ignore */ }
+    } catch (_e) { /* ignore */ }
     info.trackIndex = trackIndex;
     info.trackCount = playlistIds.length;
   }
@@ -188,11 +194,11 @@ export function createYouTubeMusic(opts = {}) {
           try {
             const r = await fetch('https://www.youtube.com/oembed?url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + id) + '&format=json');
             if (r.ok) { const d = await r.json(); if (d && d.title) { titleCache.set(id, d.title); return; } }
-          } catch (e) { /* try fallback */ }
+          } catch (_e) { /* try fallback */ }
           try {
             const r2 = await fetch('https://noembed.com/embed?url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + id));
             if (r2.ok) { const d2 = await r2.json(); if (d2 && d2.title) titleCache.set(id, d2.title); }
-          } catch (e) { /* ignore */ }
+          } catch (_e) { /* ignore */ }
         }));
         if (onUpdate) onUpdate();
       }
@@ -210,16 +216,16 @@ export function createYouTubeMusic(opts = {}) {
   function applyVolume() {
     if (!player || !player.setVolume) return;
     const v = Math.max(0, Math.min(100, Math.round(info.ducked ? volume * 0.6 : volume)));
-    try { player.setVolume(v); } catch (e) { /* ignore */ }
+    try { player.setVolume(v); } catch (_e) { /* ignore */ }
   }
 
   // ---------------------------------------------------------------- controls
   function play() {
     wantsPlay = true;
     if (!player) { loadApi(); info.status = 'YT LOADING'; emit(); return; }
-    try { player.playVideo(); } catch (e) { info.status = 'YT ERROR'; emit(); }
+    try { player.playVideo(); } catch (_e) { info.status = 'YT ERROR'; emit(); }
   }
-  function pause() { wantsPlay = false; if (player) try { player.pauseVideo(); } catch (e) { /* ignore */ } info.playing = false; info.status = 'YT PAUSED'; emit(); }
+  function pause() { wantsPlay = false; if (player) try { player.pauseVideo(); } catch (_e) { /* ignore */ } info.playing = false; info.status = 'YT PAUSED'; emit(); }
   function toggle() { if (info.playing) pause(); else play(); return info.playing; }
   function seekBy(deltaSec) {
     if (!player || !player.seekTo) return;
@@ -228,7 +234,7 @@ export function createYouTubeMusic(opts = {}) {
       const cur = player.getCurrentTime ? player.getCurrentTime() : 0;
       player.seekTo(Math.max(0, cur + deltaSec), true);
       player.playVideo();
-    } catch (e) { /* ignore */ }
+    } catch (_e) { /* ignore */ }
   }
   function playAt(idx) {
     if (!player || !playlistIds.length) return;
@@ -241,7 +247,7 @@ export function createYouTubeMusic(opts = {}) {
     try {
       if (player.playVideoAt) player.playVideoAt(target);
       player.playVideo();
-    } catch (e) { /* ignore */ }
+    } catch (_e) { /* ignore */ }
     emit();
   }
   function playRandom() {
@@ -260,13 +266,13 @@ export function createYouTubeMusic(opts = {}) {
         player.seekTo(Math.floor(Math.random() * dur * 0.85), true);
         player.playVideo();
       }
-    } catch (e) { /* ignore */ }
+    } catch (_e) { /* ignore */ }
   }
   function next() {
     if (!player) return;
     syncPlaylist();
     if (playlistIds.length > 1 && player.nextVideo) {
-      try { player.nextVideo(); } catch (e) { /* ignore */ }
+      try { player.nextVideo(); } catch (_e) { /* ignore */ }
     } else {
       seekBy(180);
     }
@@ -275,12 +281,12 @@ export function createYouTubeMusic(opts = {}) {
     if (!player) return;
     syncPlaylist();
     if (playlistIds.length > 1 && player.previousVideo) {
-      try { player.previousVideo(); } catch (e) { /* ignore */ }
+      try { player.previousVideo(); } catch (_e) { /* ignore */ }
     } else {
       seekBy(-180);
     }
   }
-  function setShuffle(on) { info.shuffle = !!on; if (player && player.setShuffle) try { player.setShuffle(info.shuffle); } catch (e) { /* ignore */ } emit(); }
+  function setShuffle(on) { info.shuffle = !!on; if (player && player.setShuffle) try { player.setShuffle(info.shuffle); } catch (_e) { /* ignore */ } emit(); }
   function setVolume(v) {
     volume = Math.max(0, Math.min(100, Math.round(v)));
     info.volume = volume;
@@ -299,7 +305,7 @@ export function createYouTubeMusic(opts = {}) {
     info.video = p.kind === 'video' ? p.id : '';
     info.title = p.kind === 'video' ? 'YouTube track ' + p.id : 'YouTube playlist';
     info.errors = 0; errorStreak = 0; wantsPlay = true;
-    try { localStorage.setItem(STORE_KEY, str.trim()); } catch (e) { /* ignore */ }
+    try { localStorage.setItem(STORE_KEY, str.trim()); } catch (_e) { /* ignore */ }
     loadApi();
     if (!player || !info.ready) {
       pending = p;
@@ -314,7 +320,7 @@ export function createYouTubeMusic(opts = {}) {
   function resetDefault() { loadInput(DEFAULT_LIST); }
   function restore() {
     let saved = '';
-    try { saved = localStorage.getItem(STORE_KEY) || ''; } catch (e) { /* ignore */ }
+    try { saved = localStorage.getItem(STORE_KEY) || ''; } catch (_e) { /* ignore */ }
     if (saved && !LEGACY_DEAD_IDS.has(saved.trim())) loadInput(saved);
     else resetDefault();
   }

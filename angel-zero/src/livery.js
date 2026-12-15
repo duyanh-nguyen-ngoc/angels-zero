@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — live F-15C livery paint (applyF15Livery / applySquadron).
 // The exterior `body*` materials keep their texture atlas as *detail only*: a
 // shader patch turns the sampled camo atlas into a neutral luminance factor and
@@ -7,7 +8,7 @@
 // `vertexColors` is enabled permanently at init so switching schemes never
 // recompiles a shader; its only new program is the one-time dice decal material.
 // Model axes: nose -Z, up +Y, right +X, metres.
-import { SQUADRON } from './loadout.js?v=7ca34302';
+import { SQUADRON } from './loadout.js';
 
 export function createLivery(THREE, model, LIVERIES, wingMeshes = []) {
   const liveryById = id => LIVERIES.find(l => l.id === id) || LIVERIES[0];
@@ -76,7 +77,7 @@ export function createLivery(THREE, model, LIVERIES, wingMeshes = []) {
       if (!L.length) return 0.5;
       L.sort((a, b) => a - b);
       return Math.max(0.03, L[L.length >> 1]);
-    } catch (e) { return 0.5; }
+    } catch (_e) { return 0.5; }
   }
   for (const mat of bodyMats) {
     const ref = lumRef(mat.map);
@@ -175,7 +176,7 @@ export function createLivery(THREE, model, LIVERIES, wingMeshes = []) {
     // Debug: painted mesh / material counts and the share of trim-masked vertices.
     stats() {
       let n = 0, t = 0;
-      for (const o of meshes) { const m = o.geometry.userData.trimMask; n += m.length; for (let i = 0; i < m.length; i++) t += m[i] > 0.5; }
+      for (const o of meshes) { const m = o.geometry.userData.trimMask; n += m.length; for (let i = 0; i < m.length; i++) t += m[i] > 0.5 ? 1 : 0; }
       return { meshes: meshes.length, materials: bodyMats.size, verts: n, trimShare: +(t / Math.max(1, n)).toFixed(3), decals: decals.length, current };
     }
   };

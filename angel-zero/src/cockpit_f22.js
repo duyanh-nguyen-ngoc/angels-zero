@@ -16,9 +16,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 // @ts-ignore
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 // @ts-ignore
-import { createHeadLook } from './headlook.js?v=e613ab26';
+import { createHeadLook } from './headlook.js?v=cec5bacd';
 // @ts-ignore
-import { disposeObject3D } from './mem.js?v=7e7000b7';
+import { disposeObject3D } from './mem.js?v=e8174d32';
 
 const COCKPIT_GLB = 'assets/f22_cockpit.glb?v=ce8a0e8a';
 
@@ -723,7 +723,7 @@ export function createCockpitF22(THREE, env) {
      5. CAMERA RIG + HOTAS ANIMATION
      ================================================================= */
   const head = { yaw: 0, roll: 0, pitch: 0, look: 0, lookYaw: 0, off: new THREE.Vector3() };
-  const MAX_ROLL_LAG = 11 * D2R, LOOK_PITCH = 14 * D2R, LOOK_YAW = 12 * D2R;
+  const MAX_ROLL_LAG = 11 * D2R, _LOOK_PITCH = 14 * D2R, _LOOK_YAW = 12 * D2R;
   const _e = new THREE.Euler(0, 0, 0, 'YXZ'), _q = new THREE.Quaternion(), _offT = new THREE.Vector3(), _lean = new THREE.Vector3();
   const hotas = { pitch: 0, roll: 0, trig: 0, pickle: 0, thr: 0 };
   let active = false, frame = 0, freeLook = null, glareT = 0, glareK = 0, wasGlitching = false;

@@ -1,11 +1,12 @@
+// @ts-check
 // ANGELS ZERO — wingman bank-to-turn flight (extracted from index.html).
 // Zero per-frame allocations: one reused state object and module scratch.
 export function createWingmenFlight(THREE, env) {
   const { wingmen, state, combat, combatSys, wingphys } = env;
 const WING_LIM = { maxG: 7.5, rollRate: 2.62, vMin: 160, vMax: 330, acc: 9, accAB: 18, dec: 14, minAGL: 120 };
 const WING_LIMP_LIM = { maxG: 2, rollRate: 0.9, vMin: 100, vMax: 150, acc: 4, accAB: 4, dec: 6, minAGL: 150 };
-const FORM_KP = 0.28, FORM_CLOSE_MAX = 60, FORM_BANKMATCH_R = 40;
-const WING_SEP_R = 70, WING_OVERSHOOT_R = 250, WING_FIRE_COS = Math.cos(25 * Math.PI / 180), REJOIN_R = 400;
+const FORM_KP = 0.28, _FORM_CLOSE_MAX = 60, FORM_BANKMATCH_R = 40;
+const WING_SEP_R = 70, WING_OVERSHOOT_R = 250, _WING_FIRE_COS = Math.cos(25 * Math.PI / 180), REJOIN_R = 400;
 const _ws = new THREE.Vector3();                   // wingman formation scratch
 const _wfSlot = new THREE.Vector3(), _wfDes = new THREE.Vector3(), _wfSep = new THREE.Vector3(),
   _wfLead = new THREE.Vector3(), _wfRight = new THREE.Vector3(), _wfUp = new THREE.Vector3(0, 1, 0);

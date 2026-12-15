@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — Terrain v2 nested GPU clipmap.
 //
 // 8 levels of one shared 128 x 128-cell grid (L0 spacing 8 m -> L7 1,024 m, 131 km across).
@@ -14,8 +15,8 @@
 // the exact twin of terrainpack.js createSampler().heightAt (CPU).
 // 8 draw calls; ~200k visible triangles; zero allocations in update().
 
-import { CRAG_AMP } from './geography.js?v=830fb57f';
-import { CRAG_FADE } from './terrainpack.js?v=e92951bc';
+import { CRAG_AMP } from './geography.js';
+import { CRAG_FADE } from './terrainpack.js';
 
 export const CM_LEVELS = 8, CM_M = 128, CM_SPACING0 = 8;
 

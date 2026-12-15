@@ -1,8 +1,14 @@
+// @ts-check
 // ANGELS ZERO — in-game patch notes. Newest first; every release prepends an
 // entry here and bumps the patch version (see CLAUDE.md → Pre-push checklist).
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.5.16', title: 'MODULAR COMBAT ARCHITECTURE, COLLISION HARDENING & CALIBRATED OCEAN SPEED', bullets: [
+    'Decomposed core combat and UI subsystems into focused typed modules (src/combat_scoring.js, src/combat_rwr.js, src/combat_guns.js, src/combat_missiles.js, src/combat_sam_aaa.js, src/combat_bandits.js, src/combat_countermeasures.js, src/gfx_quality.js, src/photo_mode.js) with 100% @ts-check coverage (89/89 runtime modules) and 243 unit & 10,000-tick deterministic simulation tests.',
+    'Hardened terrain and water collision detection and continuous sweep checks across all theatres (src/collision.js, src/world.js, src/flight.js).',
+    'Calibrated ocean swell translation, Stokes drift rates, and storm time-warp parity across vertex, fragment, and CPU sampling in src/ocean.js.'
+  ] },
   { version: 'v1.5.15', title: 'CREST-TRIGGERED BALLISTIC BOW SPRAY, ADVECTED KELVIN WAKE & TRAVELING SEA', bullets: [
     'Replaced the static idling bow-spray billboard with a rising-crest-gated 80-instance GPU ballistic spray and mist pool (src/ocean_bow_spray.js) that erupts on wave impacts, arcs under gravity, drifts aft past the flight deck, and clears cleanly during troughs.',
     'Upgraded src/ocean.js with ship-speed-advected cellular Kelvin wakes, coherent wind-aligned traveling waves, soft two-layer ocean foam (submerged bubble veil plus feathered breaking-crest tips), and natural storm Fresnel sky reflections.',

@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO - automatic cockpit look-into-turn & roll look-up (no Alt required).
 // Zero per-frame allocations; receives THREE from caller so modulepreload stays safe.
 export function createHeadLook(THREE) {

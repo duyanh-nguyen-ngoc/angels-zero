@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — ejection, parachute descent and rescue respawn.
 // The camera leaves the jet, the abandoned F-15 spirals in burning and explodes
 // on impact, the seat fires the pilot clear, an orange/white canopy deploys

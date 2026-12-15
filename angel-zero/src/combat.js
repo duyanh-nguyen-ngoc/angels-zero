@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — dogfight systems.
 // Six-ship bogey squadron (instanced F-15 airframes with an aggressor tint) flying
 // bank-to-turn PATROL / ENGAGE / EVADE_BREAK / BARREL_ROLL / EXTEND_CLIMB AI
@@ -7,17 +8,25 @@
 // with proportional navigation and smoke trails, layered explosions, tumbling
 // burning wrecks that splash, scoring, waves, lock-on and threat warnings.
 
+// @ts-ignore - three/addons resolved by the importmap at runtime
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { sweptClosestSq, createInputBuffer } from './missile_guidance.js';
-import { createDroneSwarm } from './drones.js?v=5887898c';
-import { createAceBFM } from './ace_bfm.js?v=62f3462e';
-import { DIFFICULTY_PRESETS } from './difficulty.js?v=99f3cb09';
-import { SPW } from './loadout.js?v=7ca34302';
-import { missionConfig } from './missions.js?v=8eb9faf7';
-import { createCombatNaval } from './combat_naval.js?v=7a958b39';
-import { disposeObject3D } from './mem.js?v=7e7000b7';
-import { steerUrbanAvoidance, urbanSteerOut, citySphereOut, citySegmentBlocked } from './urban_ai.js?v=c0803c21';
-import { gorgeCentreX, gorgeSlope, gorgeHeading, gorgeDist, GORGE_GATE_Z, GORGE_GATE_N, GORGE_FLOOR_Y, GORGE_RIM_Y, GORGE_CRATER_Z, GORGE_CRATER_R, GORGE_CRATER_WALL_Y, GORGE_FORT, GORGE_ARC_M, GORGE_SPAWN_Z, GORGE_Z0, GORGE_RAMP_W, CEIL_M, GORGE_SC_X, GORGE_SC_ZA, GORGE_SC_ZB, GORGE_SC_HALF_W, GORGE_SC_ARCH_Z, GORGE_SC_ARCH_Y0, GORGE_SC_ARCH_W, GORGE_SC_SKIP, GORGE_SC_SAVE_M } from './maps.js?v=488d6c94';
+import { createDroneSwarm } from './drones.js';
+import { createAceBFM } from './ace_bfm.js';
+import { DIFFICULTY_PRESETS } from './difficulty.js';
+import { SPW } from './loadout.js';
+import { missionConfig } from './missions.js';
+import { createCombatNaval } from './combat_naval.js';
+import { disposeObject3D } from './mem.js';
+import { createCountermeasures } from './combat_countermeasures.js';
+import { createScoring } from './combat_scoring.js';
+import { createRWR } from './combat_rwr.js';
+import { createGuns } from './combat_guns.js';
+import { createCombatDirector } from './combat_missiles.js';
+import { createSamAaa } from './combat_sam_aaa.js';
+import { createBandits } from './combat_bandits.js';
+import { steerUrbanAvoidance, urbanSteerOut, citySphereOut, citySegmentBlocked } from './urban_ai.js';
+import { gorgeCentreX, gorgeSlope, gorgeHeading, gorgeDist, GORGE_GATE_Z, GORGE_GATE_N, GORGE_FLOOR_Y, GORGE_RIM_Y, GORGE_CRATER_Z, GORGE_CRATER_R, GORGE_CRATER_WALL_Y, GORGE_FORT, GORGE_ARC_M, GORGE_SPAWN_Z, GORGE_Z0, GORGE_RAMP_W, CEIL_M, GORGE_SC_X, GORGE_SC_ZA, GORGE_SC_ZB, GORGE_SC_HALF_W, GORGE_SC_ARCH_Z, GORGE_SC_ARCH_Y0, GORGE_SC_SKIP, GORGE_SC_SAVE_M } from './maps.js';
 
 const NM = 1852, FT = 0.3048, G0 = 9.81;
 // Allied CVN model: same 360 m deck as the procedural ship, re-anchored to the GLB.
@@ -36,13 +45,13 @@ export const CAT_BOW = [{ x: -6, z: CAT_Z0, yaw: 0, key: 'bow0' }, { x: 6, z: CA
 export const CAT_WAIST = [{ x: -22, z: CAT_Z0, yaw: -9, key: 'waist0' }];
 export const WING_CAT_DT = [0.6, 1.3];
 // Crippled-bandit damage tells: dark oil ribbons + intermittent hot-orange sparks.
-const DMG_SMOKE_FRAC = 0.5, DMG_TRAIL_N = 8;
+const DMG_SMOKE_FRAC = 0.5, _DMG_TRAIL_N = 8;
 const SPARK_RATE = 6, SPARK_LIFE = 0.35, SPARK_V = 40, SPARK_DUTY = 0.35, SPARK_MAX_R = 3000;
 const CAT_JBD_UP = -55 * Math.PI / 180;
 const CAT_TRAP_X = 22;
-const CARRIER_TRAP_DY = 5.5;                             // ray fallback when a deck hit misses
+const _CARRIER_TRAP_DY = 5.5;                             // ray fallback when a deck hit misses
 // Strike campaign: four jammer bunkers, one-shot-per-sortie, altitude-gated EW field.
-const STRIKE_N = 4, STRIKE_HP_K = 2.2, STRIKE_SPLASH = 110, STRIKE_PTS = 1200, JAM_ALT = 500 * FT, JAM_R = 2800;
+const STRIKE_N = 4, STRIKE_HP_K = 2.2, _STRIKE_SPLASH = 110, STRIKE_PTS = 1200, JAM_ALT = 500 * FT, JAM_R = 2800;
 // Staged naval escalation / trench run / guns-only duel.
 const SHIP_HP = { DDG: 3, CG: 5, CV_FLAG: 10 }, SHIP_SCALE = { DDG: 1, CG: 1.25, CV_FLAG: 1.9 }, SHIP_SAM_CD = 9;
 const AMB_SPAWN_D = 6000, AMB_SPAWN_ALT = 2500, AMB_MAX = 3;
@@ -54,8 +63,8 @@ const FLAG_SALVO_MIN = 18, FLAG_SALVO_MAX = 22, FLAG_TELE_S = 3.0;
 const FLAG_SALVO_N = 6, FLAG_SPREAD_DEG = 14, FLAG_VLS_STAGGER = 0.15;
 const AA_RANGE = 3200, AA_ALT = 3000, AA_CD = 1.4, AA_DMG = 0.015;
 const CANYON_SAM_MAX = 24, CEIL_ARM_DELAY = 8.0, CEIL_HYST_M = 10;
-const CEIL_WARN_S = 3.5, CEIL_SALVO_MIN = 4, CEIL_SALVO_MAX = 6, CEIL_SALVO_CD = 1.8, CEIL_STAGGER = 0.12;
-const CEIL_SAM_MIN_D = 250, CEIL_MASK_M = CEIL_M - 30;
+const CEIL_WARN_S = 3.5, _CEIL_SALVO_MIN = 4, _CEIL_SALVO_MAX = 6, _CEIL_SALVO_CD = 1.8, CEIL_STAGGER = 0.12;
+const _CEIL_SAM_MIN_D = 250, _CEIL_MASK_M = CEIL_M - 30;
 const CANYON_GATE_N = GORGE_GATE_N;
 const CLIMB_WALL_T = 10, CLIMB_SALVO_MIN = 4, CLIMB_SALVO_MAX = 5, CLIMB_SALVO_CD = 2.4, SAM_V = 480, SAM_G = 13, SAM_BRUTAL_V = 600, SAM_BRUTAL_G = 20, SAM_LIFE = 14, SAM_SITE_PER_GATE = 2, CRATER_SITE_N = 8;
 // One-engine recovery + mid-mission ace intrusion.
@@ -64,7 +73,7 @@ const INTR_COMBO = 4, INTR_CUT_S = 1.5, INTR_HP = 160, INTR_DROP_DY = 1800, INTR
 const ENEMY_GUN = { range: 900, cone: 0.99813, burst: 0.6, cd: 1.4, rps: 50, dmg: 0.006, spread: 0.6 * 0.01745 };
 const ACE_DUEL_HP = 100;                       // same airframe HP as any fighter (no boss pool)
 // Duel AI: gun-defence trigger (player nose within 14 deg inside 1.5 km) and loop entry speed.
-const DUEL_THREAT_R = 1500, DUEL_THREAT_COS = Math.cos(14 * Math.PI / 180), DUEL_LOOP_V = 215;
+const _DUEL_THREAT_R = 1500, _DUEL_THREAT_COS = Math.cos(14 * Math.PI / 180), _DUEL_LOOP_V = 215;
 // Ace BFM / BFM energy states and smart countermeasures.
 const YOYO_PITCH = 0.52, YOYO_T = 2.4, YOYO_E_MARGIN = -300, YOYO_AOFF = 50 * Math.PI / 180, YOYO_CLOSE = 60;
 const SCIS_R = 1400, SCIS_PLAYER_COS = Math.cos(20 * Math.PI / 180), SCIS_FLIP_T = [1.2, 1.6], SCIS_G = 8.5, SCIS_V = 230;
@@ -122,7 +131,7 @@ export function createCombat(THREE, env) {
     { id: 3, label: 'CRIMSON ACE INTERCEPT' }, { id: 4, label: 'CARRIER RTB' }];
   const FURBALL_TICK = 3.5, FURBALL_MIN = 6, FURBALL_ACE_EVERY = 5;
   let FURBALL_MAX = 8;                                      // set once the bandit pool exists
-  const GUN_MAX = 940, GUN_RATE = 100, BULLET_SPEED = 1050;   // M61A1: 6,000 rpm, 1,050 m/s
+  const GUN_MAX = 940;   // M61A1 ammo; GUN_RATE/BULLET_SPEED now live in combat_guns.js
   let MSL_MAX = 6;                                            // becomes the pylon-missile count once the GLB loads
   const MSL_INTERVAL = 0.6, MSL_RELOAD = 6;
   const BOMB_INTERVAL = 0.22, BOMB_RELOAD = 10, BOMB_EJECT = 2.5, BOMB_RADIUS = 110;
@@ -131,11 +140,11 @@ export function createCombat(THREE, env) {
   const LOCK_DECAY = 0.8;   // seeker half-angle / lock time: DIFF.seekerHalf / DIFF.lockTime
   // WARDEN orders + wounded-wingman save. All scalars / preallocated state.
   const WING_ORDERS = ['FORM', 'COVER', 'FOCUS', 'CLEAR'];
-  const WING_ROLES = ['CAP', 'STRIKE'];
+  const _WING_ROLES = ['CAP', 'STRIKE'];
   const SHORTCUT_PTS = 1200, SEAD_CD = 12;
   const ORDER_TEXT = ['WARDEN, FORM ON ME', 'WARDEN, COVER MY SIX', 'WARDEN, FOCUS MY TARGET', 'WARDEN, CLEAR THE SKIES'];
   const COVER_R = 2500, COVER_REAR_COS = Math.cos(110 * Math.PI / 180), ORDER_BADGE_S = 2.0;
-  const LIMP_HP_FRAC = 0.35, LIMP_SPD = 113, LIMP_PURSUERS = 2, LIMP_SAVE_PTS = 1500, LIMP_MIN_T = 60;
+  const LIMP_HP_FRAC = 0.35, _LIMP_SPD = 113, LIMP_PURSUERS = 2, LIMP_SAVE_PTS = 1500, LIMP_MIN_T = 60;
   // Solar IR seeker blind + gun shootdown. All scratch is module-level.
   const SUN_BLIND_COS = Math.cos(12 * Math.PI / 180), SUN_SEEKER_COS = Math.cos(18 * Math.PI / 180);
   const SUN_BLIND_HOLD = 0.5, SUN_MIN_Y = 0.05, SUN_CLOUD_MAX = 0.2;
@@ -171,7 +180,7 @@ export function createCombat(THREE, env) {
 
   Object.assign(C, { designated: null, nextTarget: null, lockProgress: 0, lockState: 'NONE', rwrTrack: false, banditLock: 0 });
   Object.assign(C, { gunMax: GUN_MAX, mslMax: MSL_MAX, missileReloadMax: MSL_RELOAD, bombReloadMax: BOMB_RELOAD,
-    bulletSpeed: BULLET_SPEED, score: C.score || 0, comms: [], events: [], wave: 0, gunFiring: false, hitMarker: 0 });
+    bulletSpeed: 1050, score: C.score || 0, comms: [], events: [], wave: 0, gunFiring: false, hitMarker: 0 });
   // Stores: weapon select (>MSL / >BOMB), bombs, CCIP solution, flares.
   Object.assign(C, { weapon: 'MSL', bombs: 0, bombMax: 0, bombReload: 0, ccip: null, ccipTof: 0, flares: FLR_MAX, flareMax: FLR_MAX, chaff: 0, chaffMax: 0, notchT: 0,
     wingOrder: 0, wingOrderT: 0, orderBadgeT: 0, gunRounds: 0, gunHitsP: 0, mslFiredP: 0, mslHitsP: 0, maxDmg: 0, traps: 0 });
@@ -299,6 +308,7 @@ export function createCombat(THREE, env) {
 
   const flashes = Array.from({ length: 3 }, () => { const l = new THREE.PointLight(0xffa040, 0, 900, 1.6); scene.add(l); return { l, t: 0 }; });
   let flashNext = 0;
+  const _fxV = new THREE.Vector3(), _fxBack = new THREE.Vector3(), _fxS = new THREE.Vector3();   // spawn scratch (Phase 3: zero-alloc hot spawns)
   // opts: { kind: 'air' | 'ground' | 'ship' | 'water', vel } -> src/blastfx.js pooled
   // detonation (Visual Pass 5); kind is classified from the height above the surface if omitted.
   function explosion(pos, scale = 1, opts) {
@@ -308,16 +318,16 @@ export function createCombat(THREE, env) {
     if (env.blast) { env.blast.detonate(pos, scale, opts); return; }
     const n = Math.round(46 * scale);
     for (let i = 0; i < n; i++) {                                    // expanding fireball
-      const v = new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize().multiplyScalar((20 + rand() * 55) * scale);
+      const v = _fxV.set(rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize().multiplyScalar((20 + rand() * 55) * scale);
       const hot = rand();
       fire.spawn(spo(pos.x, pos.y, pos.z, v.x, v.y, v.z, 0.5 + rand() * 0.8, 5 * scale, (18 + rand() * 16) * scale, 1.0, 0.45 + 0.4 * hot, 0.12 + 0.25 * hot * hot, 0.95, 2.2));
     }
     for (let i = 0; i < n * 0.6; i++) {                             // sparks / debris
-      const v = new THREE.Vector3(rand() - 0.5, rand() - 0.3, rand() - 0.5).normalize().multiplyScalar((90 + rand() * 120) * scale);
+      const v = _fxV.set(rand() - 0.5, rand() - 0.3, rand() - 0.5).normalize().multiplyScalar((90 + rand() * 120) * scale);
       fire.spawn(spo(pos.x, pos.y, pos.z, v.x, v.y, v.z, 0.6 + rand() * 0.9, 1.6, 0.6, 1, 0.75, 0.35, 1, 0.6));
     }
     for (let i = 0; i < n * 0.7; i++) {                             // dark smoke shell
-      const v = new THREE.Vector3(rand() - 0.5, rand() * 0.6 - 0.2, rand() - 0.5).normalize().multiplyScalar((8 + rand() * 22) * scale);
+      const v = _fxV.set(rand() - 0.5, rand() * 0.6 - 0.2, rand() - 0.5).normalize().multiplyScalar((8 + rand() * 22) * scale);
       const g = 0.10 + rand() * 0.08;
       smoke.spawn(spo(pos.x + v.x * 0.2, pos.y + v.y * 0.2, pos.z + v.z * 0.2, v.x, v.y, v.z, 3 + rand() * 3, 8 * scale, (30 + rand() * 25) * scale, g, g, g * 1.05, 0.75, 0.8, 2.5));
     }
@@ -334,89 +344,23 @@ export function createCombat(THREE, env) {
     }
   }
 
-  /* ============================================================== tracers */
-  // Luminous HDR cannon bolts (Visual Pass 1). Each round is a tapered tube
-  // stretched 14-22 m along its velocity (growing out of the muzzle, longer with
-  // closure speed), white-hot nose -> warm amber tail, additive, colour > 1 so
-  // only the bolts cross the bloom threshold. One InstancedMesh per stream with a
-  // pre-allocated round pool: zero allocations per shot or per frame. The tube
-  // widens with range so a bolt never drops below ~1.2 px at the 62 deg chase FOV.
-  const boltGeo = new THREE.CylinderGeometry(1, 0.3, 1, 6, 1, true); boltGeo.translate(0, 0.5, 0);   // y 0 = tail .. 1 = nose
-  const BOLT_V = LOG_V + `
-    varying float vT; varying float vF;
-    void main() {
-      vT = position.y; vF = instanceColor.r;
-      gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
-      #include <logdepthbuf_vertex>
-    }`;
-  const BOLT_F = LOG_F + `
-    uniform vec3 uHead; uniform vec3 uTail;
-    varying float vT; varying float vF;
-    void main() {
-      #include <logdepthbuf_fragment>
-      vec3 c = mix(uTail, uHead, smoothstep(0.2, 0.92, vT)) * (0.35 + 0.65 * vT) * vF;
-      gl_FragColor = vec4(c, 1.0);
-    }`;
-  const _trbq = new THREE.Quaternion(), _trbm = new THREE.Matrix4(), _trbs = new THREE.Vector3(), _trbd = new THREE.Vector3(), _trbp = new THREE.Vector3(), _trbc = new THREE.Color(), _trBY = new THREE.Vector3(0, 1, 0);
-  class Tracers {
-    constructor(max, head, tail, lenMin = 14, lenMax = 22) {
-      this.max = max; this.lenMin = lenMin; this.lenMax = lenMax;
-      this.pool = Array.from({ length: max }, () => ({ p: new THREE.Vector3(), prev: new THREE.Vector3(), v: new THREE.Vector3(), life: 0, age: 0 }));
-      this.free = this.pool.slice();                       // recycled round objects
-      this.list = [];                                      // live rounds (oldest first)
-      const mat = new THREE.ShaderMaterial({ uniforms: { uHead: { value: head }, uTail: { value: tail } }, vertexShader: BOLT_V, fragmentShader: BOLT_F,
-        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide, fog: false });
-      this.mesh = new THREE.InstancedMesh(boltGeo, mat, max);
-      for (let i = 0; i < max; i++) this.mesh.setColorAt(i, _trbc.setRGB(0, 0, 0));   // creates instanceColor (per-bolt fade)
-      this.mesh.count = 0; this.mesh.frustumCulled = false; this.mesh.renderOrder = 9;
-      scene.add(this.mesh);
-    }
-    add(p, v, life, dmg = 2.5) {
-      const b = this.free.length ? this.free.pop() : this.list.shift();         // pool full: recycle the oldest round
-      b.p.copy(p); b.prev.copy(p); b.v.copy(v); b.life = life; b.age = 0; b.dmg = dmg;
-      this.list.push(b);
-    }
-    clear() { for (const b of this.list) this.free.push(b); this.list.length = 0; this.mesh.count = 0; }
-    step(dt, hitTest) {
-      let w = 0;
-      for (let r = 0; r < this.list.length; r++) {
-        const b = this.list[r];
-        b.prev.copy(b.p); b.p.addScaledVector(b.v, dt); b.v.y -= G0 * dt; b.life -= dt; b.age += dt;
-        if (b.life <= 0) { this.free.push(b); continue; }
-        if (b.p.y < groundLevel(b.p.x, b.p.z)) {
-          if (this.onGround) this.onGround(b);
-          this.free.push(b); continue;
-        }
-        if (hitTest && hitTest(b)) { this.free.push(b); continue; }
-        this.list[w++] = b;
-      }
-      this.list.length = w;
-      const cam = camera.position;
-      for (let i = 0; i < w; i++) {
-        const b = this.list[i];
-        const sp = b.v.length();
-        _trbd.copy(b.v).divideScalar(Math.max(sp, 1e-3));
-        const rel = _trbp.copy(b.v).sub(S.velocity).length();
-        const L = (this.lenMin + (this.lenMax - this.lenMin) * Math.min(1, rel / 1100)) * Math.min(1, b.age * 30);
-        const r = Math.max(0.22, b.p.distanceTo(cam) * 0.0024);            // >= ~3 px wide at the 62 deg FOV
-        _trbq.setFromUnitVectors(_trBY, _trbd);
-        _trbm.compose(_trbp.copy(b.p).addScaledVector(_trbd, -L), _trbq, _trbs.set(r, Math.max(L, 0.5), r));
-        this.mesh.setMatrixAt(i, _trbm);
-        this.mesh.setColorAt(i, _trbc.setRGB(Math.min(1, b.life * 2), 0, 0));
-      }
-      this.mesh.count = w;
-      this.mesh.instanceMatrix.needsUpdate = true;
-      if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
-    }
-  }
-  // HDR bolt colours: player white-gold (2.6, 2.0, 1.15) -> amber; enemy / AAA red-orange.
-  const playerTracers = new Tracers(320, new THREE.Color(2.6, 2.0, 1.15), new THREE.Color(1.0, 0.42, 0.1));
-  playerTracers.onGround = b => { if (env.ricochet) env.ricochet(b.p, _ricUp, terrainHeight(b.p.x, b.p.z) < 0); };
-  const enemyTracers = new Tracers(220, new THREE.Color(2.4, 0.95, 0.45), new THREE.Color(0.85, 0.16, 0.04));
+  /* ---- guns/tracers: extracted to src/combat_guns.js (Phase 3) ---- */
+  const guns = createGuns({
+    THREE, S, C, camera, jet, scene, groundLevel, terrainHeight,
+    isReady: () => env.isReady(), say, onSfx: env.onSfx, onGunRound: env.onGunRound,
+    ejectCasing: env.ejectCasing, ricochet: env.ricochet,
+    spo, fire, smoke, LOG_V, LOG_F, G0, FT, rand, clamp,
+  });
+  const playerTracers = guns.playerTracers, enemyTracers = guns.enemyTracers,
+    fireGun = guns.fireGun, gunIdle = guns.gunIdle, updateGunHeat = guns.updateGunHeat,
+    hitSparks = guns.hitSparks, GUN_RESUME = guns.GUN_RESUME, Tracers = guns.Tracers,
+    muzzle = guns.muzzle, muzzleStreak = guns.muzzleStreak;
+  const _ms0 = new THREE.Vector3(), _ms1 = new THREE.Vector3();
+  const _msQ = new THREE.Quaternion(), _msDown = new THREE.Vector3(), _msAx = new THREE.Vector3();   // launch() scratch (host-owned)
 
   const droneSwarm = createDroneSwarm(THREE, {
   scene, state: S, stateRef: S, S, C, groundLevel, clamp, D2R, rand, say, pushEvent, missionUpdate,
-  explosion, awardStyle, gunsOnly, damagePlayer, outer: env,
+  explosion, awardStyle: (/** @type {any} */ _k, /** @type {any} */ _s) => scoring.awardStyle(_k, _s), gunsOnly, damagePlayer, outer: env,
   DRONE_N, DRONE_HIT_R, DRONE_V, DRONE_G, DRONE_COH, DRONE_SEP, DRONE_ALI, DRONE_ORBIT,
   DRONE_SEP_R, DRONE_ORBIT_R, DRONE_ORBIT_DY, DRONE_GUN_R, DRONE_GUN_COS, DRONE_BURST,
   DRONE_GUN_CD, DRONE_GUN_DMG, DRONE_GUN_RPS, DRONE_PTS, SWARM_BONUS, SWARM_MIN, SWARM_MAX,
@@ -425,33 +369,6 @@ export function createCombat(THREE, env) {
 const { clearDronePool, spawnSwarm, killDrone, droneSplash, updateDrones } = droneSwarm;
 const DRONE_TGT = droneSwarm.getDrones();
 const droneStats = droneSwarm.stats;
-// M61A1 in the starboard wing-root fairing; rounds converge on the boresight at 1,500 ft.
-  const GUN_PORT = new THREE.Vector3(1.45, 0.35, -1.8);
-  const CONVERGE_M = 1500 * FT;
-  const DISPERSION = 0.008;                                   // 8 mrad cone (diameter)
-  C.gunPort = GUN_PORT; C.convergeM = CONVERGE_M;
-  const flashTex = (() => {
-    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
-    const g = x.createRadialGradient(64, 64, 2, 64, 64, 60); g.addColorStop(0, 'rgba(255,255,220,1)'); g.addColorStop(0.3, 'rgba(255,190,80,0.8)'); g.addColorStop(1, 'rgba(255,120,20,0)');
-    x.fillStyle = g; x.fillRect(0, 0, 128, 128);
-    x.strokeStyle = 'rgba(255,230,160,0.8)'; x.lineWidth = 6;
-    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 4; x.beginPath(); x.moveTo(64 - Math.cos(a) * 60, 64 - Math.sin(a) * 60); x.lineTo(64 + Math.cos(a) * 60, 64 + Math.sin(a) * 60); x.stroke(); }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-  })();
-  // Starboard wing-root muzzle flash: HDR star sprite + forward streak (colour
-  // (2.8, 2.1, 1.2) > 1 -> crisp bloom), re-rolled rotation / scale and a fresh
-  // 40 ms pulse on every frame that fires rounds.
-  const muzzle = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTex, color: new THREE.Color(2.8, 2.1, 1.2), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false }));
-  muzzle.position.copy(GUN_PORT).add(new THREE.Vector3(0, 0, -0.9));
-  muzzle.visible = false;
-  jet.add(muzzle);
-  const muzzleStreak = new THREE.Sprite(muzzle.material.clone());
-  muzzleStreak.position.copy(GUN_PORT).add(new THREE.Vector3(0, 0, -2.4));
-  muzzleStreak.visible = false;
-  jet.add(muzzleStreak);
-  let muzzleT = 0;
-  const muzzleLight = new THREE.PointLight(0xffb050, 0, 32, 1.6);   // lights the starboard wing / canopy frame
-  scene.add(muzzleLight);                            // keep in scene so hiding jet never changes NUM_POINT_LIGHTS
 
   /* ============================================================ missiles */
   const mslBody = new THREE.CylinderGeometry(0.064, 0.064, 2.9, 10); mslBody.rotateX(Math.PI / 2);
@@ -480,27 +397,8 @@ const droneStats = droneSwarm.stats;
   const RAILS = [new THREE.Vector3(-2.7, -0.95, 0.9), new THREE.Vector3(2.7, -0.95, 0.9)];
   let railNext = 0, mslCooldown = 0;
 
-  // CombatDirector: one shared budget for every hostile missile aimed at the player
-  // (bandit full / soft shots, land SAM sites, shipborne SAMs, debug banditShot).
-  //   max      concurrent hostile missiles still tracking the player (decoyed / lost ones free their slot)
-  //   stagger  minimum seconds between any two hostile launches
-  const director = { max: 2, stagger: 3.5, cooldown: 0, inFlight: 0, peak: 0, launches: 0, denied: 0 };
-  function hostileTracking() {
-    let n = 0;
-    for (const m of missiles) if (m.active && m.enemy && m.target && m.target.isPlayer && !m.lostTrack) n++;
-    return n;
-  }
-  director.canLaunch = () => director.cooldown <= 0 && hostileTracking() < director.max;
-  director.noteLaunch = () => {
-    director.launches++; director.cooldown = director.stagger;
-    director.inFlight = hostileTracking(); director.peak = Math.max(director.peak, director.inFlight);
-  };
-  director.tick = dt => {
-    director.cooldown = Math.max(0, director.cooldown - dt);
-    director.inFlight = hostileTracking();
-    director.peak = Math.max(director.peak, director.inFlight);
-  };
-  director.reset = () => { director.cooldown = 0; director.inFlight = 0; director.peak = 0; director.launches = 0; director.denied = 0; };
+  // CombatDirector: one shared budget for hostile missiles (see combat_missiles.js).
+  const director = createCombatDirector(missiles);
   applyDifficulty(env.difficulty || 'NORMAL');
 
   // `visual` (optional): a store node from the F-15 GLB. Its exact mesh is cloned
@@ -581,102 +479,6 @@ const droneStats = droneSwarm.stats;
     return true;
   }
 
-  let gunAcc = 0, smokeAcc = 0, steamAcc = 0;
-  // M61A1 barrel heat: 0 -> 1 over ~3.2 s of continuous fire, cools ~0.28/s (faster
-  // with airspeed); at 1.0 the gun locks out ([ GUN OVERHEAT ]) until below 0.45.
-  const GUN_HEAT_T = 3.2, GUN_COOL = 0.28, GUN_RESUME = 0.45;
-  Object.assign(C, { gunHeat: 0, gunOverheat: false });
-  const _ms0 = new THREE.Vector3(), _ms1 = new THREE.Vector3();
-  const _msQ = new THREE.Quaternion(), _msDown = new THREE.Vector3(), _msAx = new THREE.Vector3();   // launch() scratch (zero per-launch alloc, v1.2.67)
-  const _gPort = new THREE.Vector3(), _gUp = new THREE.Vector3(), _gFwd = new THREE.Vector3(), _gRight = new THREE.Vector3();
-const _ricN = new THREE.Vector3(), _ricUp = new THREE.Vector3(0, 1, 0);
-  const _gBore = new THREE.Vector3(), _gDir = new THREE.Vector3(), _gVel = new THREE.Vector3(), _gSpawn = new THREE.Vector3();
-  function gunIdle() { muzzle.visible = muzzleStreak.visible = false; muzzleT = 0; muzzleLight.intensity = 0; C.gunFiring = false; }
-  function updateGunHeat(dt, triggerHeld) {
-    if (C.gunFiring) C.gunHeat = Math.min(1, C.gunHeat + dt / GUN_HEAT_T);
-    else C.gunHeat = Math.max(0, C.gunHeat - (GUN_COOL + 0.12 * clamp((S.speed - 150) / 200, 0, 1)) * dt);
-    if (!C.gunOverheat && C.gunHeat >= 1) {
-      C.gunOverheat = true; C.overheats = (C.overheats || 0) + 1;
-      say('[ GUN OVERHEAT ] — BARRELS VENTING', 2.2, '#ff4d3d');
-      if (env.onSfx) env.onSfx('overheat', null, 1);
-    }
-    if (C.gunOverheat && C.gunHeat < GUN_RESUME) { C.gunOverheat = false; say('GUN COOLED — READY', 1.2); }
-    // Cooling steam venting from the starboard wing-root gun port.
-    if (C.gunOverheat || (C.gunHeat > 0.8 && !C.gunFiring)) {
-      steamAcc += dt * (C.gunOverheat ? 60 : 20);
-      _gPort.copy(GUN_PORT).applyQuaternion(S.quaternion).add(S.position);
-      _gUp.set(0, 1, 0).applyQuaternion(S.quaternion);
-      while (steamAcc >= 1) {
-        steamAcc -= 1;
-        smoke.spawn(spo(_gPort.x, _gPort.y, _gPort.z, S.velocity.x * 0.9 + _gUp.x * 4 + (rand() - 0.5) * 2, S.velocity.y * 0.9 + _gUp.y * 4 + rand() * 2, S.velocity.z * 0.9 + _gUp.z * 4 + (rand() - 0.5) * 2, 0.8 + rand() * 0.6, 0.6, 3.5 + rand() * 2, 0.97, 0.98, 1.0, 0.55, 2.2, 1.2));
-      }
-    }
-  }
-  function fireGun(dt) {
-    if (C.weaponsLock.gun || (C.mcfg && C.mcfg.freeFlight)) { gunIdle(); return; }
-    if (!env.isReady() || C.dead || C.ammo <= 0 || C.reload > 0 || C.gunOverheat) { gunIdle(); return; }
-    gunAcc += GUN_RATE * dt;
-    _gFwd.set(0, 0, -1).applyQuaternion(S.quaternion);
-    _gRight.set(1, 0, 0).applyQuaternion(S.quaternion); _gUp.set(0, 1, 0).applyQuaternion(S.quaternion);
-    _gPort.copy(GUN_PORT).applyQuaternion(S.quaternion).add(S.position);
-    // Harmonised bore line: from the port to the boresight cross 1,500 ft ahead.
-    _gBore.copy(S.position).addScaledVector(_gFwd, CONVERGE_M).sub(_gPort).normalize();
-    let n = 0;
-    while (gunAcc >= 1 && C.ammo > 0) {
-      gunAcc -= 1; C.ammo--; n++; C.gunRounds++;
-      if (C.gunRounds % 3 === 0 && env.onGunRound) env.onGunRound();     // cockpit stutter-flash every 3rd round
-      const r = DISPERSION * 0.5 * Math.sqrt(rand()), th = rand() * Math.PI * 2;  // uniform in the 8 mrad cone
-      _gDir.copy(_gBore).addScaledVector(_gRight, Math.cos(th) * r).addScaledVector(_gUp, Math.sin(th) * r).normalize();
-      _gVel.copy(_gDir).multiplyScalar(BULLET_SPEED).add(S.velocity);           // muzzle velocity + aircraft velocity
-      _gSpawn.copy(_gPort).addScaledVector(_gVel, rand() * dt);
-      playerTracers.add(_gSpawn, _gVel, 3.0);                                   // spread rounds through the frame
-      if (env.ejectCasing) env.ejectCasing(_gPort, _gRight, _gUp, S.velocity);
-    }
-    if (C.ammo <= 0) { C.reload = 5; say('WINCHESTER GUN — RELOADING', 2); }
-    C.gunFiring = n > 0;
-    if (n > 0) {                                                  // fresh 40 ms flash pulse, new star rotation / size
-      muzzleT = 0.04;
-      muzzle.material.rotation = rand() * Math.PI;
-      muzzle.scale.setScalar(1.3 + rand() * 1.5);
-      // Streak laid along the bore as seen on screen (camera-facing sprite rotated to the projected muzzle line).
-      _ms0.copy(_gPort).project(camera); _ms1.copy(_gPort).addScaledVector(_gBore, 12).project(camera);
-      muzzleStreak.material.rotation = Math.atan2(_ms1.y - _ms0.y, (_ms1.x - _ms0.x) * camera.aspect) - Math.PI / 2 + (rand() - 0.5) * 0.12;
-      muzzleStreak.scale.set(0.8 + rand() * 0.5, 3.0 + rand() * 2.2, 1);
-    }
-    muzzleT = Math.max(0, muzzleT - dt);
-    muzzle.visible = muzzleStreak.visible = muzzleT > 0;
-    muzzleLight.intensity = muzzleT > 0 ? 18 + rand() * 14 : 0;
-    if (muzzleLight.intensity > 0) muzzleLight.position.copy(muzzle.position).applyQuaternion(S.quaternion).add(S.position);
-    // Cordite gun gas streaming back over the starboard wing.
-    smokeAcc += dt * 45;
-    while (smokeAcc >= 1) {
-      smokeAcc -= 1;
-      const g = 0.55 + rand() * 0.12;
-      smoke.spawn(spo(_gPort.x + _gRight.x * 0.15, _gPort.y + _gRight.y * 0.15, _gPort.z + _gRight.z * 0.15, S.velocity.x * 0.82 + _gRight.x * 3 + (rand() - 0.5) * 2, S.velocity.y * 0.82 + _gRight.y * 3 + (rand() - 0.5) * 2, S.velocity.z * 0.82 + _gRight.z * 3 + (rand() - 0.5) * 2, 1.0 + rand() * 0.8, 0.7, 4.5 + rand() * 2, g, g, g * 1.02, 0.42, 1.6, 0.4));
-    }
-  }
-
-  // 20 mm strike: metallic sparks, debris smoke, HUD hit tick, impact rattle.
-  function hitSparks(p, v) {
-    if (env.ricochet && v && v.lengthSq() > 1) {
-      _ricN.copy(v).normalize().multiplyScalar(-1);
-      env.ricochet(p, _ricN, false);
-    }
-    const back = v.clone().normalize().multiplyScalar(-1);
-    for (let i = 0; i < 10; i++) {
-      const s = new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize().addScaledVector(back, 0.6).normalize().multiplyScalar(40 + rand() * 90);
-      const w = rand();
-      fire.spawn(spo(p.x, p.y, p.z, s.x, s.y, s.z, 0.22 + rand() * 0.3, 1.4 + w, 0.4, 1, 0.75 + 0.25 * w, 0.45 + 0.5 * w, 1, 1.2));
-    }
-    fire.spawn(spo(p.x, p.y, p.z, 0, 0, 0, 0.12, 6, 9, 1, 0.95, 0.8, 1));
-    for (let i = 0; i < 2; i++) {
-      const g = 0.12 + rand() * 0.06;
-      smoke.spawn(spo(p.x, p.y, p.z, (rand() - 0.5) * 8, rand() * 4, (rand() - 0.5) * 8, 1.2 + rand(), 2, 8, g, g, g, 0.6, 1.0, 1));
-    }
-    C.hitMarker = performance.now();
-    if (env.onSfx) env.onSfx('hit', p, 1);
-  }
-
   /* ========================================================= enemy fleet */
   const TINT = new THREE.Color(0.62, 0.30, 0.30);           // dark aggressor crimson / charcoal
   // v1.2.67: fleet is keyed by aircraft type — Map<aircraftId, {entries, lod1}>.
@@ -705,17 +507,9 @@ const _ricN = new THREE.Vector3(), _ricUp = new THREE.Vector3(0, 1, 0);
   const flameGeoO = new THREE.ConeGeometry(0.55, 4.6, 12, 1, true); flameGeoO.rotateX(Math.PI / 2);
   const flameGeoC = new THREE.ConeGeometry(0.32, 2.6, 12, 1, true); flameGeoC.rotateX(Math.PI / 2);
   const WINGTIPS = [new THREE.Vector3(-6.6, -0.7, 4.4), new THREE.Vector3(6.6, -0.7, 4.4)];
-  const enemies = [];
   // Scratch for damage tells (no per-frame allocation).
   const _tailPos = new THREE.Vector3(), _sparkVel = new THREE.Vector3(), _sparkDir = new THREE.Vector3();
-  function releaseDamageTell(e) {
-    if (e && e.dmgTrail >= 0) {
-      if (env.dmgTrails) env.dmgTrails.release(e.dmgTrail);
-      e.dmgTrail = -1;
-    }
-    if (e) { e.sparkT = 0; e.sparkAcc = 0; }
-  }
-  function resetDamageTell(e) { releaseDamageTell(e); e.sparkSeed = rand() * 6.283; }
+  // releaseDamageTell/resetDamageTell are bound at the bandits seam below.
   function updateDamageTell(e, dt, now) {
     // Any respawn / heal above the threshold releases the slot on its first frame,
     // so every pool-reuse path stays clean without per-site bookkeeping.
@@ -887,46 +681,14 @@ const _ricN = new THREE.Vector3(), _ricUp = new THREE.Vector3(0, 1, 0);
   const MERGE_R = 95, MERGE_CLEAR = 32, SEP_R = 65, RAM_R = 14, REACT_RANGE = 1800;
   const AI_FLR_CD = 10, AI_FLR_P = 0.45;
   const TAC_CODE = { PATROL: 'P', ENGAGE: 'E', EVADE_BREAK: 'B', BARREL_ROLL: 'R', EXTEND_CLIMB: 'X', RECOVER: 'V', DISENGAGE_ORBIT: 'O', CRIPPLED: 'C' };
-  const ai = { minClear: Infinity, clamps: 0, avoid: 0, merges: 0, minSep: Infinity, minWing: Infinity, breaks: 0, rolls: 0, splitS: 0,
-    extends: 0, flares: 0, spoofs: 0, rams: 0, impacts: 0, maxBank: 0, maxG: 0, abT: 0, trails: 0 };
   let aiFlareSalvo = 0, aiPassive = false;                     // aiPassive: debug terrain test (no engaging)
 
-  const TYPES = ['SU-30SM', 'MIG-29A', 'SU-35S', 'F-15J', 'SU-33', 'TYPHOON'];
-  function makeEnemy(i) {
-    return {
-      id: i, alive: false, mode: 'PATROL', tac: 'PATROL', tacT: 0, pos: new THREE.Vector3(), vel: new THREE.Vector3(), fwd: new THREE.Vector3(0, 0, -1),
-      quat: new THREE.Quaternion(), speed: 210, bank: 0, hp: 100, heading: 0, center: new THREE.Vector3(), radius: 2500, dir: 1, alt: 1000,
-      burst: 0, burstCD: 2 + rand() * 2, tracerAcc: 0, bLock: 0, mslCD: 10 + rand() * 10, evadeDir: 1,
-      wreck: null, label: 'BANDIT ' + String(i + 1).padStart(2, '0'),
-      type: TYPES[i % 6], ace: false, hpMax: 100,
-      acc: new THREE.Vector3(), prev: new THREE.Vector3(),
-      cruise: 210, abSpeed: 300, ab: 0, gNow: 1, reactT: null, threatTm: null,
-      rollPhase: 0, rollDir: 1, splitS: false, merge: 0, mergeDir: new THREE.Vector3(0, 1, 0), mergeRoll: 0,
-      flaresLeft: 2, flareCD: 0, trailAcc: 0, avoiding: false, noBreak: false,
-      rollRate: 125 * D2R, rollRateNow: 0, gMax: 6.4,
-      wingL: 30, wingR: 30, wingOffL: false, wingOffR: false, engHits: 0, engineFire: false, speedCap: 1,
-      crippled: null, crippleT: 0, crRoll: 0, sinkTarget: 25, rollVel: 0, dipV: 0,
-      ambush: false, ambushT: 0, buzzCD: 0,
-      dmgTrail: -1, sparkT: 0, sparkAcc: 0, sparkSeed: 0,
-      aircraftId: 'F15C', _tPool: -1, _tSlot: -1
-    };
-  }
-  for (let i = 0; i < WAVE_SIZE; i++) enemies.push(makeEnemy(i));
-  FURBALL_MAX = Math.min(8, enemies.length - 2);             // two pool slots reserved for the CRIMSON pair
-  const _fur = new THREE.Vector3();                          // recycler scratch (allocated once)
+  /* ---- enemy records: extracted to src/combat_bandits.js (Phase 8) ---- */
+  const bandits = createBandits({ THREE, rand, D2R, KT, WAVE_SIZE, WING_HP: 30, dmgTrails: env.dmgTrails });
+  const enemies = bandits.enemies, resetAI = bandits.resetAI,
+    orient = bandits.orient, ACE = bandits.ACE, BOMBER = bandits.BOMBER,
+    ai = bandits.ai, releaseDamageTell = bandits.releaseDamageTell;
 
-  function resetAI(e) {
-    resetDamageTell(e);
-    e.cruise = (360 + rand() * 80) * KT;                     // 360-440 kt cruise
-    e.abSpeed = (520 + rand() * 120) * KT;                   // 520-640 kt in afterburner
-    e.speed = e.cruise; e.ab = 0; e.gNow = 1; e.bank = 0; e.rollRateNow = 0;
-    e.rollRate = (110 + rand() * 30) * D2R; e.gMax = 6.0 + rand() * 0.8;   // airframe limits (makeAce overrides)
-    e.tac = e.mode = 'PATROL'; e.tacT = 0; e.reactT = null; e.threatTm = null; e.merge = 0; e.noBreak = false;
-    e.flaresLeft = rand() < 0.5 ? 1 : 2; e.flareCD = 0; e.trailAcc = 0; e.rollPhase = 0; e.avoiding = false;
-    Object.assign(e, { wingL: WING_HP, wingR: WING_HP, wingOffL: false, wingOffR: false, engHits: 0, engineFire: false, speedCap: 1,
-      crippled: null, crippleT: 0, rollVel: 0, dipV: 0, zoneLog: null,
-      aceFlight: false, duel: false, bfm: null, snapCD: 0, decoys: 0, chaffN: 0, decoyCD: 0, ambush: false, ambushT: 0 });
-  }
 
   /* ------------------------------------------------ mission phases + Ace */
   // Three-phase cycle: PHASE 1 and PHASE 2 are six-bandit waves; PHASE 3 is the
@@ -936,10 +698,8 @@ const _ricN = new THREE.Vector3(), _ricUp = new THREE.Vector3(0, 1, 0);
   // 70-hit wings, takes missile hits as 150 HP damage instead of dying, and
   // catches fire only after 5 engine hits. Killing it pays ACE KILL; then the
   // cycle restarts at PHASE 1.
-  const ACE = { label: 'SOL-1', name: 'CRIMSON VULTURE', type: 'SU-35S', hp: 360, wing: 70, cruise: 470, ab: 760, flares: 6, msl: 150 };
-  // Strike bombers (PHASE 2): Su-34s on a straight run at ARCHIPELAGO AFB. They do not
-  // dogfight, soak two missile hits, and are drawn 1.35x the fighter airframe.
-  const BOMBER = { type: 'SU-34', hp: 260, msl: 130, cruise: 250, ab: 300, alt: 2100, scale: 1.35 };
+  // Strike bombers (PHASE 2) use BOMBER from combat_bandits.js (seam above).
+  const _fur = new THREE.Vector3();                          // recycler scratch (allocated once)
   const ACE_TINT = new THREE.Color(1.0, 0.22, 0.26), BASE_TINT = new THREE.Color(1, 1, 1);
   const CRIMSON_TINT = new THREE.Color(0x9e1b2c);
   const ACE_FLIGHT_HP = 1.6, ACE_FLIGHT_TURN = 1.25, ACE_DECOY_CD = 8, ACE_DECOY_N = 2, ACE_FLIGHT_BONUS = 2500;
@@ -948,25 +708,9 @@ const _ricN = new THREE.Vector3(), _ricUp = new THREE.Vector3(0, 1, 0);
     missionPhase: 1, mpT: 0, obj: { done: 0, total: WAVE_SIZE } });
   let furT = 0, waveKill0 = 0;
   const _primary = new Array(8);
-  function makeAce(e) {
-    e.ace = true; e.label = ACE.label; e.type = ACE.type;
-    e.hp = e.hpMax = ACE.hp; e.wingL = e.wingR = ACE.wing; e.flaresLeft = ACE.flares;
-    e.cruise = ACE.cruise * KT; e.abSpeed = ACE.ab * KT; e.speed = e.cruise;
-    e.mslCD = 5 + rand() * 3; e.burstCD = 1.5; e.aceTaunt = false;
-    e.rollRate = 175 * D2R * (DIFF.aceMult || 1); e.gMax = Math.min(10.2, 8.5 * (DIFF.aceMult || 1));   // skilled rival, difficulty-scaled
-    C.ace = { label: ACE.label, name: ACE.name, type: ACE.type, hp: e.hp, hpMax: e.hpMax, alive: true };
-    tintFleet();
-  }
-  function clearAce(e) {
-    if (e.bomber) { e.bomber = false; e.bombed = false; e.label = 'BANDIT ' + String(e.id + 1).padStart(2, '0'); e.type = TYPES[e.id % 6]; e.hpMax = 100; e.scale = 1; }
-    if (e.aceFlight) { e.aceFlight = false; e.label = 'BANDIT ' + String(e.id + 1).padStart(2, '0'); e.type = TYPES[e.id % 6]; e.hpMax = 100; e.scale = 1; }
-    if (!e.ace) return; e.ace = false; e.duel = false; e.bfm = null; e.label = 'BANDIT ' + String(e.id + 1).padStart(2, '0'); e.type = TYPES[e.id % 6]; e.hpMax = 100; tintFleet();
-  }
-  function makeBomber(e, n) {
-    e.bomber = true; e.bombed = false; e.type = BOMBER.type; e.label = 'STRIKE ' + n; e.scale = BOMBER.scale;
-    e.hp = e.hpMax = BOMBER.hp; e.cruise = BOMBER.cruise * KT; e.abSpeed = BOMBER.ab * KT; e.speed = e.cruise;
-    e.flaresLeft = 2; e.mslCD = 999; e.burstCD = 999;
-  }
+  function makeAce(e) { bandits.makeAce(e, { aceMult: DIFF.aceMult || 1, C, tintFleet }); }
+  function clearAce(e) { bandits.clearAce(e, { tintFleet }); }
+  function makeBomber(e, n) { bandits.makeBomber(e, n); }
   function tintFleet() {
     if (!fleetByType.size) return;
     // Recolor through the SAME pool assignment writeFleet uses this frame:
@@ -1066,7 +810,7 @@ const _ricN = new THREE.Vector3(), _ricUp = new THREE.Vector3(0, 1, 0);
     root.updateWorldMatrix(true, false);
     // Four carrier-local corners: off the bow quarter, island pass, astern, loop.
     const pts = SCR_PATH;
-    const deckY = (a.deckYLocal && a.deckYLocal.bow0) || a.deckY || 19;
+    const _deckY = (a.deckYLocal && a.deckYLocal.bow0) || a.deckY || 19;
     const local = (i, x, y, z) => { const k = (base + i) * 3; pts[k] = x; pts[k + 1] = y; pts[k + 2] = z; };
     local(0, (e.scriptSlot ? 1 : -1) * 260, 180, -5000);
     local(1, (e.scriptSlot ? 1 : -1) * 220, 180, -220);
@@ -1330,18 +1074,10 @@ const _ricN = new THREE.Vector3(), _ricUp = new THREE.Vector3(0, 1, 0);
   const _t = new THREE.Vector3(), _a = new THREE.Vector3(), _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
   const _rt = new THREE.Vector3(), _u0 = new THREE.Vector3(), _p = new THREE.Vector3(), _lr = new THREE.Vector3(), _L = new THREE.Vector3();
   const _fh = new THREE.Vector3(), _s = new THREE.Vector3(), _w = new THREE.Vector3(), _mv = new THREE.Vector3(), _d = new THREE.Vector3();
-  const Z_AXIS = new THREE.Vector3(0, 0, 1), X_AXIS = new THREE.Vector3(1, 0, 0), ORIGIN = new THREE.Vector3();
+  // (Z_AXIS/X_AXIS/ORIGIN moved into combat_bandits.js with orient())
   // Reusable scratch for the per-frame AI vectors (no `new THREE.*` inside updateEnemy).
   const _toPn = new THREE.Vector3(), _pFwd = new THREE.Vector3(), _wn = new THREE.Vector3(), _md = new THREE.Vector3(), _psmQ = new THREE.Quaternion();
   const _eLead = new THREE.Vector3(), _eDir = new THREE.Vector3(), _eMuz = new THREE.Vector3(), _eVel = new THREE.Vector3();   // enemy gun scratch
-  function orient(e) {
-    _m4.lookAt(ORIGIN, e.fwd, UP);
-    e.quat.setFromRotationMatrix(_m4).multiply(_q.setFromAxisAngle(Z_AXIS, e.bank));
-    // Ace PSM reversal is a *visual* pitch offset on top of the flight quaternion;
-    // e.vel direction (and therefore the intercept) is deliberately unchanged.
-    if (e.psmPitch) e.quat.multiply(_psmQ.setFromAxisAngle(X_AXIS, e.psmPitch));
-    e.heading = (Math.atan2(e.fwd.x, -e.fwd.z) / D2R + 360) % 360;
-  }
   const wrapPi = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 const aceBFM = createAceBFM(THREE, {
@@ -2006,121 +1742,17 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     if (env.onRadio) env.onRadio('KILL', { how });
   }
 
-  /* ================================== style combo multiplier + style feed */
-  // comboMult 1.0x -> 5.0x scales every point scored while the chain lives;
-  // comboTimer (12 s) restarts on every kill or style trigger and the chain
-  // drops back to 1.0x when it runs out. Style plays add points, multiplier
-  // and push-forward refills (gun vent, flares). DANGER CLOSE (< 180 ft AGL,
-  // > 420 kt over water or in the NW canyon) multiplies scoring x1.5 while held.
-  const COMBO_MAX = 5, COMBO_T = 12, SWEEP_WIN = 2.5, CLOSE_R = 95, THREAD_CD = 10;
-  const DANGER_AGL = 220 * 0.3048, DANGER_SPD = 380 / 1.94384, THREAD_SPD = 380 / 1.94384;
-  const STYLE = {
-    KILL:          { text: 'TARGET DESTROYED', pts: 0, mult: 0.5, color: '#58ff9a' },
-    ACE_KILL:      { text: 'ACE KILL',      pts: 5000, mult: 1.0, color: '#ff3b5c' },
-    WING_RIP:      { text: 'WING RIP',      pts: 300, mult: 0.5,  color: '#ffd45a' },
-    WING_SAVED:    { text: 'WINGMAN SAVED', pts: LIMP_SAVE_PTS, mult: 0, color: '#5fe8ff' },
-    GUNS_KILL:     { text: 'GUNS KILL',     pts: 400, mult: 0.5,  color: '#58ff9a' },
-    SWEEP:         { text: '4AAM SWEEP',    pts: 500, mult: 0.75, color: '#ffd45a' },
-    CLOSE_CALL:    { text: 'CLOSE CALL',    pts: 250, mult: 0.5,  color: '#58ff9a' },
-    BRIDGE_THREAD: { text: 'BRIDGE THREAD', pts: 600, mult: 1.0,  color: '#ffd45a' },
-    DANGER_CLOSE:  { text: 'DANGER CLOSE',  pts: 0,   mult: 0,    color: '#ffb838' },
-    PSM:           { text: 'POST-STALL',    pts: 400, mult: 0.5,  color: '#00ff66' },
-    QUAD_SPLASH:   { text: 'QUAD SPLASH',   pts: 0,   mult: 0,    color: '#ffd45a' },  // drone salvo: display only
-    BROKEN_WING:   { text: 'BROKEN WING',    pts: BW_PTS, mult: 1.0, color: '#ffd45a' },
-    INTRUSION:     { text: 'CRIMSON DOWN',   pts: INTR_BONUS, mult: 0.5, color: '#ff3b5c' }
-  };
-  Object.assign(C, { comboMult: 1, comboTimer: 0, comboMax: COMBO_MAX, comboWindow: COMBO_T, comboBonus: 0,
-    styleFeed: [], styleCounts: {}, dangerClose: false, dangerMult: 1 });
-  let scoreSeen = C.score || 0, styleClock = 0, sweepKills = [], sweepAwardT = -99, dangerFeedT = -99;
-  const threadCD = [], threadSide = [];
-  function refreshCombo() { if (C.comboMult > 1) C.comboTimer = COMBO_T; }
-  function awardStyle(kind, sub) {
-    const s = STYLE[kind];
-    C.styleCounts[kind] = (C.styleCounts[kind] || 0) + 1;
-    if (s.mult) { C.comboMult = Math.min(COMBO_MAX, +(C.comboMult + s.mult).toFixed(2)); C.comboTimer = COMBO_T; }
-    if (s.pts) C.score += s.pts;
-    if (env.onRadio && kind !== 'KILL' && kind !== 'GUNS_KILL') env.onRadio(kind, { sub });
-    const nowMs = performance.now();
-    if (!C.refillFlash) C.refillFlash = { gun: 0, flr: 0 };
-    let refill = '', vent = false, flr = false;
-    if (kind === 'WING_RIP') {
-      C.gunHeat *= 0.5;                                                   // vent half the barrel heat
-      if (C.gunOverheat && C.gunHeat < GUN_RESUME) C.gunOverheat = false;
-      vent = true; C.refillFlash.gun = nowMs;
-    }
-    if (kind === 'WING_RIP' || kind === 'GUNS_KILL') {
-      const had = C.flares;
-      C.flares = Math.min(C.flareMax, C.flares + 1);
-      if (C.flares >= C.flareMax) flareRecharge = 0;
-      flr = C.flares > had;
-      if (flr) C.refillFlash.flr = nowMs;
-      refill = vent ? (flr ? 'HEAT -50% // +1 FLR' : 'HEAT -50% // FLR FULL') : flr ? '+1 FLR' : 'FLR FULL';
-    }
-    if (kind === 'DANGER_CLOSE') refill = 'SCORE x1.5';
-    if (s.mult) refill = refill ? `${refill} // x${C.comboMult.toFixed(2).replace(/0$/, '')}` : `x${C.comboMult.toFixed(2).replace(/0$/, '')}`;
-    C.styleFeed.push({ text: s.text, pts: s.pts, sub: sub ? `${sub} // ${refill}` : refill, refill: vent || flr, color: s.color, born: nowMs, mult: C.comboMult });
-    if (C.styleFeed.length > 6) C.styleFeed.shift();
-    if (env.onSfx) {
-      if (kind === 'CLOSE_CALL') env.onSfx('whoosh');
-      // Confirmation ping pitched up with each combo step (0 = DANGER CLOSE soft tone).
-      env.onSfx('style', null, s.mult ? Math.round((C.comboMult - 1) / 0.5) : 0);
-      if (vent) env.onSfx('steam');
-      if (flr) env.onSfx('clack');
-    }
-  }
-  // 4AAM SWEEP: two or more ripple-salvo kills inside 2.5 s (one award per salvo).
-  function noteSweepKill() {
-    sweepKills.push(styleClock);
-    sweepKills = sweepKills.filter(t => styleClock - t <= SWEEP_WIN);
-    if (sweepKills.length >= 2 && sweepKills[0] > sweepAwardT) { sweepAwardT = styleClock; awardStyle('SWEEP', sweepKills.length + ' KILLS'); }
-    else refreshCombo();
-  }
-  // CLOSE CALL: a bandit missile aimed at us passes inside 55 m and opens again without detonating.
-  function checkCloseCall(m, pos) {
-    if (m.closeCall || m.hitPlayer || !m.target || !m.target.isPlayer) return;
-    const d = pos.distanceTo(S.position);
-    if (d < m.minD) { m.minD = d; return; }
-    if (m.minD < CLOSE_R && d > m.minD + 15) { m.closeCall = true; awardStyle('CLOSE_CALL', Math.round(m.minD) + ' M'); }
-  }
-  function updateStyle(dt, playerActive) {
-    styleClock += dt;
-    C.comboPeak = Math.max(C.comboPeak || 1, C.comboMult);         // sortie debrief: peak multiplier
-    if (C.comboTimer > 0) { C.comboTimer = Math.max(0, C.comboTimer - dt); if (C.comboTimer <= 0) C.comboMult = 1; }
-    if (C.comboMult <= 1) C.comboTimer = 0;
-    // DANGER CLOSE
-    let danger = false;
-    if (playerActive && !C.dead) {
-      const p = S.position, th = terrainHeight(p.x, p.z), agl = p.y - Math.max(0, th);
-      const inCanyon = env.canyonX && p.z > -10600 && p.z < -5800 && Math.abs(p.x - env.canyonX(p.z)) < 260;
-      danger = agl < DANGER_AGL && agl > 0 && S.speed > DANGER_SPD && (th < 0 || inCanyon);
-    }
-    if (danger && !C.dangerClose && styleClock - dangerFeedT > 6) { dangerFeedT = styleClock; awardStyle('DANGER_CLOSE'); }
-    C.dangerClose = danger; C.dangerMult = danger ? 1.5 : 1;
-    // BRIDGE THREAD: cross the span's vertical plane under the deck, between the abutments.
-    const bridges = env.bridges || [];
-    for (let i = 0; i < bridges.length; i++) {
-      const b = bridges[i]; threadCD[i] = Math.max(0, (threadCD[i] || 0) - dt);
-      if (!playerActive) { threadSide[i] = undefined; continue; }
-      const p = S.position, ax = b.b.x - b.a.x, az = b.b.z - b.a.z, L2 = ax * ax + az * az;
-      const side = Math.sign(ax * (p.z - b.a.z) - az * (p.x - b.a.x));
-      const along = ((p.x - b.a.x) * ax + (p.z - b.a.z) * az) / L2;
-      if (threadSide[i] !== undefined && side !== threadSide[i] && side !== 0 && along > 0.04 && along < 0.96 &&
-          p.y > 0 && p.y < (b.under != null ? b.under - 3 : b.a.y - 4) && S.speed > THREAD_SPD && threadCD[i] <= 0) {
-        threadCD[i] = THREAD_CD;
-        awardStyle('BRIDGE_THREAD', Math.round(S.speed * 1.94384) + ' KT');
-      }
-      if (side !== 0) threadSide[i] = side;
-    }
-    // Multiplier on every point scored this frame.
-    const d = (C.score || 0) - scoreSeen;
-    if (d > 0) {
-      const k = C.comboMult * C.dangerMult;
-      if (k > 1) { const bonus = Math.round(d * (k - 1)); C.score += bonus; C.comboBonus += bonus; }
-    }
-    scoreSeen = C.score || 0;
-    const nowMs = performance.now();
-    C.styleFeed = C.styleFeed.filter(s => nowMs - s.born < 3200);
-  }
+  /* ---- style scoring: extracted to src/combat_scoring.js (Phase 1) ---- */
+  const scoring = createScoring({
+    S, C, terrainHeight,
+    env: { canyonX: env.canyonX, bridges: env.bridges, onRadio: env.onRadio, onSfx: env.onSfx },
+    onFlareRefillFull: () => cm.setFlareRecharge(0),
+    GUN_RESUME, LIMP_SAVE_PTS, BW_PTS, INTR_BONUS,
+  });
+  const awardStyle = scoring.awardStyle,
+    noteSweepKill = scoring.noteSweepKill, checkCloseCall = scoring.checkCloseCall,
+    updateStyle = scoring.updateStyle;
+
 
   const _wrQ = new THREE.Quaternion(), _wrE = new THREE.Euler();
   function updateWreck(e, dt) {
@@ -2157,20 +1789,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
   const WING_HP = 30, HIT_IMPULSE = 0.45;
   const DBG_HITS = [];                                          // debug: first hits on bandit 0 (zone@local x/y/z)
   const _hl = new THREE.Vector3(), _qi = new THREE.Quaternion();
-  function hitZone(e, l) {
-    const k = DIFF.gunZoneScale;                                           // >1 = more forgiving envelope
-    if (Math.abs(l.y) > 2.6 * k || l.z < -10.5 * k || l.z > 10.5 * k) return null;
-    const ax = Math.abs(l.x);
-    if (ax > 6.9 * k) return null;
-    if (ax > 1.8) {
-      if (l.z >= -1.5 * k && l.z <= 6.2) {
-        const side = l.x < 0 ? 'L' : 'R';
-        return (side === 'L' ? e.wingOffL : e.wingOffR) ? null : side;   // a severed wing is just air
-      }
-      return l.z > 6.2 && ax < 4.8 * k ? 'TAIL' : null;                   // all-moving tailplanes
-    }
-    return l.z > 2.2 ? 'ENG' : 'CORE';
-  }
+  function hitZone(e, l) { return bandits.hitZone(e, l, DIFF.gunZoneScale); }
   function hitEnemy(e, zone, p, v) {
     hitSparks(p, v);
     C.gunHitsP++;
@@ -2492,7 +2111,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     return out.sort(_rcByScore);
   }
   // Kept for the old debug hooks: best bandit inside the 22 deg sight cone.
-  function boresightTarget(exclude) {
+  function _boresightTarget(exclude) {
     const c = radarCandidates(SIGHT_HALF).filter(x => x.e !== exclude);
     return c.length ? c[0].e : null;
   }
@@ -2780,17 +2399,9 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     for (const st of stores.msl) st.node.visible = !st.mslSpent && !st.aamHidden;
   }
 
-  /* ================================================ RWR (ALR-56C) + ECM */
-  // RWR picture: every hostile emitter at its clock bearing relative to our nose.
-  // paint = engaging fighter's radar on us, acq = its seeker building, lock =
-  // full lock, msl = missile actively tracking us.
-  const ECM_ON = 6, ECM_RECHARGE = 14, ECM_SLOW = 2.5, ECM_BREAK = 0.35;
-  Object.assign(C, { rwr: [], rwrLevel: 0, ecmState: 'READY', ecmT: 0, ecmBreaks: 0, jamming: 0, sectorLow: false });
-  const jamBearings = []; let jamGhostT = 0, sectorLowPrev = false, sectorLowT = -1e9;
-  function relBearing(p) {
-    const a = Math.atan2(p.x - S.position.x, -(p.z - S.position.z)) - S.heading * D2R;
-    return Math.atan2(Math.sin(a), Math.cos(a));
-  }
+  /* ==== RWR (ALR-56C) + ECM state: see src/combat_rwr.js (seam at updateRWR) ==== */
+  const ECM_SLOW = 2.5;   // bandit lock-time stretch while jammer is ACTIVE
+  let sectorLowPrev = false, sectorLowT = -1e9;
   // --- staged missions (NAVAL_BATTLE / CANYON_RUN / ACE_DUEL) ---
   function gunsOnly() { return !!(C.mcfg && C.mcfg.gunsOnly); }
   function spawnStage(i) {
@@ -3061,7 +2672,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
   }
   // High-risk trench shortcut: swept z-plane crossings, no per-frame allocation.
   let _scLoggedSecond = -1;
-  function updateCanyonShortcut(dt) {
+  function updateCanyonShortcut(_dt) {
     const sc = C.sc;
     if (!sc || C.mcfg.gatesPath !== 'CANYON' || C.rtb || C.climb.on) return;
     const pz = sc.pz, x = S.position.x, y = S.position.y, z = S.position.z;
@@ -3100,7 +2711,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
   // Gate frames face down the trench; matrices are static, so they are written once.
   const _cgM = new THREE.Matrix4(), _cgP = new THREE.Vector3(), _cgQ = new THREE.Quaternion(), _cgS = new THREE.Vector3(58 / 30, 3.0, 58 / 30);
   let canyonGatesBuilt = false;
-  function updateCanyonGates(dt, now) {
+  function updateCanyonGates(_dt, _now) {
     const active = !!(C.mcfg.gatesPath === 'CANYON' && C.mcfg.ceiling);
     canyonGates.visible = active;
     if (!active) return;
@@ -3160,7 +2771,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
       spawned++;
     }
   }
-  function updateCeiling(dt, now) {
+  function updateCeiling(dt, _now) {
     const cfg = C.mcfg.ceiling;
     if (!cfg || !C.ceil.live || !C.samSitesOn || C.rtb || C.climb.on) return;
     const missionT = env.getMissionT ? env.getMissionT() : 0;
@@ -3266,7 +2877,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
         ' launched=' + C.samLaunched + ' blocked=' + (C.samLive >= CANYON_SAM_MAX ? 1 : 0));
     }
   }
-  function updateClimb(dt, now) {
+  function updateClimb(dt, _now) {
     if (!C.climb.on) return;
     C.climb.t -= dt;
     C.climb.salvoT -= dt;
@@ -3391,86 +3002,17 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     } else if (p === 4) C.obj = { done: 0, total: 1 };
   }
 
-  function updateRWR(playerActive) {
-    if (C.mcfg && C.mcfg.freeFlight) { C.rwr = []; C.rwrLevel = 0; return; }
-    const list = [];
-    let level = 0;
-    if (playerActive) {
-      for (const e of enemies) {
-        if (!e.alive) continue;
-        const d = e.pos.distanceTo(S.position);
-        const kind = e.bLock >= 1 ? 'lock' : e.bLock > 0.05 ? 'acq' : e.tac === 'ENGAGE' && d < B_LOCK_RANGE * 1.5 ? 'paint' : null;
-        if (!kind) continue;
-        list.push({ b: relBearing(e.pos), kind, d, id: e.id, g: d > 2500 ? 'RADAR' : 'IR', ace: !!(e.aceFlight || e.ace) });
-        level = Math.max(level, kind === 'lock' ? 2 : 1);
-      }
-      for (const m of missiles) {
-        if (!m.active || !m.enemy || !m.target || !m.target.isPlayer || m.lostTrack) continue;
-        list.push({ b: relBearing(m.mesh.position), kind: 'msl', g: m.guidance || 'IR', d: m.mesh.position.distanceTo(S.position) });
-        level = 3;
-      }
-      // Task-force search radars painting us (line of sight, 9 km).
-      for (const t of taskForce) {
-        if (!t.alive) continue;
-        const d = t.pos.distanceTo(S.position);
-        if (d > 9000 || occluded(t.pos, S.position)) continue;
-        list.push({ b: relBearing(t.pos), kind: 'paint', d, id: t.id, g: 'RADAR' });
-        level = Math.max(level, 1);
-      }
-    }
-    // Under friendly jamming the scope is corrupted: real tracks flicker 50 %,
-    // three bogus 'paint' bearings are refreshed every 300 ms.
-    if (C.jamming > 0.5) {
-      const out = [];
-      for (const r of list) if (Math.random() < 0.5) out.push(r);
-      const nowMs = performance.now();
-      if (nowMs - jamGhostT > 300) {
-        jamGhostT = nowMs; jamBearings.length = 0;
-        for (let i = 0; i < 3; i++) jamBearings.push((rand() * 2 - 1) * Math.PI);
-      }
-      for (const b of jamBearings) { out.push({ b, kind: 'paint', d: 800 + rand() * 4000, id: 'JAM' }); level = Math.max(level, 1); }
-      C.rwr = out;
-    } else C.rwr = list;
-    C.rwrLevel = level;
-  }
-  // Z: ALQ-135 internal jammer, 6 s on then a 14 s capacitor recharge.
-  function activateECM() {
-    if (C.mcfg && C.mcfg.freeFlight) return false;
-    if (!env.isReady() || C.dead || C.ecmState !== 'READY') {
-      if (C.ecmState === 'RECHARGE') {
-        if (!drainingBuf && env.isReady() && !C.dead && C.ecmT <= INPUT_BUFFER_S) {
-          inputBuf.ecm = INPUT_BUFFER_S;
-          return false;
-        }
-        say(`ECM RECHARGING — ${C.ecmT.toFixed(1)} S`, 0.9, '#ffbf3f');
-      }
-      return false;
-    }
-    C.ecmState = 'ACTIVE'; C.ecmT = ECM_ON;
-    say('ALQ-135 ECM ACTIVE — JAMMING', 1.6, '#5fe8ff');
-    if (env.onSfx) env.onSfx('ecm', null, 1);
-    return true;
-  }
-  function updateECM(dt) {
-    if (C.ecmState === 'ACTIVE') {
-      C.ecmT -= dt;
-      // Jamming: each established bandit track has a ~35 %/s chance to break.
-      for (const e of enemies) {
-        if (e.alive && e.bLock >= B_SOFT && rand() < ECM_BREAK * dt) {
-          e.bLock = 0; C.ecmBreaks++;
-          say('ECM — ' + (e.type || e.label) + ' LOCK BROKEN', 1.3, '#5fe8ff');
-        }
-      }
-      if (C.ecmT <= 0) { C.ecmState = 'RECHARGE'; C.ecmT = ECM_RECHARGE; say('ECM OFF — RECHARGING', 1.0, '#ffbf3f'); }
-    } else if (C.ecmState === 'RECHARGE') {
-      C.ecmT -= dt;
-      if (C.ecmT <= 0) { C.ecmState = 'READY'; C.ecmT = 0; say('ECM READY', 1.0, '#5fe8ff'); }
-    }
-  }
+  /* ---- RWR + ECM: extracted to src/combat_rwr.js (Phase 2) ---- */
+  const rwrSys = createRWR({
+    S, C, enemies, missiles, say,
+    getTaskForce: () => taskForce, occluded: (a, b) => occluded(a, b),
+    onSfx: env.onSfx, isReady: () => env.isReady(), getDrainingBuf: () => drainingBuf,
+    inputBuf: { get ecm() { return inputBuf.ecm; }, set ecm(v) { inputBuf.ecm = v; } },
+    INPUT_BUFFER_S: 0.14, D2R, B_LOCK_RANGE, B_SOFT, rand,
+  });
+  const updateRWR = rwrSys.updateRWR,
+    activateECM = rwrSys.activateECM, updateECM = rwrSys.updateECM;
 
-  /* ======================================================= missile flight */
-  // WARDEN flight: G cycles FORM -> COVER -> FOCUS. Friendly shots never touch the
-  // hostile director budget, and wingman kills award no player score.
   function setWingOrder(next) {
     const i = Number.isInteger(next) && next >= 0 && next < WING_ORDERS.length
       ? next : (C.wingOrder + 1) % WING_ORDERS.length;
@@ -4315,7 +3857,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
   const ringGeo = new THREE.RingGeometry(0.82, 1.0, 48); ringGeo.rotateX(-Math.PI / 2);
   const rings = Array.from({ length: 4 }, () => {
     const r = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffe2b0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
-    r.visible = false; r.frustumCulled = false; scene.add(r); return { r, t: 0, water: false };
+    r.visible = false; r.frustumCulled = false; scene.add(r); return { r, t: 0, water: false, air: false };
   });
   let ringNext = 0;
   // Expanding shockwave ring (flat, or camera-facing for mid-air impacts).
@@ -4391,476 +3933,45 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
       g.r.material.opacity = (1 - k) * (g.water ? 0.55 : 0.8);
     }
   }
+  /* ---- flares and chaff: extracted to src/combat_countermeasures.js (Phase 5) ---- */
+  const cm = createCountermeasures({
+    THREE, S, C, scene, isReady: () => env.isReady(), getDrainingBuf: () => drainingBuf,
+    inputBuf, INPUT_BUFFER_S, DIFF, enemies, missiles, spo, fire, smoke, groundLevel, say,
+    onSfx: env.onSfx, pushEvent, FLR_MAX, FLR_RECHARGE, FLR_PER_SALVO, FLR_DECOY_RANGE, NM, G0, rand,
+  });
+  const dispenseFlares = cm.dispenseFlares, dispenseChaff = cm.dispenseChaff,
+    updateChaff = cm.updateChaff, updateFlares = cm.updateFlares,
+    flarePool = cm.flarePool, chaffPool = cm.chaffPool, claimFlare = cm.claimFlare,
+    DISPENSERS = cm.DISPENSERS, _bfR = cm._bfR, _bfU = cm._bfU;
+  let playerActiveNow = false;   // per-frame host flag (set in update from opts.playerActive)
 
-  /* ================================================== flares and chaff */
-  // X / G: six magnesium flares + chaff from the tail dispensers. FLR 4 -> 0,
-  // +1 every 8 s. Bandit missiles within 1.2 NM of a burning flare roll once per
-  // salvo: 85 % divert onto a flare ("MISSILE EVADED"). Dispensing also breaks
-  // every bandit's seeker lock (bLock -> 0).
-  // v1.2.67 pooled countermeasures: fixed objects+vectors claimed/released by
-  // hand — dispensing a salvo allocates nothing (was push/clone/splice churn).
-  const flarePool = Array.from({ length: 96 }, () => ({ pos: new THREE.Vector3(), vel: new THREE.Vector3(), kick: new THREE.Vector3(), side: 0, age: 0, life: 1, alive: false, isFlare: true, salvo: 0, emit: 0, owner: null }));
-  function claimFlare() { for (let i = 0; i < flarePool.length; i++) if (!flarePool[i].alive) return flarePool[i]; return null; }
-  const _bfR = new THREE.Vector3(), _bfU = new THREE.Vector3(), _flP = new THREE.Vector3(), _flV = new THREE.Vector3(), _flF = new THREE.Vector3();
-  const DISPENSERS = [new THREE.Vector3(-0.9, -0.55, 6.4), new THREE.Vector3(0.9, -0.55, 6.4)];
-  const flareLights = Array.from({ length: 2 }, () => { const l = new THREE.PointLight(0xffe0a0, 0, 260, 1.8); scene.add(l); return l; });
-  let flareCD = 0, flareRecharge = 0, flareSalvo = 0, playerActiveNow = false;
-  const chaffPool = Array.from({ length: 32 }, () => ({ pos: new THREE.Vector3(), vel: new THREE.Vector3(), life: 0, isChaff: true, id: 0, alive: false }));
-  function claimChaff() { for (let i = 0; i < chaffPool.length; i++) if (!chaffPool[i].alive) return chaffPool[i]; return null; }
-  let chaffCD = 0, chaffRecharge = 0, chaffSalvo = 0;
-  const CHAFF_CD = 0.5, CHAFF_RECHARGE = 10, CHAFF_LIFE = 4.5, CHAFF_DECOY_RANGE = 900;
-  function dispenseFlares() {
-    if (C.mcfg && C.mcfg.freeFlight) return false;
-    if (!env.isReady() || C.dead || C.flares <= 0 || flareCD > 0) {
-      if (!drainingBuf && env.isReady() && !C.dead && (flareCD > 0 || (C.flares <= 0 && flareRecharge > 0 && flareRecharge <= INPUT_BUFFER_S))) {
-        inputBuf.flare = INPUT_BUFFER_S;
-      }
-      return false;
-    }
-    C.flares--; flareCD = 0.45; flareSalvo++;
-    if (C.flares < FLR_MAX && flareRecharge <= 0) flareRecharge = FLR_RECHARGE;
-    const right = _bfR.set(1, 0, 0).applyQuaternion(S.quaternion), up = _bfU.set(0, 1, 0).applyQuaternion(S.quaternion);
-    const fwd = _flF.set(0, 0, -1).applyQuaternion(S.quaternion);
-    for (let i = 0; i < FLR_PER_SALVO; i++) {
-      const side = i % 2 ? 1 : -1;
-      const f = claimFlare(); if (!f) continue;
-      f.pos.copy(DISPENSERS[i % 2]).applyQuaternion(S.quaternion).add(S.position);
-      f.kick.set(0, 0, 0).addScaledVector(right, side * (10 + rand() * 14)).addScaledVector(up, -(6 + rand() * 10)).addScaledVector(fwd, -(2 + rand() * 4));
-      f.vel.copy(S.velocity).multiplyScalar(0.92).add(f.kick);
-      f.side = i % 2; f.age = -i * 0.07; f.life = 3.4 + rand() * 0.8; f.alive = true; f.isFlare = true; f.salvo = flareSalvo; f.emit = 0; f.owner = null;
-    }
-    for (let i = 0; i < 28; i++) {                      // hot orange flare sparks
-      const p = _flP.copy(DISPENSERS[i % 2]).applyQuaternion(S.quaternion).add(S.position);
-      const v = _flV.copy(S.velocity).multiplyScalar(0.85); v.x += (rand() - 0.5) * 40; v.y += (rand() - 0.5) * 40; v.z += (rand() - 0.5) * 40;
-      fire.spawn(spo(p.x, p.y, p.z, v.x, v.y, v.z, 0.35 + rand() * 0.45, 0.9, 0.5, 0.95, 0.5, 0.12, 0.8, 2.6));
-    }
-    for (const e of enemies) if (e.alive && e.pos.distanceTo(S.position) < 2500) e.bLock = 0;   // nearby seekers break lock
-    say('FLARES — ' + C.flares + ' LEFT', 1.0, '#ffe0a0');
-    if (env.onSfx) env.onSfx('flare', S.position, 1);
-    return true;
-  }
-  // Z: chaff cartridge. One cartridge -> a slow foil cloud that decoys RADAR
-  // seekers inside 900 m (one roll per cloud per missile).
-  function dispenseChaff() {
-    if (C.mcfg && C.mcfg.freeFlight) return false;
-    if (!env.isReady() || C.dead || C.chaff <= 0 || chaffCD > 0) {
-      if (!drainingBuf && env.isReady() && !C.dead && (chaffCD > 0 || (C.chaff <= 0 && chaffRecharge > 0 && chaffRecharge <= INPUT_BUFFER_S))) {
-        inputBuf.chaff = INPUT_BUFFER_S;
-      }
-      return false;
-    }
-    C.chaff--; chaffCD = CHAFF_CD;
-    if (C.chaff < C.chaffMax && chaffRecharge <= 0) chaffRecharge = CHAFF_RECHARGE;
-    const cloud = claimChaff();
-    if (!cloud) return true;                              // pool exhausted: cartridge spent, no cloud (32 deep, life 4.5 s)
-    cloud.pos.copy(DISPENSERS[0]).applyQuaternion(S.quaternion).add(S.position);
-    cloud.pos.add(_flP.copy(DISPENSERS[1]).applyQuaternion(S.quaternion).add(S.position)).multiplyScalar(0.5);
-    cloud.vel.copy(S.velocity).multiplyScalar(0.35);
-    cloud.life = CHAFF_LIFE; cloud.isChaff = true; cloud.id = ++chaffSalvo; cloud.alive = true;
-    const p = cloud.pos;
-    for (let i = 0; i < 90; i++) {
-      fire.spawn(spo(p.x + (rand() - 0.5) * 6, p.y + (rand() - 0.5) * 4, p.z + (rand() - 0.5) * 6, cloud.vel.x + (rand() - 0.5) * 14, cloud.vel.y + (rand() - 0.5) * 8, cloud.vel.z + (rand() - 0.5) * 14, 0.45 + rand() * 0.75, 0.7, 0.25, 0.7, 0.7, 0.7, 0.7, 3));
-    }
-    // Radar trackers beyond 2.5 km lose the picture (mirrors the flare rule close in).
-    for (const e of enemies) if (e.alive && e.pos.distanceTo(S.position) > 2500) e.bLock = 0;
-    say('CHAFF — ' + C.chaff + ' LEFT', 1.0, '#d8e4ee');
-    if (env.onSfx) env.onSfx('chaff', S.position, 1);
-    return true;
-  }
-  function updateChaff(dt) {
-    chaffCD = Math.max(0, chaffCD - dt);
-    if (!(C.mcfg && C.mcfg.freeFlight) && C.chaff < C.chaffMax) {
-      chaffRecharge -= dt;
-      if (chaffRecharge <= 0) { C.chaff++; chaffRecharge = C.chaff < C.chaffMax ? CHAFF_RECHARGE : 0; }
-    }
-    for (let i = chaffPool.length - 1; i >= 0; i--) {
-      const c = chaffPool[i];
-      if (!c.alive) continue;
-      c.pos.addScaledVector(c.vel, dt); c.life -= dt;
-      if (c.life <= 0) { c.alive = false; continue; }
-      for (const m of missiles) {
-        if (!m.active || m.guidance !== 'RADAR' || !m.enemy || !m.target || !m.target.isPlayer || m.lostTrack) continue;
-        if (m.chaffSalvo === c.id || m.mesh.position.distanceTo(c.pos) > CHAFF_DECOY_RANGE) continue;
-        m.chaffSalvo = c.id;
-        if (rand() < DIFF.chaffDecoyP) {
-          m.target = c; m.lostTrack = false; m.losPrev.copy(c.pos).sub(m.mesh.position).normalize();
-          C.decoyed = (C.decoyed || 0) + 1; C.score += 250;
-          pushEvent('EVADED', 'CHAFF // RADAR DECOYED', 250, '#d8e4ee');
-          say('CHAFF // RADAR DECOYED', 1.6, '#d8e4ee');
-        }
-      }
-    }
-  }
-  const _flCentre = [new THREE.Vector3(), new THREE.Vector3()], _flCnt = [0, 0];
-  function updateFlares(dt) {
-    flareCD = Math.max(0, flareCD - dt);
-    if (!(C.mcfg && C.mcfg.freeFlight) && C.flares < FLR_MAX) {
-      flareRecharge -= dt;
-      if (flareRecharge <= 0) { C.flares++; flareRecharge = C.flares < FLR_MAX ? FLR_RECHARGE : 0; }
-    }
-    let lit = 0; const centre = _flCentre, cnt = _flCnt;
-    centre[0].set(0, 0, 0); centre[1].set(0, 0, 0); cnt[0] = 0; cnt[1] = 0;
-    for (let i = flarePool.length - 1; i >= 0; i--) {
-      const f = flarePool[i];
-      if (!f.alive) continue;
-      f.age += dt;
-      if (f.age < 0) {                                   // staggered ejection: ride the dispenser until fired
-        f.pos.copy(DISPENSERS[f.side]).applyQuaternion(S.quaternion).add(S.position);
-        f.vel.copy(S.velocity).multiplyScalar(0.92).add(f.kick);
-        continue;
-      }
-      f.vel.multiplyScalar(Math.exp(-dt * 0.6)); f.vel.y -= G0 * 0.55 * dt;
-      f.pos.addScaledVector(f.vel, dt);
-      if (f.age > f.life || f.pos.y < groundLevel(f.pos.x, f.pos.z) || !f.alive) { f.alive = false; continue; }
-      const k = 1 - f.age / f.life;
-      // Blinding magnesium core: one big short-lived additive point per frame, flickering.
-      fire.spawn(spo(f.pos.x, f.pos.y, f.pos.z, f.vel.x, f.vel.y, f.vel.z, 0.05, (16 + rand() * 10) * (0.55 + 0.45 * k), 12, 1, 0.97, 0.85, 1, 0));
-      f.emit += dt * 40;
-      while (f.emit >= 1) {
-        f.emit -= 1;
-        const hot = rand();
-        fire.spawn(spo(f.pos.x, f.pos.y, f.pos.z, f.vel.x * 0.3 + (rand() - 0.5) * 4, f.vel.y * 0.3 + (rand() - 0.5) * 4, f.vel.z * 0.3 + (rand() - 0.5) * 4, 0.18 + rand() * 0.16, (5 + hot * 4) * (0.5 + 0.5 * k), 1.5, 1, 0.9 + 0.1 * hot, 0.55 + 0.4 * hot, 1, 1.5));
-        if (rand() < 0.45) smoke.spawn(spo(f.pos.x, f.pos.y, f.pos.z, (rand() - 0.5) * 2, (rand() - 0.5) * 2, (rand() - 0.5) * 2, 4 + rand() * 2.5, 2.5, 16 + rand() * 8, 0.93, 0.93, 0.92, 0.55, 0.9, 0.8));
-      }
-      const j = lit++ % 2; centre[j].add(f.pos); cnt[j]++;
-    }
-    for (let j = 0; j < flareLights.length; j++) {
-      const l = flareLights[j];
-      if (cnt[j]) { l.position.copy(centre[j].divideScalar(cnt[j])); l.intensity = 220 * (0.7 + 0.3 * rand()); } else l.intensity = 0;
-    }
-    // Decoy roll for bandit missiles near any burning flare (once per missile per salvo).
-    for (const m of missiles) {
-      if (!m.active || !m.enemy || !m.target || !m.target.isPlayer || m.lostTrack) continue;
-      const samDecoy = !!m.sam && !!m.samFlared;
-      if (!samDecoy && m.guidance !== 'IR') continue;
-      let near = null;
-      for (let k = 0; k < flarePool.length; k++) {
-        const f = flarePool[k];
-        if (f.alive && !f.owner && f.age >= 0 && f.salvo !== m.flareSalvo && f.pos.distanceTo(m.mesh.position) < FLR_DECOY_RANGE) { near = f; break; }
-      }
-      if (!near) continue;
-      m.flareSalvo = near.salvo;
-      if (rand() < DIFF.flareDecoyP) {
-        m.target = near; m.losPrev.copy(near.pos).sub(m.mesh.position).normalize();
-        C.decoyed = (C.decoyed || 0) + 1; C.score += 250;
-        if (samDecoy) C.samFlared++;
-        pushEvent('EVADED', 'MISSILE EVADED', 250, '#52ff9c');
-        say('MISSILE EVADED', 1.8, '#4dff91');
-      }
-    }
-  }
-
-  /* ===================================================== surface targets */
-  // Strike targets for >UGB: three SA-type SAM sites on flat island ground and
-  // a destroyer cruising a wide circle in deep water. Destroyed by a bomb blast
-  // (or sustained 20 mm), they burn and smoke, then the set respawns 40 s after
-  // the last one dies. The APG-63 ground-map auto-designates the nearest one
-  // ahead in >UGB; C cycles.
-  const surface = [];
-  const SURF_RESPAWN = 40;
-  let surfRespawn = 0;
-  function surfMat(hex, rough = 0.75, metal = 0.25) { return new THREE.MeshStandardMaterial({ color: hex, roughness: rough, metalness: metal }); }
-  function buildSAM() {
-    const g = new THREE.Group();
-    const conc = surfMat(0x8d8a82, 0.95, 0), olive = surfMat(0x4b5233, 0.8, 0.2), dark = surfMat(0x2a2d2a, 0.6, 0.4), white = surfMat(0xd9dcd6, 0.5, 0.1);
-    const mats = [conc, olive, dark, white];
-    const pad = new THREE.Mesh(new THREE.CylinderGeometry(16, 17, 0.8, 28), conc); pad.position.y = 0.4; g.add(pad);
-    // Twin quad-tube launchers raised at 40 deg on turntables.
-    for (const sx of [-6, 6]) {
-      const tt = new THREE.Group(); tt.position.set(sx, 0.8, 2); g.add(tt);
-      tt.add(new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.4, 6.2), olive).translateY(0.7));
-      const rack = new THREE.Group(); rack.position.y = 1.8; rack.rotation.x = 0.7; tt.add(rack);
-      for (const [x, y] of [[-0.6, 0], [0.6, 0], [-0.6, 1.0], [0.6, 1.0]]) {
-        const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 6.8, 12), olive); tube.rotation.x = Math.PI / 2; tube.position.set(x, y, 0); rack.add(tube);
-        const cap = new THREE.Mesh(new THREE.CircleGeometry(0.4, 12), white); cap.position.set(x, y, -3.41); cap.rotation.y = Math.PI; rack.add(cap);
-      }
-    }
-    // Search radar truck with a rotating dish.
-    const truck = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.4, 7.5), olive); truck.position.set(0, 2.0, -8); g.add(truck);
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 5.5, 8), dark); mast.position.set(0, 5.9, -8); g.add(mast);
-    const dish = new THREE.Group(); dish.position.set(0, 8.8, -8); g.add(dish);
-    const d = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 0.25, 20, 1, true), dark); d.rotation.x = Math.PI / 2 - 0.3; dish.add(d);
-    dish.add(new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.5, 0.3), dark));
-    for (const [x, z] of [[-11, -2], [11, -4]]) { const s = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.0, 5.2), olive); s.position.set(x, 1.8, z); g.add(s); }
-    return { g, spin: dish, mats, r: 18, kind: 'SAM SITE', hp: 50 };
-  }
-  // Jammer bunker geometry is built ONCE and shared by all four sites. Materials are
-  // per-site (destroySurface darkens t.mats on death), so one kill cannot black out the rest.
-  const STRIKE_GEO = {
-    bunker: new THREE.BoxGeometry(14, 5, 10), roof: new THREE.BoxGeometry(15, 1.2, 11),
-    mast: new THREE.CylinderGeometry(0.4, 0.6, 18, 6), cross: new THREE.BoxGeometry(6, 0.3, 0.3),
-    barge: new THREE.BoxGeometry(30, 8, 30)
-  };
-  const strikeTargets = [];
-  function buildStrikeTgt(i) {
-    const g = new THREE.Group();
-    const conc = surfMat(0x5a5e57, 0.92, 0.08), steel = surfMat(0x8d918f, 0.7, 0.3);
-    const bunker = new THREE.Mesh(STRIKE_GEO.bunker, conc); bunker.position.y = 2.5; g.add(bunker);
-    const roof = new THREE.Mesh(STRIKE_GEO.roof, conc); roof.position.y = 5.4; roof.rotation.x = -0.14; g.add(roof);
-    const mast = new THREE.Mesh(STRIKE_GEO.mast, steel); mast.position.set(0, 14, 0); g.add(mast);
-    const cross = new THREE.Mesh(STRIKE_GEO.cross, steel); cross.position.set(0, 20.5, 0); g.add(cross);
-    const hp = Math.round(STRIKE_HP_K * 50);                 // SAM SITE hp (buildSAM)
-    const t = { g, mats: [conc, steel], matHex: [0x5a5e57, 0x8d918f], r: 12, kind: 'STRIKE_TGT',
-      label: 'JAMMER-0' + (i + 1), hp, hpMax: hp, strike: true };
-    strikeTargets.push(t);
-    return t;
-  }
-  function strikeAlive() { for (let i = 0; i < strikeTargets.length; i++) if (strikeTargets[i].alive) return true; return false; }
+  /* ---- surface targets (SAM/AAA/strike): extracted to src/combat_sam_aaa.js (Phase 5) ---- */
+  const samAaa = createSamAaa({
+    THREE, S, C, scene, terrainHeight,
+    env: {
+      canyonCenter: env.canyonCenter, bridges: env.bridges, canyonX: env.canyonX,
+      terrainCenter: env.terrainCenter, sectorAt: env.sectorAt,
+      onSmoke: env.onSmoke, onRadio: env.onRadio, onTele: env.onTele,
+      onSlowMo: env.onSlowMo, onWing: env.onWing, debug: env.debug, getMapProps: env.getMapProps,
+    },
+    explosion, pushEvent, say, awardStyle, designate,
+    fleetAlive: () => fleetAlive(), stagedMission: () => stagedMission(), spawnFleet: () => spawnFleet(),
+    fire, smoke, spo, emitStamp,
+    subWorld: (s, out) => subWorld(s, out), SUB_TGT, SITE_TGT, SITE_ON,
+    STRIKE_N, STRIKE_HP_K, STRIKE_PTS, CLIMB_WALL_T, rand, clamp, D2R,
+    navalState: undefined,
+  });
+  const surface = samAaa.surface, strikeTargets = samAaa.strikeTargets,
+    surfMat = samAaa.surfMat,
+    spawnSurface = samAaa.spawnSurface, destroySurface = samAaa.destroySurface,
+    damageSurface = samAaa.damageSurface, updateSurface = samAaa.updateSurface,
+    autoGroundTarget = samAaa.autoGroundTarget,
+    cycleGroundTarget = samAaa.cycleGroundTarget, strikeAlive = samAaa.strikeAlive;
   const JAM_C = (() => {
     const cc = env.canyonCenter || { x: -5600, z: -8200 }, b = env.bridges && env.bridges[0];
     const mid = b ? b.a.clone().lerp(b.b, 0.5) : { x: 0, z: 0 };
     return [{ x: cc.x, z: cc.z }, { x: mid.x, z: mid.z }];
   })();
-  function siteSpots() {
-    const r = (() => { let a = 90731; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();
-    const cx = env.terrainCenter.x, cz = env.terrainCenter.z, land = [];
-    let sea = null;
-    // Island SAM sites: on SEC-02 Bridge Strait ground first (headlands / coasts), else anywhere.
-    const inStrait = (x, z) => !env.sectorAt || env.sectorAt(x, z).id === 2;
-    for (let i = 0; i < 8000 && (land.length < 3 || !sea); i++) {
-      const a = r() * Math.PI * 2, d = 1500 + r() * 9000, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
-      const h = terrainHeight(x, z);
-      if (land.length < 3 && h > 12 && h < 260 && (i > 6000 || inStrait(x, z))) {
-        let flat = true;
-        for (const [ox, oz] of [[30, 0], [-30, 0], [0, 30], [0, -30]]) if (Math.abs(terrainHeight(x + ox, z + oz) - h) > 6) flat = false;
-        if (flat && land.every(p => Math.hypot(p.x - x, p.z - z) > 2600)) land.push({ x, z, h });
-      }
-      if (!sea && d > 5000) {
-        let deep = true;
-        for (const [ox, oz] of [[0, 0], [600, 0], [-600, 0], [0, 600], [0, -600]]) if (terrainHeight(x + ox, z + oz) > -25) deep = false;
-        if (deep) sea = { x, z };
-      }
-    }
-    return { land, sea };
-  }
-  // Land targets (SAM sites + SEC-02 coastal flak nests); the naval task force is
-  // managed separately (spawnFleet) and kept in the same `surface` list.
-  // SAM / AAA sites own every geometry + material they use (buildSAM / buildFlak),
-  // so a retired site must free them or each respawn leaks ~90 GPU geometries.
-  function disposeGroup(g) {
-    g.traverse(o => {
-      if (o.geometry) o.geometry.dispose();
-      if (o.material) { if (Array.isArray(o.material)) for (const m of o.material) m.dispose(); else o.material.dispose(); }
-    });
-  }
-  function spawnSurface() {
-    if (C.mcfg.enemyMsl === false && C.mcfg.wingmen === 'NONE') return;
-    for (let i = surface.length - 1; i >= 0; i--) if (!surface[i].fleet && !surface[i].strike) { scene.remove(surface[i].g); disposeGroup(surface[i].g); surface.splice(i, 1); }
-    const { land } = siteSpots();
-    land.forEach((p, i) => {
-      const t = buildSAM();
-      t.g.position.set(p.x, p.h, p.z); t.g.rotation.y = i * 1.7;
-      Object.assign(t, { pos: new THREE.Vector3(p.x, p.h + 2, p.z), alive: true, burn: 0, label: 'SAM ' + (i + 1), id: 'S' + (i + 1) });
-      scene.add(t.g); surface.push(t);
-    });
-    // Coastal flak nests on the bridge headlands, 260 m inland from each abutment.
-    let n = 0;
-    for (const b of env.bridges || []) {
-      for (const [a, o] of [[b.a, b.b], [b.b, b.a]]) {
-        const dx = a.x - o.x, dz = a.z - o.z, l = Math.hypot(dx, dz) || 1, x = a.x + dx / l * 260, z = a.z + dz / l * 260, h = terrainHeight(x, z);
-        if (h < 4) continue;
-        const t = buildFlak();
-        t.g.position.set(x, h, z);
-        Object.assign(t, { pos: new THREE.Vector3(x, h + 2, z), alive: true, burn: 0, label: 'AAA ' + (++n), id: 'F' + n, flakCD: rand() * 2 });
-        scene.add(t.g); surface.push(t);
-      }
-    }
-    // Strike jammers spawn once per sortie: never re-created by the 40 s surface respawn.
-    if (!surface.some(t => t.strike)) {
-      for (let i = 0; i < STRIKE_N; i++) {
-        const t = buildStrikeTgt(i);
-        let x, y, z;
-        if (i < 2) {                                          // canyon floor: flat bank inside 260 m of the gorge centreline
-          z = i === 0 ? -6400 : -7600;
-          const cx = env.canyonX ? env.canyonX(z) : -5600;
-          let found = false;
-          for (let d = 0; d <= 260 && !found; d += 10) {
-            const sides = d === 0 ? [1] : [1, -1];
-            for (const s of sides) {
-              const px = cx + s * d, h = terrainHeight(px, z);
-              if (h < 1 || h > 25) continue;
-              const slope = Math.hypot(terrainHeight(px + 12, z) - terrainHeight(px - 12, z),
-                terrainHeight(px, z + 12) - terrainHeight(px, z - 12)) / 24;
-              if (slope >= 0.35) continue;
-              x = px; y = h; found = true; break;
-            }
-          }
-          if (!found) {                                       // gorge water: pooled 30x8x30 grey barge
-            x = cx; y = 8;
-            const barge = new THREE.Mesh(STRIKE_GEO.barge, surfMat(0x808080, 0.85, 0.1));
-            barge.position.y = -4; t.g.add(barge); t.mats.push(barge.material); t.matHex.push(0x808080);
-          }
-        } else {                                              // Bridge Strait main span: pier footings, 30 m inboard
-          const b = env.bridges && env.bridges[0], tw = b && b.towers[i - 2];
-          if (tw) {
-            const mid = b.a.clone().lerp(b.b, 0.5), dx = mid.x - tw.x, dz = mid.z - tw.z, l = Math.hypot(dx, dz) || 1;
-            x = tw.x + dx / l * 30; z = tw.z + dz / l * 30;
-          } else { x = -2700; z = -3900; }
-          y = 6;                                              // pier top
-        }
-        t.g.position.set(x, y, z);
-        Object.assign(t, { pos: new THREE.Vector3(x, y + 2, z), vel: new THREE.Vector3(), alive: true, burn: 0, id: 'J' + (i + 1) });
-        scene.add(t.g); surface.push(t);
-      }
-    }
-    if (C.groundTgt && !surface.includes(C.groundTgt)) C.groundTgt = null;
-  }
-  function destroySurface(t) {
-    if (!t.alive) return;
-    t.alive = false; t.burn = t.fleet ? 70 : 45;
-    for (const m of t.mats) m.color.multiplyScalar(0.28);
-    explosion(t.pos, t.ship ? 3.2 : 2.4, { kind: t.ship ? 'ship' : 'ground' });
-    // Persistent oil-fire column (ambient.js). FORT claims two and gets a fire burst.
-    if (env.onSmoke) env.onSmoke(t.pos, t.kind === 'FORT' ? 2 : 1);
-    const pts = t.strike ? STRIKE_PTS : t.kind === 'CARRIER' ? 6000 : t.ship ? 2500 : t.kind === 'FLAK' ? 800 : 1200;
-    C.score += pts; C.kills++;
-    pushEvent('DESTROYED', `${t.kind} ${t.label} ${t.ship ? 'SUNK' : 'DESTROYED'}`, pts, '#52ff9c');
-    say(t.kind === 'CARRIER' ? 'CARRIER IS GOING DOWN — MASSIVE SECONDARIES!' : t.ship ? 'SHACK! DESTROYER IS GOING DOWN'
-      : t.kind === 'FLAK' ? 'SHACK! FLAK NEST SILENCED' : 'SHACK! SAM SITE DESTROYED', 2.4);
-    if (t.fleet) {
-      t.secondaries = t.kind === 'CARRIER' ? [0.5, 1.1, 1.8, 2.6, 3.5, 4.6, 6.0, 7.6] : [0.6, 1.4, 2.5, 3.9];
-      if (C.designated === t) designate(null);
-      if (env.onRadio) env.onRadio(fleetAlive() ? 'SHIP_SUNK' : 'FLEET_SUNK', { kind: t.kind });
-    }
-    if (t.strike) {
-      if (env.onTele) env.onTele('STRIKE_KILL', t.pos);
-      pushEvent('DESTROYED', (t.kind === 'FORT' ? 'BUNKER DOWN // ' : 'JAMMER DOWN // ') + t.label, STRIKE_PTS, '#ffbf3f');
-      if (t.kind === 'FORT') {
-        C.ceil.live = false; C.climb.on = true; C.climb.t = CLIMB_WALL_T; C.climb.sams = 0;
-        C.climb.salvoT = 0; C.climb.rail = 0; C.climb.railT = 0;
-        if (env.onWing) env.onWing('SAM WALL — FLARES, FLARES!', 'WARDEN-2');
-        C.climbBanner = performance.now();
-        if (env.onSlowMo) env.onSlowMo();
-        if (env.onRadio) env.onRadio('CLIMB_OUT');
-        if (env.debug) console.log('[ANGELS_ZERO] fort destroyed // climb out');
-      }
-      if (env.onSlowMo) env.onSlowMo();
-      if (!strikeAlive()) { C.strikeDoneT = performance.now(); say('[ STRIKE COMPLETE // JAMMERS DOWN ]', 3, '#ffd45a'); }
-    }
-    if (C.groundTgt === t) { C.groundTgt = null; C.ccrpArmed = false; }
-    awardStyle('KILL');
-    C.killFlash = { t: performance.now(), mult: C.comboMult };
-  }
-  function damageSurface(t, n) {
-    if (!t.alive) return;
-    if (t.ship && t.hpMax === undefined) t.hpMax = t.hp;
-    t.hp -= n;
-    if (t.hp > 0) emitStamp(t, 0);
-    if (t.ship && !t.smokeClaimed && t.hpMax && t.hp > 0 && t.hp < t.hpMax * 0.5) {
-      t.smokeClaimed = true;
-      if (env.onSmoke) env.onSmoke(t.pos, 1);
-    }
-    if (t.fleet) naval.fleetState.provoked = true;
-    if (t.fleet && !naval.fleetState.hitSaid && n >= 20) { naval.fleetState.hitSaid = true; if (env.onRadio) env.onRadio('FLEET_HIT'); }
-    if (t.hp <= 0) destroySurface(t);
-  }
-  function updateSurface(dt) {
-    // Keep pooled weak-point targets in sync before any hit test this frame.
-    for (let i = 0; i < SUB_TGT.length; i++) {
-      const v = SUB_TGT[i];
-      if (v.ship && v.ship.alive && v.ship.sub.on) { subWorld(v.ship, v.pos); v.alive = true; }
-      else { v.alive = false; v.ship = null; }
-    }
-    const canyon = !!(C.mcfg && C.mcfg.ceiling);
-    for (let i = 0; i < SITE_TGT.length; i++) SITE_TGT[i].alive = canyon && SITE_ON[i] === 1;
-    let anyAlive = false;
-    for (const t of surface) {
-      if (t.spin) t.spin.rotation.y += dt * (t.alive ? 1.6 : 0);
-      if (t.ship) {
-        if (t.alive && t.fleet) { /* formation steaming: updateFleet() */ }
-        else if (t.alive) {
-          t.ang += dt * t.speed / t.orbitR;
-          t.pos.set(t.center.x + Math.cos(t.ang) * t.orbitR, 0, t.center.z + Math.sin(t.ang) * t.orbitR);
-          t.vel.set(-Math.sin(t.ang) * t.speed, 0, Math.cos(t.ang) * t.speed);
-          t.g.position.copy(t.pos); t.g.rotation.y = Math.PI - t.ang;              // bow (-Z local) along the direction of travel
-          applyShipWaves(t, t.pos.x, t.pos.z, -Math.sin(t.ang), Math.cos(t.ang));
-          if (rand() < dt * 6) {                                                    // bow wave / stern wake foam
-            _fp.set(0, 0, 71).applyQuaternion(t.g.quaternion).add(t.pos);
-            smoke.spawn(spo(_fp.x + (rand() - 0.5) * 10, 1, _fp.z + (rand() - 0.5) * 10, 0, 0.3, 0, 6, 8, 26, 0.92, 0.95, 0.97, 0.45, 0.2));
-          }
-        } else {                                                                    // listing and settling
-          t.sink = Math.min(t.sink + dt * 0.5, t.sinkMax || 14); t.vel.set(0, 0, 0);
-          t.g.position.y = -t.sink; t.g.rotation.z = Math.min(0.32, t.sink * 0.03);
-          if (t.wake) t.wake.position.y = 0.6 + t.sink;                       // wake stays on the surface
-        }
-      }
-      if (t.alive && !t.strike) anyAlive = true;                // jammers don't gate the 40 s SAM / AAA respawn
-      else if (t.burn > 0) {
-        t.burn -= dt;
-        if (rand() < dt * 14) fire.spawn(spo(t.pos.x + (rand() - 0.5) * t.r, t.pos.y + 3, t.pos.z + (rand() - 0.5) * t.r, 0, 6, 0, 0.7 + rand() * 0.5, 6, 14, 1, 0.5 + rand() * 0.3, 0.12, 0.85, 1.2));
-        if (rand() < dt * 10) { const gg = 0.07 + rand() * 0.05; smoke.spawn(spo(t.pos.x + (rand() - 0.5) * t.r * 0.6, t.pos.y + 5, t.pos.z + (rand() - 0.5) * t.r * 0.6, (rand() - 0.5) * 3, 10 + rand() * 6, (rand() - 0.5) * 3, 8 + rand() * 4, 12, 70, gg, gg, gg, 0.75, 0.4, 2)); }
-      }
-    }
-    // Staged missions (NAVAL / CANYON / ACE) own every surface target: no legacy
-    // 40 s jammer / task-force respawn, which used to resurrect ships in ACE_DUEL.
-    if (surface.length && !anyAlive && !stagedMission() && !(C.mcfg && C.mcfg.freeFlight)) {
-      surfRespawn += dt;
-      if (surfRespawn > SURF_RESPAWN) { surfRespawn = 0; spawnSurface(); spawnFleet(); say('NEW STRIKE TARGETS ON THE GROUND MAP', 2.5); }
-    } else surfRespawn = 0;
-  }
-  // Ground-map designation for >UGB: nearest live target within 45 deg of the
-  // flight path and 25 km. cycle=true picks the next one by range.
-  const _gcPool = Array.from({ length: 64 }, () => ({ t: null, d: 0, ang: 0 })), _gcOut = [];
-  const _gcV = { x: 0, z: 0 };
-  function groundCandidates() {
-    _gcOut.length = 0;
-    const mp = env.getMapProps && env.getMapProps();
-    if (mp && !mp.islands && !mp.terrain) return _gcOut;
-    _gcV.x = S.velocity.x; _gcV.z = S.velocity.z;
-    let vl = Math.hypot(_gcV.x, _gcV.z);
-    if (vl < 1) { _gcV.x = 0; _gcV.z = -1; vl = 1; }
-    _gcV.x /= vl; _gcV.z /= vl;
-    let n = 0;
-    const add = t => {
-      if (!t || !t.alive || n >= _gcPool.length) return;
-      const dx = t.pos.x - S.position.x, dz = t.pos.z - S.position.z, d = Math.hypot(dx, dz);
-      if (d > 25000) return;
-      const ang = Math.acos(clamp((dx * _gcV.x + dz * _gcV.z) / Math.max(d, 1), -1, 1));
-      if (ang > 45 * D2R) return;
-      const c = _gcPool[n++]; c.t = t; c.d = d; c.ang = ang;
-    };
-    for (const t of surface) add(t);
-    // Linked weak points become ground-designatable virtual targets.
-    for (let i = 0; i < SUB_TGT.length; i++) {
-      const v = SUB_TGT[i];
-      if (v.ship && v.ship.alive && v.ship.sub.on) { subWorld(v.ship, v.pos); v.alive = true; }
-      else { v.alive = false; v.ship = null; }
-      add(v);
-    }
-    const canyon = !!(C.mcfg && C.mcfg.ceiling);
-    for (let i = 0; i < SITE_TGT.length; i++) {
-      const v = SITE_TGT[i];
-      v.alive = canyon && SITE_ON[i] === 1;
-      if (v.alive) add(v);
-    }
-    // Insertion sort, strike targets first then by range (no array allocations).
-    for (let i = 1; i < n; i++) {
-      const c = _gcPool[i]; let j = i - 1;
-      while (j >= 0 && ((_gcPool[j].t.strike ? 1 : 0) < (c.t.strike ? 1 : 0) ||
-        ((_gcPool[j].t.strike ? 1 : 0) === (c.t.strike ? 1 : 0) && _gcPool[j].d > c.d))) { _gcPool[j + 1] = _gcPool[j]; j--; }
-      _gcPool[j + 1] = c;
-    }
-    for (let i = 0; i < n; i++) _gcOut.push(_gcPool[i]);
-    return _gcOut;
-  }
-  function autoGroundTarget() {
-    const g = C.groundTgt;
-    if (g && g.alive) {
-      // Keep it while it is still ahead of the 3-9 line; once overflown, re-pick.
-      const dx = g.pos.x - S.position.x, dz = g.pos.z - S.position.z;
-      if (dx * S.velocity.x + dz * S.velocity.z > 0 || C.ccrpArmed) return;
-    }
-    const c = groundCandidates();
-    C.groundTgt = c.length ? c[0].t : null;
-  }
-  function cycleGroundTarget() {
-    const c = groundCandidates();
-    if (!c.length) { C.groundTgt = null; say('NO SURFACE TARGET AHEAD', 1.0, '#ffbf3f'); return null; }
-    const i = c.findIndex(x => x.t === C.groundTgt);
-    C.groundTgt = c[(i + 1) % c.length].t; C.ccrpArmed = false;
-    say('GROUND TGT — ' + C.groundTgt.kind + ' ' + C.groundTgt.label, 1.1);
-    return C.groundTgt;
-  }
 
   /* ========================================= naval task force (SEC-04) */
   // Enemy carrier strike group: 1 CVN (angled flight deck, island with a turning
@@ -4883,7 +3994,7 @@ const lockList = [];
   const naval = createCombatNaval({
     THREE, C, S, scene, env,
     getSurface: () => surface, getDiff: () => DIFF, getSubTgt: () => SUB_TGT,
-    surfMat, rand, fire, spo, enemyTracers, missionUpdate, applyShipWaves,
+    surfMat, rand, smoke, D2R, SHIP_SAM_CD, fire, spo, enemyTracers, missionUpdate, applyShipWaves,
     SHIP_HP, SHIP_SCALE, SUB_HP, SUB_OFF, FLAG_SALVO_MIN, FLAG_SALVO_MAX, CAT_JBD_UP,
     CAT_BOW, CAT_WAIST, CAT_JBD_DZ, CARRIER_LEN, CARRIER_DECK_Y, DECK_HALF_W, DECK_HALF_L,
     mergeGeometries, disposeObject3D,
@@ -5156,7 +4267,7 @@ const lockList = [];
     if (playerActiveNow && !C.dead && S.position.distanceTo(p) < DIFF.flakRadius) { damagePlayer(DIFF.flakDmg); C.hitFlash = 0.12; }
   }
   const PLAYER_TGT = { pos: S.position, vel: S.velocity, alive: true, isPlayer: true };
-  function samsInAir() { let n = 0; for (const m of missiles) if (m.active && m.sam) n++; return n; }
+  function _samsInAir() { let n = 0; for (const m of missiles) if (m.active && m.sam) n++; return n; }
   // Surface-to-air launch from a mount: boost up and toward the player.
   function surfaceSAM(from, label, aim, lockDelay, brutal = false) {
     if (C.samLive >= CANYON_SAM_MAX) return false;
@@ -5276,15 +4387,6 @@ const lockList = [];
   // ARCHIPELAGO AFB: two friendly CIWS mounts (white-gold tracer streams, 1.8 km)
   // and a SAM launcher (5 km) engaging bandits / bombers over the base; their kills
   // are credited to the base, not the player.
-  function buildFlak() {
-    const g = new THREE.Group();
-    const sand = surfMat(0x8a7f62, 0.95, 0), olive = surfMat(0x4b5233, 0.8, 0.2), dark = surfMat(0x2a2d2a, 0.6, 0.4);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(5, 1.2, 6, 18), sand); ring.rotation.x = Math.PI / 2; ring.position.y = 0.9; g.add(ring);
-    const spin = new THREE.Group(); spin.position.y = 1.6; g.add(spin);
-    spin.add(new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2, 1.4, 10), olive));
-    for (const sx of [-0.5, 0.5]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 4.2, 6), dark); b.rotation.x = Math.PI / 2 - 0.7; b.position.set(sx, 1.6, -1.5); spin.add(b); }
-    return { g, spin, mats: [sand, olive, dark], r: 10, kind: 'FLAK', hp: 40, aimSpin: true };
-  }
   const BASE = { ciws: [], sams: [], samCD: 4, ciwsT: 0, acc: 0 };
   const baseTracers = new Tracers(200, new THREE.Color(2.5, 2.2, 1.5), new THREE.Color(1.0, 0.5, 0.15));
   function buildBaseDefences() {
@@ -5677,8 +4779,8 @@ const lockList = [];
     if (!C.weaponsLock.msl) rearm('msl');
     if (!C.weaponsLock.spw) rearm('bomb');
     for (const st of stores.msl) st.aamHidden = false;
-    ripple.length = 0; aamRack = 0; flareRecharge = 0; clearInputBuffer();
-    for (const c of chaffPool) c.alive = false; chaffCD = 0; chaffRecharge = 0; C.chaff = C.chaffMax; C.notchT = 0;
+    ripple.length = 0; aamRack = 0; cm.setFlareRecharge(0); clearInputBuffer();
+    cm.resetPools();
     Object.assign(C, { bombs: stores.bomb.length, bombReload: 0, flares: FLR_MAX, aam4: AAM4_MAX, aam4Reload: 0, qaam: QAAM_MAX, qaamReload: 0, ammo: GUN_MAX, missiles: MSL_MAX,
       reload: 0, missileReload: 0, gunHeat: 0, gunOverheat: false, engineOut: null, engineFire: false, hydraulic: false, health: 100, hitFlash: 0 });
     if (C.weaponsLock.msl) { C.missiles = 0; C.aam4 = 0; C.qaam = 0; }
@@ -5702,8 +4804,7 @@ const lockList = [];
     C.zones.L_WING = C.zones.R_WING = C.zones.L_FUSE = C.zones.R_FUSE = C.zones.TAIL = 0;
     resetEngines();
     director.reset();
-    flareRecharge = 0;
-    for (const c of chaffPool) c.alive = false; chaffCD = 0; chaffRecharge = 0; C.chaff = C.chaffMax; C.notchT = 0;
+    cm.resetPools();
     Object.assign(C, { ammo: C.weaponsLock.gun ? 0 : GUN_MAX, missiles: C.weaponsLock.msl ? 0 : MSL_MAX, reload: 0, missileReload: 0, lockTarget: null, nextTarget: null, designated: null, health: 100, dead: false, hitFlash: 0, missileWarning: 0,
       lockProgress: 0, lockState: 'NONE', rwrTrack: false, banditLock: 0, events: [], tti: undefined, pitbull: false,
       gunRounds: 0, gunHitsP: 0, mslFiredP: 0, mslHitsP: 0, playerLaunches: 0, maxDmg: 0, traps: 0, furballKills: 0, lowHpSaid: false });
@@ -5727,7 +4828,7 @@ const lockList = [];
     if (!(C.mcfg && C.mcfg.stages && C.mcfg.stages.length)) resetWaves();
     waveKill0 = C.kills || 0;
     sectorLowPrev = false; sectorLowT = -1e9;
-    mslCooldown = 0; gunAcc = 0;
+    mslCooldown = 0; guns.resetGunAcc();
     if (C.weaponsLock.msl) { C.missiles = 0; C.aam4 = 0; C.qaam = 0; }   // ACE_DUEL: HUD/MFD never show a round
     if (C.weaponsLock.spw) C.bombs = 0;
   }
@@ -5793,8 +4894,8 @@ const lockList = [];
     updateClimb(dt, now);
     // Return Line: crossing south-to-north resupplies the jet; 25 s re-arm cooldown.
     returnMat.opacity = 0.22 + 0.16 * (0.5 + 0.5 * Math.sin(now * 2.2));
-    if (!S.onGround && prevReturnZ < RETURN_Z && S.position.z >= RETURN_Z && styleClock - lastReturn > RETURN_CD) {
-      lastReturn = styleClock;
+    if (!S.onGround && prevReturnZ < RETURN_Z && S.position.z >= RETURN_Z && performance.now() / 1000 - lastReturn > RETURN_CD) {
+      lastReturn = performance.now() / 1000;
       if (!C.weaponsLock.msl) { rearm('msl'); C.aam4 = AAM4_MAX; C.qaam = QAAM_MAX; }
       if (!C.weaponsLock.spw) rearm('bomb');
       C.flares = FLR_MAX; C.chaff = C.chaffMax;
@@ -6185,9 +5286,9 @@ const lockList = [];
     // Debug: put bogey i straight ahead of the player at `dist` metres, flying away.
     placeAhead(i, dist) {
       const e = enemies[i]; if (!e) return;
-      const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(S.quaternion);
+      const fwd = _fxV.set(0, 0, -1).applyQuaternion(S.quaternion);
       e.pos.copy(S.position).addScaledVector(fwd, dist); e.fwd.copy(fwd); e.alive = true; e.wreck = null; e.hp = 100;
-      e.center.copy(e.pos).addScaledVector(new THREE.Vector3(fwd.z, 0, -fwd.x), 4000); e.radius = 4000; e.alt = e.pos.y;
+      e.center.copy(e.pos); e.center.x += fwd.z * 4000; e.center.z += -fwd.x * 4000; e.radius = 4000; e.alt = e.pos.y;
       e.speed = 170; orient(e); writeFleet();
     },
     // Debug: bogey i launches a soft- or full-lock missile at the player now.
@@ -6200,17 +5301,17 @@ const lockList = [];
     // Debug: put bogey i at azimuth az (deg, + right) / elevation el (deg, + up) off the nose at `dist` m, flying our heading.
     placeAt(i, az, el, dist) {
       const e = enemies[i]; if (!e) return;
-      const dir = new THREE.Vector3(Math.sin(az * D2R) * Math.cos(el * D2R), Math.sin(el * D2R), -Math.cos(az * D2R) * Math.cos(el * D2R)).applyQuaternion(S.quaternion);
-      const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(S.quaternion);
+      const dir = _fxV.set(Math.sin(az * D2R) * Math.cos(el * D2R), Math.sin(el * D2R), -Math.cos(az * D2R) * Math.cos(el * D2R)).applyQuaternion(S.quaternion);
+      const fwd = _fxBack.set(0, 0, -1).applyQuaternion(S.quaternion);
       e.pos.copy(S.position).addScaledVector(dir, dist); e.fwd.copy(fwd); e.alive = true; e.wreck = null; e.hp = 100;
       resetAI(e); e.speed = S.velocity.length(); e.vel.copy(fwd).multiplyScalar(e.speed); e.prev.copy(e.pos);
-      e.center.copy(e.pos).addScaledVector(new THREE.Vector3(fwd.z, 0, -fwd.x), 40000); e.radius = 40000; e.alt = e.pos.y;
+      e.center.copy(e.pos); e.center.x += fwd.z * 40000; e.center.z += -fwd.x * 40000; e.radius = 40000; e.alt = e.pos.y;
       orient(e); writeFleet();
     },
     // Debug: bogey i head-on at `dist` m, nose-to-nose with the player. noBreak = deliberate ram test.
     placeHeadOn(i, dist, noBreak) {
       const e = enemies[i]; if (!e) return;
-      const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(S.quaternion);
+      const fwd = _fxV.set(0, 0, -1).applyQuaternion(S.quaternion);
       e.pos.copy(S.position).addScaledVector(fwd, dist); e.fwd.copy(fwd).negate(); e.alive = true; e.wreck = null; e.hp = 100;
       resetAI(e); e.noBreak = !!noBreak; e.vel.copy(e.fwd).multiplyScalar(e.speed); e.prev.copy(e.pos); e.mslCD = 99; e.burstCD = 99;
       orient(e); writeFleet();
@@ -6231,13 +5332,13 @@ const lockList = [];
     wingTest(i, side, dist) {
       const e = enemies[i]; if (!e) return;
       aiPassive = true;
-      const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(S.quaternion), right = new THREE.Vector3(1, 0, 0).applyQuaternion(S.quaternion);
+      const fwd = _fxV.set(0, 0, -1).applyQuaternion(S.quaternion), right = _fxBack.set(1, 0, 0).applyQuaternion(S.quaternion);
       const off = side === 'L' ? 5.0 : side === 'R' ? -5.0 : 0;               // 8 mrad spread stays on the outer wing
       e.pos.copy(S.position).addScaledVector(fwd, dist).addScaledVector(right, off);
       e.fwd.copy(fwd); e.alive = true; e.wreck = null; e.hp = 100; resetAI(e); e.noBreak = true;
       e.speed = S.velocity.length(); e.cruise = e.abSpeed = e.speed; e.vel.copy(fwd).multiplyScalar(e.speed); e.prev.copy(e.pos);
-      e.center.copy(e.pos).addScaledVector(new THREE.Vector3(fwd.z, 0, -fwd.x), 60000); e.radius = 60000; e.alt = e.pos.y;
-      { const r = e.pos.clone().sub(e.center).setY(0).normalize(); e.dir = (-r.z * fwd.x + r.x * fwd.z) >= 0 ? 1 : -1; }   // patrol circle runs along our heading
+      e.center.copy(e.pos); e.center.x += fwd.z * 60000; e.center.z += -fwd.x * 60000; e.radius = 60000; e.alt = e.pos.y;
+      { const rx = e.pos.x - e.center.x, rz = e.pos.z - e.center.z, rl = Math.hypot(rx, rz) || 1; e.dir = (-(rz / rl) * fwd.x + (rx / rl) * fwd.z) >= 0 ? 1 : -1; }   // patrol circle runs along our heading
       e.mslCD = 999; e.burstCD = 999; e.flaresLeft = 0;
       orient(e); writeFleet();
     },
@@ -6252,7 +5353,7 @@ const lockList = [];
     // Debug: put bogey i on the player's six at `dist` metres, nose on, pursuing.
     placeBehind(i, dist) {
       const e = enemies[i]; if (!e) return;
-      const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(S.quaternion);
+      const fwd = _fxV.set(0, 0, -1).applyQuaternion(S.quaternion);
       e.pos.copy(S.position).addScaledVector(fwd, -dist); e.fwd.copy(fwd); e.alive = true; e.wreck = null; e.hp = 100;
       resetAI(e); e.tac = e.mode = 'ENGAGE'; e.speed = S.velocity.length(); e.vel.copy(fwd).multiplyScalar(e.speed); e.prev.copy(e.pos); e.mslCD = 0; e.bLock = 0; orient(e); writeFleet();
     },

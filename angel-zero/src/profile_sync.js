@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — offline pilot codes + optional cloud sync (zero dependencies).
 // Every localStorage access is guarded: private mode / blocked storage never throws.
 
@@ -18,8 +19,8 @@ const KEYS = [
 let refresh = () => {};
 export function setRefreshCallback(fn) { if (typeof fn === 'function') refresh = fn; }
 
-function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
-function set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+function get(k) { try { return localStorage.getItem(k); } catch (_e) { return null; } }
+function set(k, v) { try { localStorage.setItem(k, v); return true; } catch (_e) { return false; } }
 
 export function collectPilotSnapshot() {
   const keys = {};
@@ -32,7 +33,7 @@ export function collectPilotSnapshot() {
 
 function readProfile(snap) {
   try { const p = JSON.parse(snap.keys[PROFILE_KEY] || '{}'); return p && typeof p === 'object' ? p : {}; }
-  catch (e) { return {}; }
+  catch (_e) { return {}; }
 }
 function betterRank(a, b) {
   if (!a) return b || null;
@@ -67,7 +68,7 @@ export function applyPilotSnapshot(snap, opts = {}) {
     for (const k of Object.keys(merged)) set(k, merged[k]);
     refresh();
     return { ok: true, keys: Object.keys(merged).length };
-  } catch (e) { return { ok: false, reason: 'invalid snapshot' }; }
+  } catch (_e) { return { ok: false, reason: 'invalid snapshot' }; }
 }
 
 function b64url(bytes) {
@@ -75,7 +76,7 @@ function b64url(bytes) {
   for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
-function unb64url(str) {
+function _unb64url(str) {
   const s = String(str).replace(/-/g, '+').replace(/_/g, '/');
   const bin = atob(s + '='.repeat((4 - (s.length % 4)) % 4));
   const out = new Uint8Array(bin.length);
@@ -89,7 +90,7 @@ async function pack(json) {
     const cs = new CompressionStream('deflate-raw');
     const stream = new Blob([bytes]).stream().pipeThrough(cs);
     return 'z' + b64url(new Uint8Array(await new Response(stream).arrayBuffer()));
-  } catch (e) { return 'u' + b64url(bytes); }
+  } catch (_e) { return 'u' + b64url(bytes); }
 }
 async function unpack(code) {
   const mode = code[0], body = String(code.slice(1)).replace(/-/g, '+').replace(/_/g, '/');
@@ -116,7 +117,7 @@ export async function importPilotCode(code) {
     const json = await unpack(s.slice(PREFIX.length));
     if (json.length > MAX_BYTES) return { ok: false, reason: 'too large' };
     return applyPilotSnapshot(JSON.parse(json));
-  } catch (e) { return { ok: false, reason: 'corrupt pilot code' }; }
+  } catch (_e) { return { ok: false, reason: 'corrupt pilot code' }; }
 }
 
 const ALPHABET = 'ABCDEFGHJKMNPQRSTVWXYZ23456789';
@@ -164,7 +165,7 @@ async function request(path, opts) {
     if (res.status === 404) return null;
     if (!res.ok) return null;                              // 503 offline: silent fallback
     return await res.json();
-  } catch (e) { return null; }
+  } catch (_e) { return null; }
   finally { clearTimeout(timer); }
 }
 export async function pullCloudProfile(id) {

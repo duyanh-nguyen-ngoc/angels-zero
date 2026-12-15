@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — Terrain v2 baked-pack decoding + exact CPU height sampler.
 //
 // Pure JS (browser + Node). A pack is what scripts/bake_terrain.mjs writes to
@@ -12,7 +13,7 @@
 //   outside the core       : horizonHeight(x, z, mapId) (GLSL twin in clipmap.js).
 // Zero allocations per query.
 
-import { CORE, horizonHeight, cragNoise, cragGate, CRAG_AMP, MAP_IDS, ss } from './geography.js?v=830fb57f';
+import { CORE, horizonHeight, cragNoise, cragGate, CRAG_AMP, MAP_IDS, ss } from './geography.js';
 
 export const CRAG_FADE = [1500, 2500];                     // m from the viewer (CPU == GPU)
 
@@ -89,15 +90,16 @@ function decodeInWorker(meta, hBuf, sBuf, hzBuf) {
       _workerPending.set(id, { resolve, reject });
       _worker.postMessage({ id, meta, hBuf, sBuf, hzBuf }, xfer);
     });
-  } catch (e) { return null; }
+  } catch (_e) { return null; }
 }
 export function loadTerrainPack(map, base = 'assets/terrain', tag = '') {
   if (_packCache.has(map)) return _packCache.get(map);
   const q = tag ? '?v=' + tag : '';
   const p = (async () => {
     const t0 = performance.now();
-    const boot = (typeof window !== 'undefined' && window.__azBoot && window.__azBoot.terrain && window.__azBoot.terrainMap === map) ? window.__azBoot.terrain : null;
-    if (boot) window.__azBoot.terrain = null;
+    /** @type {any} */ const _bootWin = typeof window !== 'undefined' ? window : null;
+    const boot = (_bootWin && _bootWin.__azBoot && _bootWin.__azBoot.terrain && _bootWin.__azBoot.terrainMap === map) ? _bootWin.__azBoot.terrain : null;
+    if (boot) _bootWin.__azBoot.terrain = null;
     const [meta, hbRaw, sbRaw, hzbRaw] = await Promise.all([
       (boot && boot.meta ? boot.meta : fetch(`${base}/${map}/meta.json${q}`)).then(r => { if (!r.ok) throw new Error('meta ' + r.status); return r.json(); }),
       (boot && boot.height ? boot.height : fetch(`${base}/${map}/height16.bin${q}`)).then(r => { if (!r.ok) throw new Error('height ' + r.status); return r.arrayBuffer(); }),
@@ -105,14 +107,15 @@ export function loadTerrainPack(map, base = 'assets/terrain', tag = '') {
       (boot && boot.horizon ? boot.horizon : fetch(`${base}/${map}/horizon16.bin${q}`)).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)
     ]);
     let pack = decodeInWorker(meta, hbRaw, sbRaw, hzbRaw);
+    /** @type {any} */ let outPack;
     if (pack) {
-      pack = await pack;
+      outPack = await pack;
     } else {
       const [hb, sb, hzb] = await Promise.all([gunzipMaybe(hbRaw), gunzipMaybe(sbRaw), hzbRaw ? gunzipMaybe(hzbRaw) : null]);
-      pack = assemblePack(meta, hb, sb, hzb);
+      outPack = assemblePack(meta, hb, sb, hzb);
     }
-    pack.loadMs = +(performance.now() - t0).toFixed(1);
-    return pack;
+    outPack.loadMs = +(performance.now() - t0).toFixed(1);
+    return outPack;
   })();
   _packCache.set(map, p);
   p.catch(() => _packCache.delete(map));

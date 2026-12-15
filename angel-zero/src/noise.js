@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — seeded noise shared by the browser runtime and the offline terrain
 // baker (scripts/bake_terrain.mjs). Pure JS, no DOM / THREE: the baked heightfields
 // and every runtime analytic query (prop placement, horizon) use identical numbers.

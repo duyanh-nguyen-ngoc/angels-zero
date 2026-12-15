@@ -82,7 +82,7 @@ if (esbuild) {
   };
 
   // Worker first: its hashed name is patched into the main bundle before bundling.
-  const workerSrc = fs.readFileSync(path.join(ROOT, 'src', 'terrain_worker.js'));
+  const _workerSrc = fs.readFileSync(path.join(ROOT, 'src', 'terrain_worker.js'));
   const workerOut = await esbuild.build({
     entryPoints: [path.join(ROOT, 'src', 'terrain_worker.js')], bundle: true, write: false,
     format: 'esm', minify: true, platform: 'browser', plugins: [alias], logLevel: 'silent'

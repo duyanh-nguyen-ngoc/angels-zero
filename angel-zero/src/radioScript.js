@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — radio voice script (data only; wired into the game in a later step).
 //
 // Four speakers:

@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — persistent special-weapon choice + squadron paint catalogue.
 // Two small localStorage keys, validated on read: a corrupt / foreign value or a
 // storage exception (private mode, blocked site data) falls back to the defaults.
@@ -34,9 +35,9 @@ export const SQUADRON = {
 
 const read = (key, fallback, valid) => {
   try { const v = localStorage.getItem(key); return valid(v) ? v : fallback; }
-  catch (e) { return fallback; }
+  catch (_e) { return fallback; }
 };
-const write = (key, value) => { try { localStorage.setItem(key, value); return true; } catch (e) { return false; } };
+const write = (key, value) => { try { localStorage.setItem(key, value); return true; } catch (_e) { return false; } };
 
 export const loadSPW = () => read(SPW_KEY, '4AAM', v => Object.prototype.hasOwnProperty.call(SPW, v));
 export const saveSPW = id => write(SPW_KEY, Object.prototype.hasOwnProperty.call(SPW, id) ? id : '4AAM');
@@ -54,7 +55,7 @@ export const loadRoles = () => {
       if (ROLES.includes(v.w3)) d.w3 = v.w3;
     }
     return d;
-  } catch (e) { return d; }
+  } catch (_e) { return d; }
 };
 export const saveRoles = r => write(ROLE_KEY, JSON.stringify({
   w2: r && ROLES.includes(r.w2) ? r.w2 : 'CAP', w3: r && ROLES.includes(r.w3) ? r.w3 : 'STRIKE'

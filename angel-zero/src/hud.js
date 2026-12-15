@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO - clean arcade-flight style Hi-DPI 2D tactical HUD.
 // Luminous emerald phosphor (#58ff9a, 1.35 px strokes, 6 px bloom), Rajdhani
 // condensed type, crimson (#ff2e43) on MISSILE ALERT / PULL UP / STALL.
@@ -6,8 +7,8 @@
 // clipped to the 3D combiner glass. Square tactical radar (bottom-left), stores
 // list + F-15C silhouette with per-pylon AIM-9 reload icons (bottom-right),
 // open-corner target brackets, edge pointers, minimal top-left telemetry.
-import { SPW } from './loadout.js?v=7ca34302';
-import { GORGE_SC_X, GORGE_SC_ZA, GORGE_SC_FLOOR_Y } from './maps.js?v=488d6c94';
+import { SPW } from './loadout.js';
+import { GORGE_SC_X, GORGE_SC_ZA, GORGE_SC_FLOOR_Y } from './maps.js';
 
 export function createHUD(THREE, A) {
   const canvas = A.canvas;
@@ -72,7 +73,7 @@ export function createHUD(THREE, A) {
   ];
   let promptKey = '', promptT = 0, lastPromptText = '';
   let radarZoom = 1, radarPulseT = 99;
-  try { const rz = Number(localStorage.getItem('angelsZero_radarZoom')); if (Number.isInteger(rz) && rz >= 0 && rz < 3) radarZoom = rz; } catch (e) { /* storage unavailable */ }
+  try { const rz = Number(localStorage.getItem('angelsZero_radarZoom')); if (Number.isInteger(rz) && rz >= 0 && rz < 3) radarZoom = rz; } catch (_e) { /* storage unavailable */ }
   // Pooled in-world hit stamps.
   const STAMP_POS = new Float32Array(STAMP_N * 3), STAMP_T = new Float32Array(STAMP_N), STAMP_K = new Uint8Array(STAMP_N);
   STAMP_T.fill(99);
@@ -94,7 +95,7 @@ export function createHUD(THREE, A) {
   const GOLD = '#ffcc33', BLAZE = '#ff3b5c', REFILL = '#7ff3ff';
   const comboColor = m => m >= 4.5 ? BLAZE : m >= 3.0 ? GOLD : G;
   let comboSeen = 1, comboPulseT = -1e9;
-  function glowColor(color) {
+  function _glowColor(color) {
     if (color === GOLD) return 'rgba(255, 204, 51, 0.7)';
     if (color === BLAZE) return 'rgba(255, 150, 60, 0.8)';
     if (color === REFILL || color === '#ffffff') return 'rgba(127, 243, 255, 0.85)';
@@ -103,7 +104,7 @@ export function createHUD(THREE, A) {
     if (color === CYAN) return 'rgba(56, 182, 255, 0.55)';
     return 'rgba(50, 255, 120, 0.55)';
   }
-  function glow(ctx, color = G, blur = 6) {
+  function glow(ctx, color = G, _blur = 6) {
     ctx.strokeStyle = color;
     ctx.fillStyle = color;
     // Skip canvas shadowBlur Gaussian passes per draw call; labelText handles contrast via 1 px backing.
@@ -1225,7 +1226,7 @@ export function createHUD(THREE, A) {
 
     // Rotated N / E / S / W letters tucked just inside the outer ring.
     glow(ctx, G, 4); ctx.font = f(12, true); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    for (const [deg, lab] of [[0, 'N'], [90, 'E'], [180, 'S'], [270, 'W']]) {
+    for (const [deg, lab] of /** @type {Array<[number, string]>} */ ([[0, 'N'], [90, 'E'], [180, 'S'], [270, 'W']])) {
       const a = (deg - S.heading) * D2R, r = half * 0.76;
       ctx.save(); ctx.translate(cx + Math.sin(a) * r, cy - Math.cos(a) * r); ctx.rotate(a);
       ctx.fillText(lab, 0, 0); ctx.restore();
@@ -3237,7 +3238,7 @@ export function createHUD(THREE, A) {
     setMusicToast(text) { musicToast.text = text || ''; musicToast.t = musicToast.text ? performance.now() : 0; },
     addStamp, glitch(t = 0.55) { glitchT = Math.max(glitchT, Math.min(0.55, t)); },
     clearGlitch() { glitchT = 0; flickT = FlickT[0]; flickIdx = 0; }, radarPulse() { radarPulseT = 0; },
-    setRadarZoom(i) { radarZoom = ((i | 0) % 3 + 3) % 3; try { localStorage.setItem('angelsZero_radarZoom', String(radarZoom)); } catch (e) { /* storage unavailable */ } return RADAR_ZOOM_TAG[radarZoom]; },
+    setRadarZoom(i) { radarZoom = ((i | 0) % 3 + 3) % 3; try { localStorage.setItem('angelsZero_radarZoom', String(radarZoom)); } catch (_e) { /* storage unavailable */ } return RADAR_ZOOM_TAG[radarZoom]; },
     get radarZoom() { return radarZoom; },
     get radarPulseT() { return radarPulseT; }
   };

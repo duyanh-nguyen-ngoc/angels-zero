@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — atmosphere + time-of-day engine.
 //
 // Sky: full-sphere BackSide ShaderMaterial — Rayleigh-style altitude gradient
@@ -266,7 +267,7 @@ export function createAtmosphere(THREE, env) {
     g.addColorStop(0.09, 'rgba(255,226,170,0.45)'); g.addColorStop(0.3, 'rgba(255,196,120,0.12)');
     g.addColorStop(1, 'rgba(255,180,100,0)');
     x.fillStyle = g; x.fillRect(0, 0, S, S);
-    for (const [r, a, col] of [[0.20, 0.10, '255,214,150'], [0.34, 0.06, '180,220,255'], [0.47, 0.04, '255,200,170']]) {
+    for (const [r, a, col] of /** @type {Array<[number, number, string]>} */ ([[0.20, 0.10, '255,214,150'], [0.34, 0.06, '180,220,255'], [0.47, 0.04, '255,200,170']])) {
       x.strokeStyle = `rgba(${col},${a})`; x.lineWidth = S * 0.012;
       x.beginPath(); x.arc(c, c, c * r, 0, Math.PI * 2); x.stroke();
     }

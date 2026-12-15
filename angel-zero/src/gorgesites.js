@@ -1,10 +1,12 @@
+// @ts-check
 // ANGELS ZERO — CANYON_RUN prop sites (v3.1), shared by the offline baker and world.js.
 // The baker stores the baked gorge ground height at every probe point (meta.landmarks.
 // gorgeProbe, same order as gorgeProbePoints), so the citadel, truss-bridge piers and rim
 // casemates sit flush on the real canyon rims without loading the gorge pack at boot.
 import { GORGE_FORT, GORGE_GATE_Z, GORGE_GATE_N, GORGE_RAMP_W, GORGE_SC_X, GORGE_SC_ZA, GORGE_SC_ZB,
-  gorgeCentreX, gorgeSlope, gorgeHeading } from './maps.js?v=488d6c94';
+  gorgeCentreX, gorgeSlope, gorgeHeading } from './maps.js';
 
+/** @returns {{ bastions: any[], towers: any[], tanks: any[], bridges: any[], casemates: any[] }} */
 export function gorgePropSites() {
   const fx = GORGE_FORT[0], fz = GORGE_FORT[2];
   const bastions = [], towers = [], tanks = [], bridges = [], casemates = [];
@@ -34,6 +36,7 @@ export function gorgePropSites() {
 }
 
 // Flat probe list (order is the contract with meta.landmarks.gorgeProbe).
+/** @param {ReturnType<typeof gorgePropSites>} [sites] @returns {number[][]} */
 export function gorgeProbePoints(sites = gorgePropSites()) {
   return [...sites.bastions, ...sites.towers, ...sites.tanks, ...sites.bridges.flatMap(b => b.piers), ...sites.casemates].map(p => [p.x, p.z]);
 }

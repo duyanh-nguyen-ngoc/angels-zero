@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — AN/AVS-9 night-vision goggles (N key).
 // When active the scene renders into a half-float HDR target (linear light,
 // values > 1 kept), then:
@@ -12,7 +13,7 @@
 //      (dual-tube binocular mask in the cockpit view).
 // The 2D HUD canvas sits above the WebGL canvas, so symbology stays razor-sharp.
 
-import { GForceShader } from './gforceShader.js?v=e062e666';
+import { GForceShader } from './gforceShader.js';
 
 export const BLOOM_THRESHOLD = 0.88;
 
