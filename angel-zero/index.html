@@ -22,7 +22,7 @@
 <link rel="modulepreload" href="./src/ace_bfm.js?v=705d4a6e" />
 <link rel="modulepreload" href="./src/ambient.js?v=f4c6f065" />
 <link rel="modulepreload" href="./src/atmosphere.js?v=31623852" />
-<link rel="modulepreload" href="./src/audio.js?v=d5ec68a5" />
+<link rel="modulepreload" href="./src/audio.js?v=7a67483d" />
 <link rel="modulepreload" href="./src/blastfx.js?v=f7e88022" />
 <link rel="modulepreload" href="./src/canopy.js?v=de16f9c9" />
 <link rel="modulepreload" href="./src/canopyglass.js?v=e73b0b8a" />
@@ -502,7 +502,7 @@ import { createBlastFX } from './src/blastfx.js?v=f7e88022';
 import { createHUD } from './src/hud.js?v=2f10212d';
 import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=9f9e6738';
 import { shaped } from './src/input_math.js'; import { createGameState } from './src/state.js?v=9c4db3a9';
-import { createEjection } from './src/eject.js?v=f2d380d3'; import { createAudio } from './src/audio.js?v=d5ec68a5';
+import { createEjection } from './src/eject.js?v=f2d380d3'; import { createAudio } from './src/audio.js?v=7a67483d';
 import { createYouTubeMusic } from './src/ytmusic.js?v=6f3ec414';
 import { createRadio } from './src/radio.js?v=87a947fc';
 import { createProfile, createCampaign, LIVERIES, liveryById, BW_KEY } from './src/profile.js?v=1bc0a230';
@@ -4529,7 +4529,7 @@ function updateAudio() {
   ap.canopySealed = coldStart.canopyClosed;
   ap.engSpool = coldStart.engSpool;
   ap.avionicsOn = coldStart.batt;
-  ap.transK = transK; ap.superK = superK; ap.wrK = wrK; ap.wrPhase = wrPhase;
+  ap.transK = transK; ap.superK = superK; ap.wrK = wrK; ap.wrPhase = wrPhase; ap.rearAspect = (_cv.a.copy(camera.position).sub(state.position).lengthSq() > 1e-6 ? _cv.a.normalize().dot(_cv.b.set(0, 0, 1).applyQuaternion(state.quaternion)) : 1);
   audio.update(ap);
   if (DEBUG && engSweepDur > 0) {
     engSweepLogT += 1 / 60;
