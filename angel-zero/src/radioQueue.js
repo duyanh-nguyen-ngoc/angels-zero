@@ -1,5 +1,6 @@
+// @ts-check
 // ANGELS ZERO — priority radio queue. Pre-allocated slots, no per-line allocations.
-import { RADIO_BY_EVENT, RADIO_LINES } from './radioScript.js?v=2f05327f';
+import { RADIO_BY_EVENT, RADIO_LINES } from './radioScript.js';
 
 export const PRI = { CRITICAL: 3, STORY: 2, COMBAT: 1, AMBIENT: 0 };
 export const GAP_S = 0.35;
@@ -99,7 +100,7 @@ export function createRadioQueue(THREE, env) {
   function update(now) {
     if (cur && now >= curEnd) {
       cur.live = false; resetSlot(cur);
-      cur = null; lastTxEnd = now; gapUntil = now + GAP_S;
+      cur = null; gapUntil = now + GAP_S;
       if (onIdle) onIdle();
     }
     if (cur || now < gapUntil) return null;
@@ -130,7 +131,7 @@ export function createRadioQueue(THREE, env) {
   }
 
   const lastByEvent = Object.create(null);
-  let lastTxEnd = 0;
+  let _lastTxEnd = 0;
   return {
     say, update, clear,
     get cur() { return cur; },

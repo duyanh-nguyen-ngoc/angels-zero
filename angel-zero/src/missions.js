@@ -1,7 +1,8 @@
+// @ts-check
 // ANGELS ZERO — mission registry. One block + one MISSION_ORDER entry adds a mission.
 // Each mission supplies its spawn, waves, targets, map tag and soundtrack scenario.
 
-import { CEIL_M, GORGE_FORT, GORGE_X0, GORGE_Z0 } from './maps.js?v=488d6c94';
+import { CEIL_M, GORGE_FORT, GORGE_X0, GORGE_Z0 } from './maps.js';
 
 export const MISSION_KEY = 'angelsZero_mission';
 
@@ -116,10 +117,10 @@ export function missionConfig(m) {
 
 const read = () => {
   try { const v = localStorage.getItem(MISSION_KEY); return MISSIONS[v] ? v : MISSION_ORDER[0]; }
-  catch (e) { return MISSION_ORDER[0]; }
+  catch (_e) { return MISSION_ORDER[0]; }
 };
 export const loadMission = read;
 export function saveMission(id) {
   if (!MISSIONS[id]) return false;
-  try { localStorage.setItem(MISSION_KEY, id); return true; } catch (e) { return false; }
+  try { localStorage.setItem(MISSION_KEY, id); return true; } catch (_e) { return false; }
 }

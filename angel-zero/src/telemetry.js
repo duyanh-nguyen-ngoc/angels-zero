@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — fixed-size sortie telemetry recorder. All buffers are allocated
 // once; flight-time recording is index writes only (no arrays, no THREE objects).
 

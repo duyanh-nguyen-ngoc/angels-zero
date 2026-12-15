@@ -28,6 +28,16 @@ test('night exit: rainbow suppressed to exactly 0 while canopyWet still fires', 
   assert.equal(cm.rainbow, 0);
 });
 
+test('cloud moisture: repeated exits re-arm the wetness impulse', () => {
+  const cm = createCloudMoisture();
+  for (let i = 0; i < 60; i++) cm.update(1 / 60, 1, 0, 1);
+  for (let i = 0; i < 60; i++) cm.update(1 / 60, 0, 0, 1);
+  assert.ok(cm.canopyWet > 0.3, 'first exit impulse');
+  for (let i = 0; i < 60; i++) cm.update(1 / 60, 1, 0, 1);
+  for (let i = 0; i < 30; i++) cm.update(1 / 60, 0, 0, 1);
+  assert.ok(cm.canopyWet > 0.3, 'second exit re-arms wetness');
+});
+
 test('extreme dt and hostile inputs: outputs stay finite and in [0, 1]', () => {
   const cm = createCloudMoisture();
   const dts = [0, 0.5, 1 / 60, 2, -1, Number.NaN, Number.POSITIVE_INFINITY];

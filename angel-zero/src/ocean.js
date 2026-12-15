@@ -314,9 +314,9 @@ export function createOcean(THREE, env) {
               float s = sin(th), c = cos(th);
               off.x += QA * w.x * c; off.y += A * s; off.z += QA * w.y * c;
             }
-            float tw = uTime * (1.0 + 0.9 * uChop);
+            float tw = uTime * (1.0 + 0.15 * uChop);
             float sw = (0.55 + 3.80 * uChop * uChop) * uSwell * uPresetSwell;
-            vec2 sDrift = uWindDir * tw * 3.8;
+            vec2 sDrift = uWindDir * tw * 1.4;
             float spV0 = texture2D(uSpectral, (wp.xz - sDrift * 1.1) / 340.0).r - 0.5;
             float spV1 = texture2D(uSpectral, vec2(wp.x * 0.86 - wp.z * 0.51, wp.x * 0.51 + wp.z * 0.86 - dot(sDrift, vec2(0.51, 0.86))) / 115.0).r - 0.5;
             off.y += (spV0 * 1.60 * (1.0 - smoothstep(80.0, 260.0, aFoot)) + spV1 * 1.10 * (1.0 - smoothstep(24.0, 90.0, aFoot))) * sw;
@@ -452,7 +452,7 @@ export function createOcean(THREE, env) {
         vec2 p = vWorldPos.xz;
         vec2 q = p - uOrigin;                                          // small coordinates for sin()
         float dist = length(uCam - vWorldPos);
-        float tw = uTime * (1.0 + 0.9 * uChop);
+        float tw = uTime * (1.0 + 0.15 * uChop);
         vec2 fw2 = fwidth(p);
         float foot = 2.0 * max(fw2.x + fw2.y, 1e-3);                   // pixel footprint (m)
         vec3 dPdx, dPdz; float hgt;
@@ -460,7 +460,7 @@ export function createOcean(THREE, env) {
         float sw = (0.55 + 3.80 * uChop * uChop) * uSwell * uPresetSwell;
         float stormK = smoothstep(0.16, 0.92, uChop);
         // 3-cascade 80-component spectral wave field (340 m, 115 m, 38 m) breaking up pure sine stripes.
-        vec2 sDrift = uWindDir * tw * 3.8;
+        vec2 sDrift = uWindDir * tw * 1.4;
         vec2 sUv0 = (p - sDrift * 1.1) / 340.0;
         vec2 sUv1 = vec2(p.x * 0.86 - p.y * 0.51, p.x * 0.51 + p.y * 0.86 - dot(sDrift, vec2(0.51, 0.86))) / 115.0;
         vec2 sUv2 = vec2(p.x * 0.64 + p.y * 0.77, -p.x * 0.77 + p.y * 0.64 + dot(sDrift, vec2(0.77, -0.64))) / 38.0;
@@ -556,11 +556,11 @@ export function createOcean(THREE, env) {
         float nearK = 1.0 - smoothstep(350.0, 4000.0, dist);
         float midK = 1.0 - smoothstep(2500.0, 22000.0, dist);
         vec2 wCross = vec2(-uWindDir.y, uWindDir.x);
-        vec3 nB = texture2D(uN1, p * 0.00031 - uWindDir * tw * 0.0014).rgb * 2.0 - 1.0;
+        vec3 nB = texture2D(uN1, p * 0.00031 - uWindDir * tw * 0.00045).rgb * 2.0 - 1.0;
         vec3 n1 = vec3(0.0); vec3 n2 = vec3(0.0);
         if (midK > 0.001) {
-          n1 = texture2D(uN1, p * 0.0016 - uWindDir * tw * 0.011).rgb * 2.0 - 1.0;
-          n2 = texture2D(uN2, p * 0.0043 - (uWindDir * 0.94 + wCross * 0.34) * tw * 0.016).rgb * 2.0 - 1.0;
+          n1 = texture2D(uN1, p * 0.0016 - uWindDir * tw * 0.0038).rgb * 2.0 - 1.0;
+          n2 = texture2D(uN2, p * 0.0043 - (uWindDir * 0.94 + wCross * 0.34) * tw * 0.0055).rgb * 2.0 - 1.0;
         }
         vec2 dA = texture2D(uDetail, q / 19.0 + uDetOffA).xy * 2.0 - 1.0;
         vec2 dB = texture2D(uDetail, vec2(q.y, -q.x) / 7.3 + uDetOffB).xy * 2.0 - 1.0;
@@ -742,7 +742,7 @@ export function createOcean(THREE, env) {
         waveDir[i].x = w.dx; waveDir[i].y = w.dz;
       }
     }
-    waveT += dt * (1 + 0.9 * chop);                           // wind speeds the sea up without phase jumps
+    waveT += dt * (1 + 0.15 * chop);   // physical storm cap 1.15x; phase-locked to vertex/fragment tw
     for (let i = 0; i < 4; i++) {
       if (ripples[i].w > 0.001) {
         ripples[i].z += dt;
@@ -769,10 +769,10 @@ export function createOcean(THREE, env) {
       U.uShallow.value.lerp(_presetShallow, pk);
       U.uPresetSwell.value += (_presetSwellT - U.uPresetSwell.value) * pk;
     }
-    U.uDetOffA.value.set(fract(ox / 19 - waveT * 0.032 * wx), fract(oz / 19 - waveT * 0.032 * wz));
-    U.uDetOffB.value.set(fract(oz / 7.3 - waveT * 0.048 * (wx * 0.94 - wz * 0.34)), fract(-ox / 7.3 - waveT * 0.048 * (wz * 0.94 + wx * 0.34)));
-    U.uFoamOff.value.set(fract(ox / 9 - waveT * 0.024 * wx), fract(oz / 9 - waveT * 0.024 * wz));
-    U.uFoamOff2.value.set(fract(ox / 3.3 - waveT * 0.036 * wx), fract(oz / 3.3 - waveT * 0.036 * wz));
+    U.uDetOffA.value.set(fract(ox / 19 - waveT * 0.011 * wx), fract(oz / 19 - waveT * 0.011 * wz));
+    U.uDetOffB.value.set(fract(oz / 7.3 - waveT * 0.016 * (wx * 0.94 - wz * 0.34)), fract(-ox / 7.3 - waveT * 0.016 * (wz * 0.94 + wx * 0.34)));
+    U.uFoamOff.value.set(fract(ox / 9 - waveT * 0.008 * wx), fract(oz / 9 - waveT * 0.008 * wz));
+    U.uFoamOff2.value.set(fract(ox / 3.3 - waveT * 0.012 * wx), fract(oz / 3.3 - waveT * 0.012 * wz));
     bowSpray.update(dt, shipA, shipB, U.uShipN.value, chop);
   }
 

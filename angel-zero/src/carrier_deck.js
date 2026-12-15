@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — Living Carrier Deck & Naval Polish:
 // Articulated US Navy deck crew with animated catapult shooter launch pose,
 // working Fresnel Lens Optical Landing System ("Meatball") with live 3.5 deg
@@ -5,7 +6,7 @@
 // tow tractors, crash crane, and ICC status beacons. Zero per-frame allocations.
 
 export function createCarrierDeck(THREE, env) {
-  const { state, combat, getCat, getWaveoff } = env;
+  const { state, getCat, getWaveoff } = env;
 
   const deckGroup = new THREE.Group();
   deckGroup.name = 'CVN-LIVING-DECK';

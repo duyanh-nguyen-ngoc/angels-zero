@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — map layouts referenced by MISSIONS[].mapTag.
 // `heightFn` is a tag resolved by world.rebuild(); all collision still flows
 // through world.heightAt / world.collide.

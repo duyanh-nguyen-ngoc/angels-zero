@@ -1,15 +1,16 @@
+// @ts-check
 // ANGELS ZERO — Tactical Voice Box DOM machine, Reactive Tactical Radio watcher & CRT waveform bars.
 export function createRadioUI(THREE, deps) {
   const {
     audio, createRadioQueue, state, combat, getCombatSys, getMission, getMissionId,
     getAppMode, getFlightMode, getSimTime, getSortie, getFreeFlight, getCat, getAutoland,
-    getWorld, getWaveoff, groundLevel, carrierLive, rtbOn, D2R, FT, DEBUG, Q,
+    getWorld, groundLevel, carrierLive, rtbOn, D2R, FT, DEBUG, Q,
   } = deps;
 
   const crtBox = document.getElementById('crtBox'), activePortrait = document.getElementById('activePortrait');
   const crtTag = document.getElementById('crtTag'), crtSub = document.getElementById('crtSub');
   const crtWave = document.getElementById('crtWave');
-  const crtCtx = crtWave.getContext('2d', { willReadFrequently: true });
+  const crtCtx = (/** @type {HTMLCanvasElement} */ (crtWave)).getContext('2d', { willReadFrequently: true });
   activePortrait.onerror = () => { activePortrait.hidden = true; };
   const PORTRAIT = {
     'AWACS': 'assets/portraits/awacs.webp',
@@ -50,14 +51,14 @@ export function createRadioUI(THREE, deps) {
     setTimeout(() => { if (crtBox.classList.contains('flash')) { crtBox.classList.remove('flash'); crtBox.classList.add('talk'); } }, 90);
     const key = CH_PORTRAIT[ch], entry = key && PORTRAIT[key] ? portraitImg[key] : null;
     if (entry && !entry.failed) {
-      activePortrait.hidden = false; activePortrait.src = PORTRAIT[key];
+      activePortrait.hidden = false; (/** @type {HTMLImageElement} */ (activePortrait)).src = PORTRAIT[key];
       void activePortrait.offsetWidth;
       activePortrait.classList.remove('crt-on'); activePortrait.classList.add('crt-on');
     } else activePortrait.hidden = true;
     clearTimeout(crtFallbackTimer);
     if (fallbackSecs) crtFallbackTimer = setTimeout(clearBox, fallbackSecs * 1000);
   }
-  function onWing(text, caption, tint, force = false, hold = 2600) {
+  function onWing(text, caption, tint, _force = false, _hold = 2600) {
     const rx = audio.radio.rxState;
     if (rx === 'OPEN' || rx === 'TALK' || rx === 'TAIL' || performance.now() < boxHoldUntil) return;
     let key = String(caption || '').toUpperCase();

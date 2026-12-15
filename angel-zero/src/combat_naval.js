@@ -53,7 +53,7 @@ export function createCombatNaval(deps) {
     SUB_HP, SUB_OFF, FLAG_SALVO_MIN, FLAG_SALVO_MAX, CAT_JBD_UP,
     CAT_BOW, CAT_WAIST, CAT_JBD_DZ, CARRIER_LEN, CARRIER_DECK_Y, DECK_HALF_W,
     DECK_HALF_L, mergeGeometries, disposeObject3D } = deps;
-  const clamp = THREE.MathUtils.clamp;
+  const _clamp = THREE.MathUtils.clamp;
   const surface = getSurface();
 
   const taskForce = [];
@@ -203,7 +203,7 @@ export function createCombatNaval(deps) {
     if (C.mcfg && C.mcfg.noShips) return;
     if (stagedMission()) return;
     let d = 0;
-    SLOTS.forEach((sl, i) => {
+    SLOTS.forEach((sl, _i) => {
       const t = sl.kind === 'CVN' ? buildCarrier() : destroyerShip();
       Object.assign(t, { slot: sl, alive: true, burn: 0, sink: 0, label: sl.kind === 'CVN' ? 'CVN 1' : 'DDG ' + (++d), id: sl.kind === 'CVN' ? 'CV1' : 'D' + d,
         pos: new THREE.Vector3(), vel: new THREE.Vector3(), fwd: new THREE.Vector3(0, 0, -1), quat: t.g.quaternion, cloud: 0, hpMax: t.hp,

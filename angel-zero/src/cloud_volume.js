@@ -161,7 +161,7 @@ export function createCloudVolumeTexture(THREE, size = VOL_SIZE, seed = 1337, da
 export function buildCloudDeckFragmentGLSL(opts = {}) {
   const isGL2 = opts.isGL2 !== false;
   const carveN = opts.carveN || 8;
-  const deckScale = opts.deckScale || 9000;
+  const _deckScale = opts.deckScale || 9000;
   const near0 = opts.near0 !== undefined ? opts.near0 : 30;
   const near1 = opts.near1 !== undefined ? opts.near1 : 260;
   const volSampleGLSL = isGL2

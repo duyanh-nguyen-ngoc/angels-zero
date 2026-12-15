@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — procedural F-15C tricycle landing gear (the Sketchfab asset's
 // struts were stripped in prep_f15.py). Three units hang from hinge points
 // under the fuselage / intakes (model space: nose -Z, up +Y, right +X, metres):

@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — in-game patch notes. Newest first; every release prepends an
 // entry here and bumps the patch version (see CLAUDE.md → Pre-push checklist).
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.

@@ -1,6 +1,12 @@
+// @ts-check
 // ANGELS ZERO — 6-DOF flight physics, extracted from index.html.
 // Mutable scalars are read/written through E accessors so the host keeps exact state.
-import { EV } from './telemetry.js?v=5a0b684b';
+import { EV } from './telemetry.js';
+import { createHullCollision } from './collision.js';
+/**
+ * @typedef {import('./collision.js').HullCollisionEnv} HullCollisionEnv
+ * @typedef {import('./collision.js').HullHit} HullHit
+ */
 export function createFlightPhysics(THREE, env) {
   const E = env;
   // PC control revamp: ARCADE flight feel runs full authority; SIM keeps the
@@ -12,7 +18,16 @@ export function createFlightPhysics(THREE, env) {
   const _gTickCtx = { active: false, onGround: false, overrideG: 0, aeroAcc: _gAeroAcc, gFelt: 0 };
   const _cityHit = { hit: false, fatal: false, nx: 0, ny: 0, nz: 0, pen: 0 };
   let _cityScrapeAt = -99;
-  const { state, combat, combatSys, cat, carrier, man, roll, waveoff, autoland, mouse, keys, kbAxis, gforce, weather, world, rq, tele, vfx, audio, AX_X, AX_Y, AX_Z, _dq, _fwd, _up, _right, _vdir, _force, _lift, _side, _aero, _nose, _fw, _ilsRight, _ilsE, _ilsQ, _lp, _qInv, _carrierVel, psmState, updateAutoland, updateWingCat, catTick, updateCarrierOp, updateGround, updateStickAxes, rudderInput, rotateBody, airDensity, storeCounts, aircraftMass, liftCoefficient, onMach1, ilsVisible, toggleGear, sinkFactor, onTouchdown, radioEvent, onSfx, groundLevel, lowestWheelY, touchdownCheck, enterGround, triggerEject, awardManeuver, updateAirbrake, updateThrottle, configDrag, ceilThrustK, shaped, BASE_MASS, WING_AREA, GRAVITY, INERTIA, CL_ALPHA, CL0, CD0, K_INDUCED, CY_BETA, STALL_AOA, ALPHA_LIMIT, ALPHA_MIN, AOA_COUPLE, AOA_COUPLE_PSM, PSM_KT, PSM_PITCH_K, PSM_YAW_K, PSM_DRAG_K, APEX_FY, APEX_KT, APEX_AUTH_MIN, Q_REF, THRUST_DRY, THRUST_AB, ICE_CLOUD_T, ICE_FROST_T, ICE_WARN_T, ICE_BUILD_S, ICE_MELT_S, ICE_AB_MELT_K, ICE_CTRL_LOSS, ICE_DRAG_K, gsys, D2R, TRAP_X, TRAP_DY, TRAP_KT, TRAP_PITCH, SUPER_M, WR_A0, WR_A1, WR_AMP_MIN, WR_AMP_MAX, WR_FREQ, WR_DAMP_STICK, ROLL_RATE, SINGLE_ENGINE_K, GEAR_TRAVEL, BASE_VS_MAX, BASE_LAT_TOL, CENTERLINE_K, AUTOBRAKE_DECEL, GEAR_H, aoaHoldDeg, aoaHoldDur, spdHold, DEBUG, Q, nogloc } = env;
+  const { state, combat, combatSys, cat, carrier, man, roll, waveoff, autoland, mouse, keys, kbAxis, gforce, weather, world, rq, tele, vfx, audio, AX_X, AX_Y, AX_Z, _dq, _fwd, _up, _right, _vdir, _force, _lift, _side, _aero, _nose, _fw, _ilsRight, _ilsE, _ilsQ, _lp, _qInv, _carrierVel, psmState, updateAutoland, updateWingCat, catTick, updateCarrierOp, updateGround, updateStickAxes, rudderInput, rotateBody, airDensity, storeCounts, aircraftMass, liftCoefficient, onMach1, ilsVisible, toggleGear, sinkFactor, onTouchdown, radioEvent, onSfx, groundLevel, lowestWheelY, touchdownCheck, enterGround, triggerEject, awardManeuver, updateAirbrake, updateThrottle, configDrag, ceilThrustK, WING_AREA, GRAVITY, INERTIA, CL_ALPHA, CL0, CD0, K_INDUCED, CY_BETA, STALL_AOA, ALPHA_LIMIT, ALPHA_MIN, AOA_COUPLE, AOA_COUPLE_PSM, PSM_PITCH_K, PSM_YAW_K, PSM_DRAG_K, APEX_FY, APEX_KT, APEX_AUTH_MIN, Q_REF, THRUST_DRY, THRUST_AB, ICE_CLOUD_T, ICE_FROST_T, ICE_WARN_T, ICE_BUILD_S, ICE_MELT_S, ICE_AB_MELT_K, ICE_CTRL_LOSS, ICE_DRAG_K, gsys, D2R, TRAP_X, TRAP_DY, TRAP_KT, TRAP_PITCH, SUPER_M, WR_A0, WR_A1, WR_AMP_MIN, WR_AMP_MAX, WR_FREQ, WR_DAMP_STICK, ROLL_RATE, SINGLE_ENGINE_K, GEAR_TRAVEL, aoaHoldDeg, aoaHoldDur, spdHold, DEBUG, Q } = env;/**
+ * @param {HullCollisionEnv} hullEnv
+ * @returns {HullHit}
+ */
+  const _hull = createHullCollision({
+    terrainHeight: env.terrainHeight,
+    waterHeight: env.waveHeight,
+    isExempt: () => Boolean((typeof E.onAirfield === 'function' && E.onAirfield(state.position.x, state.position.z)) || cat.ph === 'LAUNCH' || cat.ph === 'HOLD')
+  });
+  const _prevPos = new THREE.Vector3();
 
 function updatePhysics(dt) {
   const clamp = THREE.MathUtils.clamp, sstep = THREE.MathUtils.smoothstep;
@@ -41,8 +56,8 @@ function updatePhysics(dt) {
         E.iceCautionT = performance.now();
         combat.iceBannerT = E.iceCautionT;
         audio.masterCaution();
-        if (performance.now() / 1000 - (window.__iceRadioT || -1e9) > 30) {
-          window.__iceRadioT = performance.now() / 1000;
+        if (performance.now() / 1000 - (/** @type {any} */ (window).__iceRadioT || -1e9) > 30) {
+          /** @type {any} */ (window).__iceRadioT = performance.now() / 1000;
           rq.say({ id: 'ICE_WARN', text: "ANGEL, YOU'RE ICING UP — GET OUT OF THE SOUP OR LIGHT THE BURNERS", pri: 3, cat: 'MISSILE', ch: 'AWACS', duration: 4 }, { bypass: true });
         }
       }
@@ -116,12 +131,12 @@ function updatePhysics(dt) {
     // Hands-off only: WASD input (which recentres the mouse) never counts as a neutral stick.
     const stickOK = !kbActive && Math.abs(mouse.nx) < 0.25 && Math.abs(mouse.ny) < 0.35;
     if (ilsVisible() && stickOK && kts < 260) {
-      let lat = Infinity, alg = -1, targetYaw = 0, rx = 1, rz = 0, found = false;
+      let lat = Infinity, targetYaw = 0, rx = 1, rz = 0, found = false;
       // RWY 36 final: threshold at R.z1, heading north (-Z), 3 degree slope.
       const rlat = state.position.x - R.x, ralg = state.position.z - R.z1;
       const rgy = R.elev + ralg * Math.tan(3 * D2R);
       if (ralg >= 0 && ralg <= 1300 && Math.abs(rlat) < 45 && Math.abs(state.position.y - rgy) < 70) {
-        lat = rlat; alg = ralg; targetYaw = 0; rx = 1; rz = 0; found = true;
+        lat = rlat; targetYaw = 0; rx = 1; rz = 0; found = true;
       }
       // Carrier centreline: stern is local +Z, bow -Z; slope from deck height.
       if (combat.ally && combat.carrierVisible !== false) {
@@ -131,7 +146,7 @@ function updatePhysics(dt) {
         const clat = _lp.x, calg = _lp.z - a.len / 2;
         const cgy = a.deckY + calg * Math.tan(3 * D2R);
         if (calg >= 0 && calg <= 1300 && Math.abs(clat) < Math.abs(lat) && Math.abs(clat) < 45 && Math.abs(state.position.y - cgy) < 70) {
-          lat = clat; alg = calg; targetYaw = Math.atan2(-a.fwd.x, -a.fwd.z);
+          lat = clat; targetYaw = Math.atan2(-a.fwd.x, -a.fwd.z);
           _ilsRight.set(1, 0, 0).applyQuaternion(a.root.quaternion); rx = _ilsRight.x; rz = _ilsRight.z; found = true;
         }
       }
@@ -505,6 +520,7 @@ function updatePhysics(dt) {
     E.gsysLogT = simTime;
     console.log('[ANGELS_ZERO] gsys ' + JSON.stringify(gsys.debug()));
   }
+  _prevPos.copy(state.position);
   state.position.addScaledVector(state.velocity, dt);
 
   const ground = groundLevel(state.position.x, state.position.z);
@@ -518,7 +534,7 @@ function updatePhysics(dt) {
     if (state.gear > 0.05 && lowestWheelY() <= ground + 0.02) {
       const td = touchdownCheck(ground);
       if (td.ok) enterGround(td); else { if (DEBUG) console.log('[ANGELS_ZERO] touchdown rejected:', td.why); triggerEject('crash'); }
-    } else if (cat.grace <= 0 && state.radalt <= 0.5) { if (DEBUG) console.log('[ANGELS_ZERO] crash radalt', state.position.toArray().map(v=>v.toFixed(1)).join(','), 'ground', groundLevel(state.position.x, state.position.z).toFixed(1), 'map', world.map && world.map.heightFn); triggerEject('crash'); }
+    } else if (cat.grace <= 0 && _hull.check(_prevPos, state.position, q).hit) { if (DEBUG) console.log('[ANGELS_ZERO] crash hull', state.position.toArray().map(v=>v.toFixed(1)).join(','), 'ground', groundLevel(state.position.x, state.position.z).toFixed(1), 'map', world.map && world.map.heightFn); triggerEject('crash'); }
     else if (cat.grace <= 0 && (combatSys.allyCollision() || world.collide(state.position, 3))) { if (DEBUG) console.log('[ANGELS_ZERO] crash collide', state.position.toArray().map(v=>v.toFixed(0)).join(',')); triggerEject('crash'); }   // carrier deck/hull + island, then static obstacles
     else if (world.cityCollider && cat.grace <= 0 && world.cityCollider.collideSphere(state.position.x, state.position.y, state.position.z, 6, state.velocity.x, state.velocity.y, state.velocity.z, _cityHit)) {
       if (_cityHit.fatal) triggerEject('crash');

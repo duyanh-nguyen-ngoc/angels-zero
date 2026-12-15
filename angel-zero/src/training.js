@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — guided 6-step flight & weapons qualification.
 // Zero allocations per frame: one preallocated state object, scalar timers only.
 
@@ -44,7 +45,7 @@ export function createTraining(THREE, env) {
       _st.done = true; _st.active = false; doneT = 0;
       if (env.audio && env.audio.styleChime) env.audio.styleChime(3);
       say('OVERLORD: QUALIFICATION COMPLETE — CLEARED FOR COMBAT SORTIES', 4);
-      try { localStorage.setItem('angelsZero_trained', '1'); } catch (e) { /* storage unavailable */ }
+      try { localStorage.setItem('angelsZero_trained', '1'); } catch (_e) { /* storage unavailable */ }
       return;
     }
     if (env.audio && env.audio.styleChime) env.audio.styleChime(1);

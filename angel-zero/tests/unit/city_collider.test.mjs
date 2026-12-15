@@ -30,6 +30,32 @@ test('collideSphere distinguishes fatal head-on impact from shallow wing-scrape'
   assert.ok(out.nx > 0.9);
 });
 
+test('collider DST: rooftop grid reads 0 on raw pack; zero-velocity contacts behave', () => {
+  const col = makeTestCollider();
+  // rooftopAt reads the ceilGrid channel (0 in this synthetic pack) — the box
+  // list, not the grid, is authoritative for collideSphere.
+  const roof = col.rooftopAt(0, -500);
+  assert.equal(roof, 0);
+  const out = { hit: false, fatal: false, nx: 0, ny: 0, nz: 0, pen: 0 };
+  // Hovering above the roof with no velocity: no contact.
+  assert.equal(col.collideSphere(0, 320, -500, 6, 0, 0, 0, out), false);
+  // Inside the shaft at rest: contact reported, not fatal (no closing velocity).
+  const inside = col.collideSphere(0, 150, -500, 6, 0, 0, 0, out);
+  assert.equal(inside, true);
+  assert.equal(out.fatal, false);
+});
+
+test('collider DST: raycastSegment along open avenue misses; through tower reports t in (0,1)', () => {
+  const col = makeTestCollider();
+  const hit = { hit: false, t: 1, idx: -1, nx: 0, ny: 0, nz: 0 };
+  assert.equal(col.raycastSegment(300, 100, -200, 300, 100, -800, hit), false);
+  assert.equal(col.raycastSegment(0, 100, -200, 0, 100, -800, hit), true);
+  assert.ok(hit.t >= 0 && hit.t <= 1);
+  // Slanted drop onto the roofline: enters the shaft side face below the top.
+  assert.equal(col.raycastSegment(0, 500, -700, 0, 100, -500, hit), true);
+  assert.ok(hit.t >= 0 && hit.t <= 1);
+});
+
 test('losClear and raycastSegment detect skyscraper occlusion vs open avenue', () => {
   const col = makeTestCollider();
   const hit = { hit: false, t: 1, idx: -1, nx: 0, ny: 0, nz: 0 };

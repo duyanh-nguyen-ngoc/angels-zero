@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — storm god-ray light shafts (Storm Realism Pass, step 1).
 //
 // Three additive, slanted light shafts falling from the cloud base toward the sea

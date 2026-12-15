@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — Terrain v2 geography: the single analytic source of every theatre.
 //
 // Shared by the offline baker (scripts/bake_terrain.mjs, Node) and the browser runtime
@@ -27,7 +28,7 @@ import {
   gorgeCentreX, gorgeDist, GORGE_FLOOR_Y, GORGE_RIM_Y, GORGE_CRATER_R, GORGE_CRATER_WALL_Y, GORGE_CRATER_Z,
   GORGE_BBOX, GORGE_HALF_W, GORGE_RAMP_W, RUNWAY_BBOX,
   GORGE_SC_X, GORGE_SC_ZA, GORGE_SC_ZB, GORGE_SC_HALF_W, GORGE_SC_RAMP_W, GORGE_SC_FLOOR_Y
-} from './maps.js?v=488d6c94';
+} from './maps.js';
 
 // Legacy 20 km gameplay box (HUD topo, ocean depth texture, sectors) and the new baked core.
 export const WORLD = { SIZE: 20000, CX: 0, CZ: -2500, SEG: 440 };

@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — canopy condensation / cloud moisture overlay.
 // A lightweight 2D overlay between the WebGL canvas and the HUD:
 //  - 1st person: only a faint moisture film that lingers a few seconds after

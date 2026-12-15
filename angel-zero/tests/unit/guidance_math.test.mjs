@@ -40,6 +40,25 @@ test('createInputBuffer fires queued action when ready within 140ms window and e
   assert.equal(buf.fire, 0);
 });
 
+test('input buffer: window scaling and per-slot independence', () => {
+  const a = createInputBuffer(200);
+  const b = createInputBuffer(50);
+  assert.equal(a.windowS, 0.2);
+  assert.equal(b.windowS, 0.05);
+  a.queue('ecm');
+  assert.ok(a.ecm > 0 && b.ecm === 0, 'buffers are independent');
+  a.drain(0.25, true, () => false, () => false, () => false, () => true);
+  assert.equal(a.ecmConsumed, 1, 'drain decrements past zero then still attempts once (documented behavior)');
+});
+
+test('sweptClosestSq: NaN-free on zero motion and symmetric', () => {
+  const still = sweptClosestSq(1, 2, 3, 1, 2, 3, 1, 2, 6);
+  assert.equal(still, 9);
+  const fwd = sweptClosestSq(0, 0, 0, 10, 0, 0, 5, 2, 0);
+  const rev = sweptClosestSq(10, 0, 0, 0, 0, 0, 5, 2, 0);
+  assert.equal(fwd, rev);
+});
+
 test('input_math shaped applies deadzone, power curve, and clamp bounds', () => {
   assert.equal(clamp(5, -1, 1), 1);
   assert.equal(clamp(-5, -1, 1), -1);

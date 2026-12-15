@@ -1,3 +1,4 @@
+// @ts-check
 // ANGELS ZERO — wet flight deck for CVN-ALLY "OVERLORD" (Storm Realism Pass, step 2).
 //
 // Wetness 0..1 (index.html: NAVAL ops ~0.55, rain / STORM OPS up to 1) drives:

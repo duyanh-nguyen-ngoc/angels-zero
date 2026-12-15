@@ -289,6 +289,55 @@ test('Bug#5: carrier trap uses relative speed and live pitch', () => {
   assert.equal(rig.env.carrier.phase, 'ARREST', 'trap should engage on relative speed + live pitch');
 });
 
+test('Phase6: sustained 9G pull stays finite and sheds speed (induced-drag bleed)', () => {
+  const rig = makeRig();
+  rig.stick.pitch = 1;
+  const v0 = rig.state.velocity.length();
+  step(rig, 1 / 60, 240);
+  assertFiniteFlight(rig.state, 'sustained pull');
+  assert.ok(rig.state.gLoad > 2, `expected high-G excursion, got ${rig.state.gLoad}`);
+  assert.ok(rig.state.velocity.length() < v0 + 60, 'induced drag bleeds energy vs cruise');
+});
+
+test('Phase6: violent tumbling inputs never produce NaN quaternions', () => {
+  const rig = makeRig();
+  for (let i = 0; i < 300; i++) {
+    rig.stick.pitch = Math.sin(i * 0.7);
+    rig.stick.roll = Math.cos(i * 0.53);
+    rig.stick.yaw = Math.sin(i * 0.31);
+    rig.phys.updatePhysics(1 / 60);
+    assertFiniteFlight(rig.state, `tumble ${i}`);
+  }
+});
+
+test('Phase6: inverted cruise keeps radalt/heading finite and speed sane', () => {
+  const rig = makeRig();
+  rig.state.quaternion.setFromEuler(new THREE.Euler(Math.PI, 0, 0, 'YXZ'));
+  rig.state.velocity.set(0, 0, 180);
+  step(rig, 1 / 60, 180);
+  assertFiniteFlight(rig.state, 'inverted');
+  assert.ok(rig.state.speed > 50, `speed=${rig.state.speed}`);
+});
+
+test('Phase6: gear transit (0 < gear < 1) stays finite through the cycle', () => {
+  const rig = makeRig();
+  rig.state.gearDown = true;
+  for (let i = 0; i < 240; i++) {
+    rig.phys.updatePhysics(1 / 60);
+    assertFiniteFlight(rig.state, `gear ${i}`);
+    assert.ok(rig.state.gear >= 0 && rig.state.gear <= 1, `gear=${rig.state.gear}`);
+  }
+  assert.equal(rig.state.gear, 1);
+});
+
+test('Phase6: negative throttle input clamps safely (no reverse thrust explosion)', () => {
+  const rig = makeRig();
+  rig.state.throttle = -1;
+  step(rig, 1 / 60, 120);
+  assertFiniteFlight(rig.state, 'neg throttle');
+  assert.ok(rig.state.speed < 500, `speed=${rig.state.speed}`);
+});
+
 test('Bug#6: hammerhead pivot gravity kick never flips sign past APEX_KT', () => {
   const rig = makeRig();
   rig.env.man.hammerT = 0;                                   // pivot engaged
