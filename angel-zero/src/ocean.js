@@ -632,16 +632,17 @@ export function createOcean(THREE, env) {
         // plus the half-res planar reflection of coast, islands, ships and the carrier.
         vec3 R = reflect(-V, N);
         R.y = abs(R.y) + 0.002;
-        vec3 zenithC = uSky * vec3(0.62, 0.74, 0.98);
-        vec3 horizonRefl = mix(uDeep * 1.8 + vec3(0.015, 0.04, 0.08), uSky * vec3(0.52, 0.70, 0.96), smoothstep(0.06, 0.28, L.y));
-        vec3 refl = mix(horizonRefl, uSky, smoothstep(0.02, 0.36, R.y));
+        float rSun = max(dot(R, L), 0.0);
+        vec3 skyCool = vec3(uSky.r * 0.72, uSky.g * 0.86, max(uSky.b, (uSky.r + uSky.g) * 0.56) * 1.08);
+        vec3 zenithC = skyCool * vec3(0.56, 0.72, 1.02);
+        vec3 horizonRefl = mix(navyDeep * 1.45 + vec3(0.008, 0.026, 0.068), skyCool * vec3(0.52, 0.70, 0.98), smoothstep(0.06, 0.28, L.y));
+        vec3 refl = mix(horizonRefl, skyCool, smoothstep(0.02, 0.36, R.y));
         refl = mix(refl, zenithC, smoothstep(0.32, 0.88, R.y));
         vec2 rCloudUv = (p + R.xz / max(R.y, 0.08) * 2000.0 - uCloudOff) / 14000.0;
         float rCloud = smoothstep(0.36, 0.74, texture2D(uN1, rCloudUv * 1.1).r * 0.62 + texture2D(uDetail, rCloudUv * 2.3 + vec2(0.37, 0.61)).a * 0.38);
-        vec3 rCloudCol = mix(uSky * 0.75 + vec3(0.18), uSunColor * 0.92 + vec3(0.06), 0.50 * step(0.0, L.y));
-        refl = mix(refl, rCloudCol, rCloud * 0.42 * smoothstep(0.02, 0.35, R.y) * (1.0 - smoothstep(14000.0, 38000.0, dist)));
-        float rSun = max(dot(R, L), 0.0);
-        refl += uMieCol * (pow(rSun, 12.0) * 0.14 + pow(rSun, 40.0) * 0.24) * uMieK * step(0.0, L.y) * (1.0 - smoothstep(0.18, 0.65, R.y));
+        vec3 rCloudCol = mix(skyCool * 0.78 + vec3(0.04, 0.06, 0.10), uSunColor * 0.78 + vec3(0.04), 0.55 * pow(rSun, 8.0) * step(0.0, L.y));
+        refl = mix(refl, rCloudCol, rCloud * 0.34 * smoothstep(0.02, 0.35, R.y) * (1.0 - smoothstep(14000.0, 38000.0, dist)));
+        refl += uMieCol * (pow(rSun, 24.0) * 0.10 + pow(rSun, 64.0) * 0.18) * uMieK * step(0.0, L.y) * (1.0 - smoothstep(0.18, 0.65, R.y));
         float reflAlpha = 0.0;
         if (uReflOn > 0.5) {
           vec4 rc = uReflMat * vec4(p.x, 0.0, p.y, 1.0);
@@ -658,7 +659,7 @@ export function createOcean(THREE, env) {
         float fres = (0.022 + 0.978 * pow(1.0 - NdV, 4.8)) * (1.0 - 0.34 * clamp(shoalTurq + seabedVis * 0.5, 0.0, 1.0));
         float nearObjRefl = reflAlpha * smoothstep(140.0, 25.0, dist) * 0.26;
         float maxRefl = mix(0.68, 0.82, smoothstep(0.05, 0.25, L.y));
-        float reflMix = clamp(fres * 0.92 + nearObjRefl, 0.0, mix(maxRefl, 0.82, smoothstep(5000.0, 24000.0, dist))) * mix(1.0, 0.58, stormK);
+        float reflMix = clamp(fres * 0.58 + nearObjRefl, 0.0, mix(maxRefl, 0.82, smoothstep(5000.0, 24000.0, dist))) * mix(1.0, 0.58, stormK);
         float reflLum = dot(refl, vec3(0.299, 0.587, 0.114));
         refl = mix(refl, vec3(reflLum) * 0.92 + vec3(0.03, 0.05, 0.06) * uLevel, stormK * 0.82);
         vec3 col = mix(body, refl * 0.94, reflMix);
@@ -673,22 +674,25 @@ export function createOcean(THREE, env) {
         float denom = NdH * NdH * (a2 - 1.0) + 1.0;
         float ggxD = a2 / (3.14159 * denom * denom + 1e-5);
         float rl = max(dot(R, L), 0.0);
-        float pathReach = 1.0 - smoothstep(mix(12000.0, 24000.0, lowSun), mix(18000.0, 29000.0, lowSun), dist);
-        float slopeGate = smoothstep(0.08, 0.58, NdL + 0.22 * waveLit);
-        float crestBreak = mix(mix(0.12, 1.45, pow(hk, 1.35) * (0.45 + 0.55 * slopeGate)), 1.0, smoothstep(4500.0, 20000.0, dist));
-        float coreLobe = ggxD * 0.38 * crestBreak;
-        float colExp = mix(22.0, 12.0, lowSun);
-        float pathLobe = pow(rl, colExp) * mix(0.32, 0.95, lowSun) * pathReach * mix(0.28, 1.25, crestBreak * 0.72);
-        float sheen = (coreLobe + pathLobe) * mix(3.1, 0.28, stormK);
+        float pathReach = 1.0 - smoothstep(mix(12000.0, 25000.0, lowSun), mix(18000.0, 30000.0, lowSun), dist);
+        float ridgeMod = smoothstep(-0.12, 0.38, dA.y * 0.60 + dB.x * 0.50 + n2.x * 0.35);
+        float slopeGate = smoothstep(0.06, 0.48, NdL + 0.16 * waveLit);
+        float crestMask = pow(hk, 1.65) * (0.35 + 0.65 * slopeGate) * mix(0.45, 1.35, ridgeMod);
+        float crestBreak = mix(mix(0.025, 1.48, crestMask), 0.72, smoothstep(6500.0, 22000.0, dist));
+        float coreLobe = ggxD * 0.24 * crestBreak * mix(0.35, 1.0, pathReach);
+        float colExp = mix(54.0, 32.0, lowSun);
+        float pathLobe = pow(rl, colExp) * mix(0.20, 0.52, lowSun) * pathReach * crestBreak;
+        float sheen = (coreLobe + pathLobe) * mix(2.15, 0.24, stormK);
         vec2 spA = texture2D(uDetail, q / 4.1 + uDetOffB * 2.3).xy * 2.0 - 1.0;
         vec2 spB = texture2D(uDetail, vec2(q.y, -q.x) / 2.4 - uDetOffA * 3.1).xy * 2.0 - 1.0;
         vec3 Ns = normalize(N + vec3((spA.x - spB.y) * 0.28, 0.0, (spA.y + spB.x) * 0.28) * (1.0 - widen));
         float rls = max(dot(reflect(-V, Ns), L), 0.0);
-        float diamond = (pow(rls, 380.0) * 11.5 + smoothstep(0.985, 0.998, rls) * 30.0) * (1.0 - smoothstep(450.0, 11500.0, dist)) * (0.40 + 0.90 * hk) * (1.0 - stormK * 0.96);
+        float diamond = (pow(rls, 420.0) * 7.5 + smoothstep(0.988, 0.999, rls) * 18.0) * (1.0 - smoothstep(450.0, 11500.0, dist)) * pow(hk, 1.4) * (1.0 - stormK * 0.96);
         float sunShadowK = mix(0.24, 1.0, mix(1.0, cMask, uCloudShadowK));
         float glitterRaw = clamp(uGlitter, 0.0, 2.8);
         float glitterGain = glitterRaw * mix(0.88, 0.62, clamp((glitterRaw - 1.3) / 1.5, 0.0, 1.0));
         vec3 spec = uSunColor * (sheen + diamond) * sunShadowK * glitterGain * step(0.0, L.y) * mix(1.0, 0.45, wk.g);
+        spec = spec / (1.0 + spec * 0.55);
 
         // Foam: soft two-layer ocean foam (submerged bubble veil + feathered breaking-crest tips) & advected Kelvin wake.
         vec2 wperp = vec2(-uWindDir.y, uWindDir.x);
@@ -719,7 +723,7 @@ export function createOcean(THREE, env) {
 
         // Dissolve into directional Mie aerial perspective (close storm mist vs clear distant horizon).
         float sunAlign = max(dot(-V, L), 0.0);
-        vec3 oceanFog = uFog + uMieCol * (pow(sunAlign, 8.0) * 0.08 + pow(sunAlign, 28.0) * 0.12) * uMieK * smoothstep(5000.0, 22000.0, dist) * (1.0 - stormK * 0.85);
+        vec3 oceanFog = uFog + uMieCol * (pow(sunAlign, 12.0) * 0.04 + pow(sunAlign, 36.0) * 0.07) * uMieK * smoothstep(7000.0, 24000.0, dist) * (1.0 - stormK * 0.85);
         float fogDist = max(0.0, dist - mix(7500.0, 40.0, stormK));
         float fogK = (1.0 - exp(-uFogD * uFogD * fogDist * fogDist)) * mix(0.80, 0.98, stormK);
         col = mix(col, oceanFog, max(fogK, smoothstep(uFade.x, uFade.y, dist)));

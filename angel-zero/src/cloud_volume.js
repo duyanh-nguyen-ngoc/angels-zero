@@ -177,7 +177,7 @@ export const CLOUD_LOOK = Object.freeze({
   rimHgWeight: 0.72,
   rimPowWeight: 0.85,
   rimPowExp: 24.0,
-  rimClamp: 0.92,
+  rimClamp: 0.62,
   fogScale: 0.22,
   fogBaseBoost: 0.65,
 });
@@ -398,13 +398,18 @@ export function buildCloudDeckFragmentGLSL(opts = {}) {
         float alpha = 1.0 - T;
         if (alpha < 0.005) discard;
         col *= uGain;
-        float sunGlow = pow(max(cosT, 0.0), 8.0) * 0.11 * alpha;
+        float sunGlow = pow(max(cosT, 0.0), 10.0) * 0.05 * alpha;
         col += uSunCol * sunGlow;
         float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
         if (lum > uCap) col *= uCap / lum;
-        float thinEdge = clamp(T * alpha * 3.6, 0.0, 1.0);
+        float bodyCap = min(uCap, 0.80);
+        if (lum > bodyCap) col *= bodyCap / lum;
+        float thinEdge = pow(clamp(T * alpha * 3.8, 0.0, 1.0), 1.85) * smoothstep(0.92, 0.32, alpha);
         float rimPhase = hg(cosT, ${f(L.gRim)}) * ${f(L.rimHgWeight)} + pow(max(cosT, 0.0), ${L.rimPowExp.toFixed(1)}) * ${f(L.rimPowWeight)};
         col += min(uSunCol * rimPhase * thinEdge * clamp(uGain, 0.0, 1.18) * smoothstep(-0.08, 0.06, uSun.y), vec3(${f(L.rimClamp)}));
+        float lum2 = dot(col, vec3(0.2126, 0.7152, 0.0722));
+        float finalCap = min(uCap, 0.94);
+        if (lum2 > finalCap) col *= finalCap / lum2;
         float dist = tHit > 0.0 ? tHit : t0;
         #ifdef USE_FOG
           float baseH = clamp((ro.y + rd.y * dist - y0) / max(y1 - y0, 1.0), 0.0, 1.0);

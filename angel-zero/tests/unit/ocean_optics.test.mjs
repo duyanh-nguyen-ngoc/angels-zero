@@ -153,15 +153,18 @@ test('ocean_optics: glitter cap unclipped for GOLDEN_HOUR (uGlitter=2.75) with b
     const a = clamp(0.028 + 0.140 * chop + widen * 0.13, 0.028, 0.36);
     const a2 = a * a, d = NdH * NdH * (a2 - 1) + 1;
     const ggxD = a2 / (Math.PI * d * d + 1e-5);
-    const pathReach = 1.0 - smoothstep(mix(12000, 24000, lowSun), mix(18000, 29000, lowSun), dist);
-    const slopeGate = smoothstep(0.08, 0.58, NdL + 0.22 * waveLit);
-    const crestBreak = mix(mix(0.12, 1.45, Math.pow(hk, 1.35) * (0.45 + 0.55 * slopeGate)), 1.0, smoothstep(4500, 20000, dist));
-    const coreLobe = ggxD * 0.38 * crestBreak;
-    const colExp = mix(22.0, 12.0, lowSun);
-    const pathLobe = Math.pow(rl, colExp) * mix(0.32, 0.95, lowSun) * pathReach * mix(0.28, 1.25, crestBreak * 0.72);
+    const pathReach = 1.0 - smoothstep(mix(12000, 25000, lowSun), mix(18000, 30000, lowSun), dist);
+    const ridgeMod = 0.9;
+    const slopeGate = smoothstep(0.06, 0.48, NdL + 0.16 * waveLit);
+    const crestMask = Math.pow(hk, 1.65) * (0.35 + 0.65 * slopeGate) * mix(0.45, 1.35, ridgeMod);
+    const crestBreak = mix(mix(0.025, 1.48, crestMask), 0.72, smoothstep(6500, 22000, dist));
+    const coreLobe = ggxD * 0.24 * crestBreak * mix(0.35, 1.0, pathReach);
+    const colExp = mix(54.0, 32.0, lowSun);
+    const pathLobe = Math.pow(rl, colExp) * mix(0.20, 0.52, lowSun) * pathReach * crestBreak;
     const glitterRaw = clamp(uGlitter, 0, c.glitterCap);
     const glitterGain = glitterRaw * mix(0.88, 0.62, clamp((glitterRaw - 1.3) / 1.5, 0, 1));
-    return (coreLobe + pathLobe) * 3.1 * glitterGain;
+    const s = (coreLobe + pathLobe) * 2.15 * glitterGain;
+    return s / (1 + s * 0.55);
   }
 
   const crest = evalSpec({ ndv: 0.18, dist: 2500, hgt: 0.9, vWaveH: 0.85, sunElevDeg: 10, uGlitter: 2.75 });
@@ -172,6 +175,7 @@ test('ocean_optics: glitter cap unclipped for GOLDEN_HOUR (uGlitter=2.75) with b
   const day24km = evalSpec({ ndv: 0.45, dist: 24000, hgt: 0.6, vWaveH: 0.6, sunElevDeg: 28, uGlitter: 1.2 });
   assert.ok(golden24km > day24km * 1.5, `golden-hour 24km path (${golden24km}) must clearly exceed daylight (${day24km})`);
   assert.ok(oceanSrc.includes('crestBreak') && oceanSrc.includes('pathReach') && oceanSrc.includes('n2Foot'));
+  assert.ok(oceanSrc.includes('skyCool') && oceanSrc.includes('spec / (1.0 + spec * 0.55)'));
 });
 
 test('ocean_optics: createOcean runtime followOcean/waveHeight/waveNormal remain finite', () => {

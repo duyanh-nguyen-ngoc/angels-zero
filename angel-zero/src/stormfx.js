@@ -25,7 +25,7 @@ const SHAFTS = [
 ];
 const CLOUD_BASE = 2900;
 const SHAFT_COLOR = 0xaabdd6;
-const PEAK = 0.22;                 // additive peak (linear): stays far below the bloom knee (0.88)
+const PEAK = 0.13;                 // additive peak (linear): soft sun beams well below bloom knee (0.88)
 
 function smoothstep(e0, e1, x) {
   const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
