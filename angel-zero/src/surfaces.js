@@ -19,6 +19,9 @@
 // Nozzle_L / Nozzle_R scale radially (x / y about the nozzle centre): relaxed
 // open at idle, constricted to 0.84x at military power, flared to 1.16x in
 // afterburner, with an inner turbine / afterburner glow ring.
+// F-22A (GLB rig, extras.mech_kind): Nozzle_*_Upper / _Lower paddles tilt together for
+// pitch vectoring and spread / close with throttle; Bay_Main_* and Bay_Side_* are the
+// real weapons-bay doors. A model without those nodes falls back to the box doors below.
 
 const D2R = Math.PI / 180;
 
@@ -26,18 +29,20 @@ export function createSurfaces(THREE, model, opts = {}) {
   const isF22 = !!opts.isF22;
   const clamp = THREE.MathUtils.clamp;
   const smooth = THREE.MathUtils.smoothstep;
-  const surfaces = {}, nozzles = [];
+  const surfaces = {}, nozzles = [], bayRig = { main: [], side: [] };
+  const hinged = o => ({ o, base: o.quaternion.clone(), axis: new THREE.Vector3().fromArray(o.userData.hinge_axis).normalize(), rad: o.userData.open_deg * D2R });
   model.traverse(o => {
     const kind = o.userData && o.userData.hinge_kind;
+    if (isF22 && o.userData && o.userData.mech_kind === 'bay_door') bayRig[/^Bay_Main/.test(o.name) ? 'main' : 'side'].push(hinged(o));
     if (!kind) return;
     if (kind === 'nozzle') { nozzles.push(makeNozzle(o)); return; }
     const ax = o.userData.hinge_axis || [1, 0, 0];
     surfaces[o.name] = { o, kind, base: o.quaternion.clone(), axis: new THREE.Vector3(ax[0], ax[1], ax[2]).normalize(), angle: 0, target: 0 };
   });
 
-  // Procedural F-22A internal weapons bays (ventral main bay + side AIM-9 cheek bays).
+  // F-22A internal weapons bays (ventral main bay + side AIM-9 cheek bays): GLB doors, else box stand-ins.
   const bays = { main: { open: 0, hold: 0, L: null, R: null }, side: { open: 0, hold: 0, L: null, R: null } };
-  if (isF22) {
+  if (isF22 && !(bayRig.main.length && bayRig.side.length)) {
     const bayGrp = new THREE.Group();
     const doorMat = new THREE.MeshStandardMaterial({ color: 0x4b525c, metalness: 0.35, roughness: 0.58 });
     const makeDoor = (px, py, pz, sx, sy, sz, ox, oy) => {
@@ -53,12 +58,14 @@ export function createSurfaces(THREE, model, opts = {}) {
   }
   function openBay(kind = 'side') {
     if (!isF22) return;
-    bays[kind === 'main' ? 'main' : 'side'].hold = 0.78;
+    bays[kind === 'main' ? 'main' : 'side'].hold = 0.95;
   }
 
   // Inner turbine / afterburner glow ring, parented to the nozzle (dilates with it).
   function makeNozzle(o) {
     let r = 0.5, zAft = 0.5;
+    const paddles = isF22 ? o.children.filter(c => c.userData && c.userData.mech_kind === 'tvc')
+      .map(c => ({ ...hinged(c), spread: /Upper$/.test(c.name) ? -1 : 1 })) : [];
     const box = new THREE.Box3().setFromObject(o, true);
     if (!box.isEmpty()) {
       const inv = new THREE.Matrix4().copy(o.matrixWorld).invert();
@@ -76,7 +83,13 @@ export function createSurfaces(THREE, model, opts = {}) {
     core.position.set(0, 0, zAft * 0.25 - 0.02);
     core.material.color.set(0xfff0c0);
     o.add(core);
-    return { o, ring, core, radius: 1, baseScale: o.scale.clone(), baseQuat: o.quaternion.clone(), tvcAngle: 0 };
+    if (paddles.length) {                                   // glow sits on the flame-holder at the back of the burner duct
+      ring.geometry.dispose(); ring.geometry = new THREE.RingGeometry(0.09, 0.31, 32);
+      core.geometry.dispose(); core.geometry = new THREE.CircleGeometry(0.1, 24);
+      const cx = o.position.x < 0 ? 0.016 : -0.016;
+      ring.position.set(cx, 0.02, -0.80); core.position.set(cx, 0.02, -0.82);
+    }
+    return { o, ring, core, paddles, radius: 1, baseScale: o.scale.clone(), baseQuat: o.quaternion.clone(), tvcAngle: 0 };
   }
 
   const _q = new THREE.Quaternion(), _axisX = new THREE.Vector3(1, 0, 0);
@@ -120,7 +133,15 @@ export function createSurfaces(THREE, model, opts = {}) {
     const slit = 0.82 + 0.36 * clamp(ab + 0.35 * thr, 0, 1);
     for (const n of nozzles) {
       n.radius += (target - n.radius) * Math.min(1, dt * 6);
-      if (isF22) {
+      if (n.paddles.length) {
+        // Nose-up command -> both trailing edges up (jet deflected up, tail pushed down), like the stabilators.
+        // Spread: lips closed ~6 deg each at military power, open ~6 deg in afterburner. Each paddle stays within its +/-20 deg.
+        n.tvcAngle += (-tvcTarget - n.tvcAngle) * Math.min(1, dt * 14);
+        for (const p of n.paddles) {
+          const deg = clamp(n.tvcAngle + p.spread * (n.radius - 1) * 38, -20, 20);
+          p.o.quaternion.copy(p.base).multiply(_q.setFromAxisAngle(p.axis, deg * D2R));
+        }
+      } else if (isF22) {
         n.tvcAngle += (tvcTarget - n.tvcAngle) * Math.min(1, dt * 14);
         n.o.quaternion.copy(n.baseQuat).multiply(_q.setFromAxisAngle(_axisX, n.tvcAngle * D2R));
         n.o.scale.set(n.baseScale.x, n.baseScale.y * slit, n.baseScale.z);
@@ -137,6 +158,7 @@ export function createSurfaces(THREE, model, opts = {}) {
         if (b.hold > 0) { b.hold = Math.max(0, b.hold - dt); b.open = Math.min(1, b.open + dt / 0.22); }
         else b.open = Math.max(0, b.open - dt / 0.28);
         const ang = smooth(b.open, 0, 1) * (kName === 'main' ? 88 : 78) * D2R;
+        for (const d of bayRig[kName]) d.o.quaternion.copy(d.base).multiply(_q.setFromAxisAngle(d.axis, d.rad * smooth(b.open, 0, 1)));
         if (b.L) b.L.rotation.z = kName === 'main' ? ang : -ang;
         if (b.R) b.R.rotation.z = kName === 'main' ? -ang : ang;
       }
