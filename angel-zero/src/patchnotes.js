@@ -4,6 +4,12 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.5.18', title: 'REALISTIC F-22A COCKPIT, DARK-FIELD MFDS, LEX VAPOR, G-LOC STRAIN & STAGED MISSILE LAUNCH', bullets: [
+    'Shipped the realistic mid-poly F-22A cockpit (29,470 tris, 4 static draw calls, blank outer vertical walls, riveted aluminum knee walls, faceted matte-black hood, white-capped OSBs, compact HOTAS) with dark-field tactical MFD displays and damped daylight interior reflections (assets/f22_cockpit.glb, src/cockpit_f22.js).',
+    'Extracted attached dual-wing over-wing LEX vortex condensation ribbons into a zero-allocation, logdepthbuf-safe module driven by AoA, G-load, speed, and humidity, saving 2 draw calls when active (src/lex_vapor.js, src/vfx.js).',
+    'Tightened progressive high-G physiology (greyout -> radial tunnel vision -> blackout) with synced hearing-tunnel low-pass sweep, G-suit bladder hiss, and AGSM breathing/strain audio (src/gforce.js, src/audio.js).',
+    'Added staged 0.30 s missile store-separation drop before solid-rocket motor ignition across both ventral eject and wingtip/side-bay launches, with all-attitude local body-down separation, ignition flash envelope, smoke burst, and delayed roar (src/missile_launch.js, src/combat.js).'
+  ] },
   { version: 'v1.5.17', title: 'F-22A RAM SHEEN, HUD OPTICS ZOOM, CHASE ROLL-LAG & REAR-ASPECT AUDIO', bullets: [
     'Calibrated F-22A exterior Have-Glass-V RAM metallic charcoal PBR finish across Body and Tail materials without altering canopy glass, stores, or F-15C liveries (src/f22_ram_material.js).',
     'Added smooth F-22A cockpit HUD optics zoom (I / = toggle, 74 -> 50 deg with +4 deg HUD centering), adaptive day/night emerald combiner glass (src/cockpit_optics.js, src/cockpit_f22.js), and clean combiner clipping with zero overlapping labels (src/hud.js).',
