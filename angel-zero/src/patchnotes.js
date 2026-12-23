@@ -4,6 +4,12 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.5.20', title: 'TWO-LAYER VOLUMETRIC CLOUDS, CREPUSCULAR SHAFTS, DEEP-NAVY OCEAN & CARRIER JBDS/ELEVATOR', bullets: [
+    'Upgraded the 3D raymarched cloudscape to a two-layer vertical structure (lower broken stratus deck beneath tall Worley-eroded cumulus towers) with crisp Mie silver-lining rims, deep blue-slate multi-scattered cores, and horizon aerial perspective (src/cloud_volume.js).',
+    'Calibrated DAYLIGHT, CLOUD_SEA, and GOLDEN_HOUR presets for disciplined warm-top / cool-shadow separation and enabled feathered sun-gated crepuscular light shafts in daytime and overcast skies (src/atmosphere.js, src/stormfx.js).',
+    'Deepened open-ocean trough albedo to rich navy with sharpened Schlick Fresnel sky reflections and an unclipped broken golden sun glitter path across wave crests (src/ocean.js).',
+    'Upgraded the allied carrier model (3.48 MB GLB) with 4 animated telescoping hydraulic Jet Blast Deflectors aligned to the bow/waist catapult tracks and a recessed lit hangar-bay deck-edge aircraft elevator (assets/models/uss_enterprise.glb, src/carrier_deck.js, src/combat.js).'
+  ] },
   { version: 'v1.5.19', title: 'RIGGED F-22A EXTERIOR: REAL GEAR, FLUSH WEAPONS BAYS & 2D TVC PADDLES', bullets: [
     'Shipped the upgraded exterior F-22A Raptor model (43,386 tris, 1.57 MB GLB) with real rigged tricycle landing gear, wheels, and gear doors replacing procedural stand-ins (assets/angels_zero_f22.glb, src/gear.js).',
     'Bound real hinged internal weapons-bay doors (Bay_Main_L/R, Bay_Side_L/R) with recessed off-white bay cavity and articulated upper/lower F119 2D thrust-vectoring nozzle paddles (src/surfaces.js).',

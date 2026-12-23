@@ -152,6 +152,37 @@ export function createCloudVolumeTexture(THREE, size = VOL_SIZE, seed = 1337, da
 }
 
 /**
+ * Winning Option B (high-drama cinema contrast) shading parameters shared by
+ * buildCloudDeckFragmentGLSL() and deterministic look regression tests.
+ */
+export const CLOUD_LOOK = Object.freeze({
+  tauScale: 0.027,
+  powder: 0.58,
+  g1: 0.65,
+  p1: 0.32,
+  g2: 0.82,
+  p2: 0.08,
+  p3: 0.10,
+  shoulderMin: 0.14,
+  shadowBellyMul: Object.freeze([0.30, 0.46, 0.88]),
+  shadowSlateCol: Object.freeze([0.22, 0.36, 0.62]),
+  shadowSlateBlend: 0.38,
+  topAmbMul: Object.freeze([0.76, 0.84, 0.96]),
+  ambBase: 0.18,
+  ambSky: 0.32,
+  openSkyFloor: 0.06,
+  phaseGain: 1.65,
+  sunScale: 1.58,
+  gRim: 0.82,
+  rimHgWeight: 0.72,
+  rimPowWeight: 0.85,
+  rimPowExp: 24.0,
+  rimClamp: 0.62,
+  fogScale: 0.22,
+  fogBaseBoost: 0.65,
+});
+
+/**
  * Full sky-deck fragment shader (raymarch + multi-scatter) for deckMat.
  * GL2 samples the true 3D volume; non-GL2 falls back to pseudo-3D 2D slices
  * through the same volSample()/deckDensity3D() interface.
@@ -159,6 +190,8 @@ export function createCloudVolumeTexture(THREE, size = VOL_SIZE, seed = 1337, da
  * @returns {string}
  */
 export function buildCloudDeckFragmentGLSL(opts = {}) {
+  const L = CLOUD_LOOK;
+  const f = (n) => Number(n).toFixed(2);
   const isGL2 = opts.isGL2 !== false;
   const carveN = opts.carveN || 8;
   const _deckScale = opts.deckScale || 9000;
@@ -223,21 +256,35 @@ export function buildCloudDeckFragmentGLSL(opts = {}) {
         vec4 w1 = volSample(sp + vec3(0.31, 0.17, uMorph * 0.012));
         float wHeight = mix(0.24, 0.98, pow(wType, 1.65));
         float localTop = clamp(wHeight * (0.42 + 0.72 * w1.r) + (wx2.g - 0.5) * 0.26, 0.18, 0.98);
-        if (h >= localTop) return 0.0;
-        float hFrac = h / localTop;
-        float hGrad = ssf(0.0, 0.11, hFrac) * pow(1.0 - hFrac, 0.60);
+        float stratusTop = 0.20 + 0.10 * w1.r;
+        if (h >= max(localTop, stratusTop)) return 0.0;
+        float hFrac = clamp(h / localTop, 0.0, 1.0);
+        // Steep vertical convective walls + tall domed tops (3-5x taller than lower stratus deck).
+        float hGrad = ssf(0.0, 0.07, hFrac) * pow(clamp(1.0 - hFrac, 0.0, 1.0), 0.45);
+        // Lower stratocumulus/stratus deck (h ~ 0.02..0.30): undulating sheet beneath towers.
+        float stratusH = ssf(0.02, 0.075, h) * pow(clamp(1.0 - h / stratusTop, 0.0, 1.0), 0.70);
+        float stratusCov = ssf(thr - 0.12, thr + 0.24, wCov);
+        float towerMask = ssf(0.22, 0.62, wType);
         vec3 spDisplaced = sp + (w1.gba - 0.5) * 0.14 * hFrac;
         vec4 w2 = volSample(spDisplaced * 2.15 + vec3(0.19, 0.43, 0.07));
         vec4 w3 = volSample(spDisplaced * 4.1 + vec3(0.13, 0.41, uTime * 0.004));
         float macroW = dot(w1.gba, vec3(0.625, 0.25, 0.125));
         float medW = dot(w2.gba, vec3(0.625, 0.25, 0.125));
         float fineW = dot(w3.gba, vec3(0.625, 0.25, 0.125));
-        float puff = 0.56 * macroW + 0.30 * medW + 0.14 * fineW;
-        float env = cov * hGrad;
+        // Broader pillowy cells in lower stratus; crisp multi-scale cauliflower lobes on upper domes (h > 0.25).
+        float upperMask = ssf(0.20, 0.42, h);
+        float stratusPuff = 0.72 * macroW + 0.22 * medW + 0.06 * fineW;
+        float towerPuff = 0.46 * macroW + 0.34 * medW + 0.20 * fineW;
+        float puff = mix(stratusPuff, towerPuff, upperMask);
+        float stratusEnv = stratusCov * stratusH * 0.88;
+        float towerEnv = h < localTop ? cov * hGrad * towerMask : 0.0;
+        float env = smax(stratusEnv, towerEnv, 0.14);
         float coreGate = ssf(0.06, 0.28, env);
         float shape = ssf(0.14, 0.66, clamp(env * (0.58 + 0.92 * puff) - (1.0 - puff) * 0.32 * coreGate, 0.0, 1.0));
         if (shape <= 0.004) return 0.0;
-        float erode = (1.0 - (0.50 * medW + 0.50 * fineW)) * 0.22 * uErosion * (1.0 - shape * 0.60) * mix(0.25, 1.0, hFrac);
+        // Strictly surface-gated Worley erosion so interior density is never swiss-cheesed.
+        float shellGate = 1.0 - ssf(0.42, 0.85, shape);
+        float erode = (1.0 - (0.48 * medW + 0.52 * fineW)) * (0.16 + 0.16 * upperMask) * uErosion * shellGate * mix(0.22, 1.0, upperMask);
         float d = clamp(shape - erode, 0.0, 1.0);
         for (int i = 0; i < ${carveN}; i++) {
           if (uCarveMeta[i].x > 0.01) {
@@ -275,7 +322,7 @@ export function buildCloudDeckFragmentGLSL(opts = {}) {
         float T = 1.0, tHit = -1.0;
         vec3 col = vec3(0.0);
         float cosT = dot(rd, uSun);
-        float phase = 0.14 + 0.35 * hg(cosT, 0.65) + 0.06 * hg(cosT, 0.89) + 0.11 * hg(cosT, -0.32);
+        float phase = 0.14 + ${f(L.p1)} * hg(cosT, ${f(L.g1)}) + ${f(L.p2)} * hg(cosT, ${f(L.g2)}) + ${f(L.p3)} * hg(cosT, -0.32);
         vec3 sunL = uSun.y > -0.05 ? uSun : vec3(0.0, 1.0, 0.0);
         for (int i = 0; i < STEPS_MAX; i++) {
           if (i >= steps || t > t0 + len) break;
@@ -311,16 +358,16 @@ export function buildCloudDeckFragmentGLSL(opts = {}) {
               tau += deckDensity3D(p + sunL * 1900.0) * 580.0;
               gLod = lodV;
             }
-            tau *= 0.026;
-            float powder = 1.0 - 0.58 * exp(-d * 5.2);
+            tau *= ${L.tauScale.toFixed(3)};
+            float powder = 1.0 - ${f(L.powder)} * exp(-d * 5.2);
             float powderMix = mix(1.0, powder, clamp(0.5 - 0.5 * cosT, 0.0, 1.0));
             float ms = ((0.406 + 0.103 * cosT) * exp(-0.32 * tau) + (0.221 + 0.02 * cosT) * exp(-0.094 * tau) + 0.034 * exp(-0.034 * tau)) * powderMix;
-            float openSky = max(0.06, exp(-(deckDensity3D(p + vec3(0.0, 220.0, 0.0)) * 0.9 + deckDensity3D(p + vec3(0.0, 680.0, 0.0)) * 1.1)));
-            float shoulder = clamp(1.15 - tau * 0.09, 0.14, 1.15);
+            float openSky = max(${f(L.openSkyFloor)}, exp(-(deckDensity3D(p + vec3(0.0, 220.0, 0.0)) * 0.9 + deckDensity3D(p + vec3(0.0, 680.0, 0.0)) * 1.1)));
+            float shoulder = clamp(1.15 - tau * 0.09, ${f(L.shoulderMin)}, 1.15);
             float h = clamp((p.y - y0) / (y1 - y0), 0.0, 1.0);
-            vec3 shadowTint = mix(uBelly * vec3(0.34, 0.50, 0.90), vec3(0.38, 0.54, 0.80), 0.30);
-            vec3 amb = mix(shadowTint, uTop * vec3(0.76, 0.84, 0.96), clamp(h * 0.55 + 0.45 * openSky, 0.0, 1.0));
-            vec3 S = amb * (0.15 + 0.34 * openSky) + uSunCol * ms * (0.16 + phase * 1.65) * shoulder * 1.68 + vec3(0.75, 0.8, 1.0) * uFlash * 0.6;
+            vec3 shadowTint = mix(uBelly * vec3(${f(L.shadowBellyMul[0])}, ${f(L.shadowBellyMul[1])}, ${f(L.shadowBellyMul[2])}), vec3(${f(L.shadowSlateCol[0])}, ${f(L.shadowSlateCol[1])}, ${f(L.shadowSlateCol[2])}), ${f(L.shadowSlateBlend)});
+            vec3 amb = mix(shadowTint, uTop * vec3(${f(L.topAmbMul[0])}, ${f(L.topAmbMul[1])}, ${f(L.topAmbMul[2])}), clamp(h * 0.55 + 0.45 * openSky, 0.0, 1.0));
+            vec3 S = amb * (${f(L.ambBase)} + ${f(L.ambSky)} * openSky) + uSunCol * ms * (0.16 + phase * ${f(L.phaseGain)}) * shoulder * ${f(L.sunScale)} + vec3(0.75, 0.8, 1.0) * uFlash * 0.6;
             float inStep = min(stepL * 0.45, 70.0);
             float a = 1.0 - exp(-d * 0.020 * inStep);
             col += T * a * S;
@@ -351,17 +398,24 @@ export function buildCloudDeckFragmentGLSL(opts = {}) {
         float alpha = 1.0 - T;
         if (alpha < 0.005) discard;
         col *= uGain;
-        float sunGlow = pow(max(cosT, 0.0), 6.0) * 0.14 * alpha;
+        float sunGlow = pow(max(cosT, 0.0), 10.0) * 0.05 * alpha;
         col += uSunCol * sunGlow;
         float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
         if (lum > uCap) col *= uCap / lum;
-        float thinEdge = clamp(T * alpha * 3.6, 0.0, 1.0);
-        float rimPhase = hg(cosT, 0.88) * 0.70 + pow(max(cosT, 0.0), 10.0) * 0.90;
-        col += min(uSunCol * rimPhase * thinEdge * clamp(uGain, 0.0, 1.25) * smoothstep(-0.08, 0.06, uSun.y), vec3(1.55));
+        float bodyCap = min(uCap, 0.80);
+        if (lum > bodyCap) col *= bodyCap / lum;
+        float thinEdge = pow(clamp(T * alpha * 3.8, 0.0, 1.0), 1.85) * smoothstep(0.92, 0.32, alpha);
+        float rimPhase = hg(cosT, ${f(L.gRim)}) * ${f(L.rimHgWeight)} + pow(max(cosT, 0.0), ${L.rimPowExp.toFixed(1)}) * ${f(L.rimPowWeight)};
+        col += min(uSunCol * rimPhase * thinEdge * clamp(uGain, 0.0, 1.18) * smoothstep(-0.08, 0.06, uSun.y), vec3(${f(L.rimClamp)}));
+        float lum2 = dot(col, vec3(0.2126, 0.7152, 0.0722));
+        float finalCap = min(uCap, 0.94);
+        if (lum2 > finalCap) col *= finalCap / lum2;
         float dist = tHit > 0.0 ? tHit : t0;
         #ifdef USE_FOG
-          float af = 1.0 - exp(-fogDensity * fogDensity * dist * dist * 0.05);
-          col = mix(col, fogColor, af);
+          float baseH = clamp((ro.y + rd.y * dist - y0) / max(y1 - y0, 1.0), 0.0, 1.0);
+          float baseLift = 1.0 + ${f(L.fogBaseBoost)} * (1.0 - baseH);
+          float af = 1.0 - exp(-fogDensity * fogDensity * dist * dist * ${f(L.fogScale)} * baseLift);
+          col = mix(col, fogColor, clamp(af, 0.0, 1.0));
         #endif
         alpha *= 1.0 - smoothstep(26000.0, 38000.0, dist);
         if (ro.y > y1) alpha *= smoothstep(0.004, 0.025, -rd.y);
