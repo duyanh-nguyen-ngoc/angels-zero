@@ -1,0 +1,525 @@
+{
+ "file": "assets/models/uss_enterprise.glb",
+ "generated_by": [
+  "scripts/build_carrier_jbd.py",
+  "scripts/merge_carrier_jbd.mjs",
+  "scripts/build_carrier_elevator.py",
+  "scripts/merge_carrier_elevator.mjs"
+ ],
+ "source_sha1": "667a55ec5893479f6d36d3ec9230d59703e0ad17",
+ "sha1": "e6c377ad336776c7f0b4ee3af41e3d9e3ce78a68",
+ "glb_bytes": 3476072,
+ "tris": 90757,
+ "tris_before": 73321,
+ "draw_calls": 44,
+ "bbox_raw_min": [
+  -244.9623,
+  3.7375,
+  -70.7031
+ ],
+ "bbox_raw_max": [
+  231.8891,
+  121.0507,
+  57.1614
+ ],
+ "bbox_unchanged": true,
+ "raw_length": 476.851,
+ "game_scale": 0.7549543881723813,
+ "deck_raw_y": 46.279,
+ "convention": "pivot_game_m: x starboard, y above sea level (flight deck 19), z aft, metres; stations yaw_deg = rotation about +Y, positive = heading to port. JBD_* rotation.x 0 = flush, open_deg = raised. Clip JBD_<id>_Raise drives the panel, cylinders and piston rods together: play forward to raise, timeScale -1 to stow.",
+ "stations": {
+  "Bow_0": {
+   "cat": 1,
+   "x": 17.768,
+   "y": 19,
+   "z": -65.02,
+   "yaw_deg": 5.47
+  },
+  "Bow_1": {
+   "cat": 2,
+   "x": -11.341,
+   "y": 19,
+   "z": -64.819,
+   "yaw_deg": -4.96
+  }
+ },
+ "catapult_tracks": {
+  "Bow_0": {
+   "cat": 1,
+   "painted": true,
+   "aft": [
+    16.51,
+    -78.16
+   ],
+   "fwd": [
+    10.34,
+    -142.57
+   ],
+   "yaw": 5.47
+  },
+  "Bow_1": {
+   "cat": 2,
+   "painted": true,
+   "aft": [
+    -10.2,
+    -77.97
+   ],
+   "fwd": [
+    -4.81,
+    -140.18
+   ],
+   "yaw": -4.96
+  }
+ },
+ "open_deg": -55,
+ "struts": {
+  "count": 12,
+  "cylinder_pivot_yz": [
+   -0.275,
+   1
+  ],
+  "clevis_pivot_yz": [
+   -0.225,
+   2.5
+  ],
+  "cylinder_len": 1.29,
+  "rod_len": 1.4,
+  "pin_to_pin": [
+   1.5008,
+   2.2793
+  ]
+ },
+ "animations": [
+  {
+   "name": "JBD_Bow_0_Raise",
+   "fps": 30,
+   "first_frame": 0,
+   "last_frame": 60,
+   "keyframes": 61,
+   "duration_s": 2,
+   "from_deg": 0,
+   "to_deg": -55,
+   "start_s": 0,
+   "pivot": {
+    "cat": 1,
+    "x": 17.768,
+    "y": 19,
+    "z": -65.02,
+    "yaw_deg": 5.47
+   },
+   "channels": [
+    "JBD_Bow_0.rotation [LINEAR]",
+    "JBD_Bow_0_StrutRod.rotation [LINEAR]",
+    "JBD_Bow_0_StrutBase.rotation [LINEAR]"
+   ]
+  },
+  {
+   "name": "JBD_Bow_1_Raise",
+   "fps": 30,
+   "first_frame": 0,
+   "last_frame": 60,
+   "keyframes": 61,
+   "duration_s": 2,
+   "from_deg": 0,
+   "to_deg": -55,
+   "start_s": 0,
+   "pivot": {
+    "cat": 2,
+    "x": -11.341,
+    "y": 19,
+    "z": -64.819,
+    "yaw_deg": -4.96
+   },
+   "channels": [
+    "JBD_Bow_1.rotation [LINEAR]",
+    "JBD_Bow_1_StrutRod.rotation [LINEAR]",
+    "JBD_Bow_1_StrutBase.rotation [LINEAR]"
+   ]
+  }
+ ],
+ "removed_source_plates": {
+  "Object_2": 76,
+  "Object_6": 710,
+  "Object_7": 152,
+  "Object_8": 706
+ },
+ "deck_triangles_cut": {
+  "Object_4": 10
+ },
+ "nodes": {
+  "JBD_Bow_0_StrutRod": {
+   "parent": "JBD_Bow_0",
+   "pivot_raw": [
+    76.2914,
+    45.981,
+    17.0801
+   ],
+   "pivot_game_m": [
+    18.0063,
+    18.775,
+    -62.5314
+   ],
+   "tris": 672,
+   "extras": {
+    "mech_kind": "jbd_strut_rod",
+    "hinge_axis": [
+     1,
+     0,
+     0
+    ],
+    "drives_from": "JBD_Bow_0"
+   }
+  },
+  "JBD_Bow_0": {
+   "parent": "Mount_JBD_Bow_0",
+   "pivot_raw": [
+    79.5878,
+    46.279,
+    16.7644
+   ],
+   "pivot_game_m": [
+    17.768,
+    19,
+    -65.02
+   ],
+   "tris": 3260,
+   "extras": {
+    "mech_kind": "jbd",
+    "hinge_axis": [
+     1,
+     0,
+     0
+    ],
+    "open_deg": -55,
+    "clip_name": "JBD_Bow_0_Raise"
+   }
+  },
+  "JBD_Bow_0_StrutBase": {
+   "parent": "Mount_JBD_Bow_0",
+   "pivot_raw": [
+    78.2693,
+    45.9147,
+    16.8907
+   ],
+   "pivot_game_m": [
+    17.8633,
+    18.725,
+    -64.0246
+   ],
+   "tris": 2328,
+   "extras": {
+    "mech_kind": "jbd_strut_base",
+    "hinge_axis": [
+     1,
+     0,
+     0
+    ],
+    "drives_from": "JBD_Bow_0"
+   }
+  },
+  "Pit_Bow_0": {
+   "parent": "Mount_JBD_Bow_0",
+   "pivot_raw": [
+    79.5878,
+    46.279,
+    16.7644
+   ],
+   "pivot_game_m": [
+    17.768,
+    19,
+    -65.02
+   ],
+   "tris": 990,
+   "extras": {}
+  },
+  "Mount_JBD_Bow_0": {
+   "parent": null,
+   "pivot_raw": [
+    79.5878,
+    46.279,
+    16.7644
+   ],
+   "pivot_game_m": [
+    17.768,
+    19,
+    -65.02
+   ],
+   "tris": 0,
+   "extras": {}
+  },
+  "JBD_Bow_1_StrutRod": {
+   "parent": "JBD_Bow_1",
+   "pivot_raw": [
+    76.0225,
+    45.981,
+    -22.0792
+   ],
+   "pivot_game_m": [
+    -11.5572,
+    18.775,
+    -62.3284
+   ],
+   "tris": 672,
+   "extras": {
+    "mech_kind": "jbd_strut_rod",
+    "hinge_axis": [
+     1,
+     0,
+     0
+    ],
+    "drives_from": "JBD_Bow_1"
+   }
+  },
+  "JBD_Bow_1": {
+   "parent": "Mount_JBD_Bow_1",
+   "pivot_raw": [
+    79.3216,
+    46.279,
+    -21.7929
+   ],
+   "pivot_game_m": [
+    -11.341,
+    19,
+    -64.819
+   ],
+   "tris": 3260,
+   "extras": {
+    "mech_kind": "jbd",
+    "hinge_axis": [
+     1,
+     0,
+     0
+    ],
+    "open_deg": -55,
+    "clip_name": "JBD_Bow_1_Raise"
+   }
+  },
+  "JBD_Bow_1_StrutBase": {
+   "parent": "Mount_JBD_Bow_1",
+   "pivot_raw": [
+    78.002,
+    45.9147,
+    -21.9074
+   ],
+   "pivot_game_m": [
+    -11.4275,
+    18.725,
+    -63.8228
+   ],
+   "tris": 2328,
+   "extras": {
+    "mech_kind": "jbd_strut_base",
+    "hinge_axis": [
+     1,
+     0,
+     0
+    ],
+    "drives_from": "JBD_Bow_1"
+   }
+  },
+  "Pit_Bow_1": {
+   "parent": "Mount_JBD_Bow_1",
+   "pivot_raw": [
+    79.3216,
+    46.279,
+    -21.7929
+   ],
+   "pivot_game_m": [
+    -11.341,
+    19,
+    -64.819
+   ],
+   "tris": 990,
+   "extras": {}
+  },
+  "Mount_JBD_Bow_1": {
+   "parent": null,
+   "pivot_raw": [
+    79.3216,
+    46.279,
+    -21.7929
+   ],
+   "pivot_game_m": [
+    -11.341,
+    19,
+    -64.819
+   ],
+   "tris": 0,
+   "extras": {}
+  },
+  "Carrier_Elevator_1": {
+   "parent": "Mount_Carrier_Elevator_1",
+   "pivot_raw": [
+    39.7576,
+    46.279,
+    38.7286
+   ],
+   "pivot_game_m": [
+    34.35,
+    19,
+    -34.95
+   ],
+   "tris": 2429,
+   "extras": {
+    "mech_kind": "elevator",
+    "travel_m": 11.2,
+    "travel_axis": [
+     0,
+     -1,
+     0
+    ]
+   }
+  },
+  "Carrier_Elevator_1_Rails": {
+   "parent": "Mount_Carrier_Elevator_1",
+   "pivot_raw": [
+    39.7576,
+    46.279,
+    38.7286
+   ],
+   "pivot_game_m": [
+    34.35,
+    19,
+    -34.95
+   ],
+   "tris": 497,
+   "extras": {}
+  },
+  "Carrier_Hangar_Bay": {
+   "parent": "Mount_Carrier_Elevator_1",
+   "pivot_raw": [
+    39.7576,
+    46.279,
+    38.7286
+   ],
+   "pivot_game_m": [
+    34.35,
+    19,
+    -34.95
+   ],
+   "tris": 3512,
+   "extras": {}
+  },
+  "Mount_Carrier_Elevator_1": {
+   "parent": null,
+   "pivot_raw": [
+    39.7576,
+    46.279,
+    38.7286
+   ],
+   "pivot_game_m": [
+    34.35,
+    19,
+    -34.95
+   ],
+   "tris": 0,
+   "extras": {}
+  }
+ },
+ "elevator_source_sha1": "b573ebe4141a85139390531b91a85815ffc0547a",
+ "elevator": {
+  "node": "Carrier_Elevator_1",
+  "pivot_game_m": [
+   34.35,
+   19,
+   -34.95
+  ],
+  "travel_m": 11.2,
+  "hangar_floor_y": 7.8,
+  "outline_xz": [
+   [
+    26.125,
+    -23.53
+   ],
+   [
+    42.58,
+    -23.53
+   ],
+   [
+    42.53,
+    -49.75
+   ],
+   [
+    41.35,
+    -49.75
+   ],
+   [
+    35.9,
+    -46.42
+   ],
+   [
+    26.125,
+    -46.42
+   ]
+  ],
+  "drive": "position.y = -travel_m * (1 - elevK), metres; 0 = flush with the flight deck",
+  "lighting": "A: light baked into the bay emissive map, no runtime lights",
+  "ship_pieces": {
+   "net brackets -> elevator": 126,
+   "nets -> elevator": 24,
+   "fascia -> elevator": 6,
+   "old underside removed": 159,
+   "black door panel removed": 22,
+   "hazard border -> elevator": 16,
+   "deck plate -> elevator": 4,
+   "tractor -> bay": 886,
+   "bomb cart -> bay": 1326,
+   "white cart removed": 1570
+  }
+ },
+ "hangar_bay": {
+  "node": "Carrier_Hangar_Bay",
+  "x": [
+   -8,
+   22.2
+  ],
+  "y": [
+   7.8,
+   18.3
+  ],
+  "z": [
+   -55,
+   -15
+  ],
+  "props": {
+   "tractor": {
+    "from": [
+     [
+      30.45005658959111,
+      18.983620091975126,
+      -43.39750912746241
+     ],
+     [
+      36.868715142415574,
+      20.14655120618068,
+      -37.45439023567938
+     ]
+    ],
+    "center": [
+     -2.6,
+     7.8,
+     -20.6
+    ]
+   },
+   "bomb_cart": {
+    "from": [
+     [
+      35.06572116690308,
+      18.98362009197512,
+      -37.73385430188381
+     ],
+     [
+      39.717445623725304,
+      20.685773700621215,
+      -32.71251608008153
+     ]
+    ],
+    "center": [
+     -3.6,
+     7.8,
+     -50.4
+    ]
+   }
+  }
+ }
+}
