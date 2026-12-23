@@ -1,30 +1,47 @@
 {
-  "glb_bytes": 3659672,
-  "tris": 72637,
-  "ao_res": 2048,
-  "ao_baked": true,
+  "glb_bytes": 3139568,
+  "tris": 29470,
+  "static_draw_calls": 4,
+  "tris_per_node": {
+    "Cockpit_Static": 26242,
+    "Gear_Handle": 228,
+    "Screen_PMFD": 2,
+    "Screen_SMFD_C": 2,
+    "Screen_SMFD_L": 2,
+    "Screen_SMFD_R": 2,
+    "Screen_UFD_L": 2,
+    "Screen_UFD_R": 2,
+    "Stick_Gimbal": 1792,
+    "Throttle_L": 584,
+    "Throttle_R": 612
+  },
+  "workflow": "mid-poly, 2-seg chamfers + WeightedNormal(keep_sharp), self-baked 2K PBR atlases",
+  "atlases": {
+    "hero": "ckp_shroud + ckp_panel_hero + controls",
+    "secondary": "ckp_tubwall_sec",
+    "seat": "ckp_seat_sec"
+  },
+  "atlas_res": 2048,
+  "pbr_baked": true,
+  "finish": "worn",
+  "textures": "albedo (sRGB) + normal (tangent, MikkTSpace) + ORM (R=AO, G=rough, B=metal) + emissive, WebP; meshopt geometry",
   "static_materials": [
-    "ckp_shroud_ao",
-    "ckp_black_ao",
-    "ckp_rail_ao",
-    "ckp_bezel_ao",
-    "ckp_metal_ao",
-    "ckp_floor_ao",
-    "ckp_osb_ao",
-    "ckp_key_ao",
-    "ckp_green_emit_ao",
-    "ckp_lcd_ao",
-    "ckp_white_ao",
-    "ckp_sill_ao",
-    "ckp_panel_ao",
-    "ckp_tubwall_ao",
-    "ckp_red_ao",
-    "ckp_seat_ao",
-    "ckp_yellow_ao",
-    "ckp_o2_ao",
-    "ckp_hudframe_ao",
-    "ckp_lens_ao"
+    "ckp_shroud",
+    "ckp_panel_hero",
+    "ckp_tubwall_sec",
+    "ckp_seat_sec"
   ],
+  "emissive_materials": [
+    "ckp_panel_hero",
+    "ckp_tubwall_sec"
+  ],
+  "animations": [
+    "Gear_Cycle",
+    "Stick_Test",
+    "Throttle_Sweep"
+  ],
+  "clip_poses": 46,
+  "clip_hits": 0,
   "nodes": {
     "Screen_PMFD": [
       0.0,
@@ -84,5 +101,8 @@
   },
   "panel_tilt_deg": 26,
   "hud_tilt_deg": 20,
-  "uv_per_m": 0.1338
+  "screen_inset_m": 0.008,
+  "floor_y": -0.8,
+  "max_dielectric_metal": 0.05,
+  "layout": "controls on horizontal consoles only; blank outer tub walls; aluminium knee walls; faceted hood"
 }
