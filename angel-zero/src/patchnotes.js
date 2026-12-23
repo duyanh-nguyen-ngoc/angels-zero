@@ -4,6 +4,12 @@
 // The UI reads PATCH_NOTES[0].version for the briefing + button version chips.
 
 export const PATCH_NOTES = [
+  { version: 'v1.5.19', title: 'RIGGED F-22A EXTERIOR: REAL GEAR, FLUSH WEAPONS BAYS & 2D TVC PADDLES', bullets: [
+    'Shipped the upgraded exterior F-22A Raptor model (43,386 tris, 1.57 MB GLB) with real rigged tricycle landing gear, wheels, and gear doors replacing procedural stand-ins (assets/angels_zero_f22.glb, src/gear.js).',
+    'Bound real hinged internal weapons-bay doors (Bay_Main_L/R, Bay_Side_L/R) with recessed off-white bay cavity and articulated upper/lower F119 2D thrust-vectoring nozzle paddles (src/surfaces.js).',
+    'Synced staged 0.30 s missile store-separation spawns directly to F-22A ventral and side cheek bay coordinates (baySpawnOffset in src/missile_launch.js, src/combat.js) with 0.95 s bay-door hold clearance.',
+    'Lowered src/combat.js zero-slack MAX_LINES ratchet to 5,452 lines and verified 279/279 unit tests passing.'
+  ] },
   { version: 'v1.5.18', title: 'REALISTIC F-22A COCKPIT, DARK-FIELD MFDS, LEX VAPOR, G-LOC STRAIN & STAGED MISSILE LAUNCH', bullets: [
     'Shipped the realistic mid-poly F-22A cockpit (29,470 tris, 4 static draw calls, blank outer vertical walls, riveted aluminum knee walls, faceted matte-black hood, white-capped OSBs, compact HOTAS) with dark-field tactical MFD displays and damped daylight interior reflections (assets/f22_cockpit.glb, src/cockpit_f22.js).',
     'Extracted attached dual-wing over-wing LEX vortex condensation ribbons into a zero-allocation, logdepthbuf-safe module driven by AoA, G-load, speed, and humidity, saving 2 draw calls when active (src/lex_vapor.js, src/vfx.js).',
