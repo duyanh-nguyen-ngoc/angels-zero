@@ -264,8 +264,8 @@ export function createAudio(opts = {}) {
     N.gruntOsc = osc('sawtooth', 95); N.gruntLP = filt('lowpass', 420, 0.8); N.gruntG = gain(0);
     N.gruntOsc.connect(N.gruntLP).connect(N.gruntG).connect(N.body);
     N.gmix = { lp: 14000, bpm: 110, breath: 0, breathEnv: 0, breathNext: 0, tNow: 0, whiteOK: true,
-      tin: 0, beatPhase: 0, neg: 0, hyd: 0, rumble: 0, heart: 0, warble: 0 };
-    N.dbg = { groanK: 0, lugK: 0, buffK: 0, breathK: 0, heartK: 0, tunnel: 14000, bpm: 110, neg: 0, rumble: 0, breath: 0, heart: 0, warble: 0 };
+      tin: 0, beatPhase: 0, neg: 0, hyd: 0, rumble: 0, heart: 0, warble: 0, hiss: 0, grunt: 0 };
+    N.dbg = { groanK: 0, lugK: 0, buffK: 0, breathK: 0, heartK: 0, tunnel: 14000, bpm: 110, neg: 0, rumble: 0, breath: 0, heart: 0, warble: 0, hiss: 0, grunt: 0 };
     // Hydraulic damage whine: sawtooth through band-pass, LFO wobble on pitch.
     N.hydOsc = osc('sawtooth', 380); N.hydBP = filt('bandpass', 900, 6); N.hydG = gain(0);
     N.hydOsc.connect(N.hydBP).connect(N.hydG).connect(cockpitLP);
@@ -2453,10 +2453,11 @@ export function createAudio(opts = {}) {
     const agsm = gm.agsm || 0, buffet = gm.buffet || 0, exertion = gm.exertion || 0;
     const gz = gm.gZ === undefined ? (p.gLoad || 1) : gm.gZ;
     const overG = !!gm.overG;
-    const S = 1 - sm(pg, 0.25, 0.75);
+    const S = 1 - sm(pg, 0.25, 0.72);
     const tNow = ctx.currentTime;
     const tunnelHz = gloc ? 200 : 14000 * Math.pow(320 / 14000, S);
     set(N.tunnel.frequency, tunnelHz, 0.15);
+    if (N.tunnel.Q) set(N.tunnel.Q, 0.5 + 1.1 * S, 0.15);
     if (N.gBgmG) set(N.gBgmG.gain, gloc ? 0.1 : 1 - 0.7 * S, 0.15);
     // Pre-allocated low G buffet rumble and two-tone over-G warble (no nodes per frame).
     if (N.gRumbleLP) set(N.gRumbleLP.frequency, 55 + 105 * buffet, 0.1);
@@ -2470,13 +2471,15 @@ export function createAudio(opts = {}) {
     } else if (N.warbleAG) { set(N.warbleAG.gain, 0, 0.02); set(N.warbleBG.gain, 0, 0.02); }
     if (N.warbleG) set(N.warbleG.gain, warbleK, 0.02);
     // AGSM / exertion breathing: real recorded breathing sample is ramped alongside
-    // the procedural envelope. Tired pilots breathe faster (3.0 s -> 2.0 s).
+    // the procedural envelope. Tired pilots breathe faster (3.0 s -> 1.8 s).
+    const strainK = (!gloc && live) ? Math.max(agsm, exertion, sm(gl, 5.5, 9.0) * 0.7) : 0;
     const breatheOn = agsm > 0.5 || gloc || exertion > 0.5 || gz > 6;
     const breathK = (breatheOn ? (0.55 + 0.35 * Math.max(agsm, exertion)) : 0.65 * sm(gl, 4.0, 8.5)) * live;
     set(N.breathG.gain, breathK, 0.1);
     if (N.breathGain) set(N.breathGain.gain, breathK * 0.65, 0.1);
+    if (N.gruntLP) set(N.gruntLP.frequency, 360 + 220 * strainK, 0.1);
     if (breathK > 0.02 && tNow + 0.1 >= N.nextGBreath) {
-      const at = Math.max(tNow, N.nextGBreath), period = 3.0 - 1.0 * (1 - stam);
+      const at = Math.max(tNow, N.nextGBreath), period = 3.0 - 1.2 * (1 - stam);
       const be = N.breathEnv.gain;
       be.cancelScheduledValues(at);
       be.setValueAtTime(0.15, at);
@@ -2487,16 +2490,35 @@ export function createAudio(opts = {}) {
         be.linearRampToValueAtTime(0.15, p0 + period / 12.5);
       }
       be.setValueAtTime(0.9, at + period * 0.87); be.linearRampToValueAtTime(0.1, at + period);
+      // Rhythmic AGSM chest-strain grunt synced to the breath hold (pre-allocated node).
+      if (N.gruntOsc && N.gruntG && strainK > 0.05) {
+        N.gruntOsc.frequency.setValueAtTime(92 + 34 * strainK, at);
+        const gg = N.gruntG.gain;
+        const holdAt = at + period * 0.12;
+        const holdEnd = at + period * 0.84;
+        gg.cancelScheduledValues(holdAt);
+        gg.setValueAtTime(0, holdAt);
+        gg.linearRampToValueAtTime(0.04 * strainK, holdAt + 0.08);
+        gg.setValueAtTime(0.032 * strainK, holdEnd - 0.10);
+        gg.linearRampToValueAtTime(0, holdEnd);
+      }
       N.nextGBreath = at + period;
+    } else if ((gloc || strainK <= 0.05) && N.gruntG) {
+      set(N.gruntG.gain, 0, 0.08);
     }
-    // G-suit inflation hiss from 4 G, re-armed below 3.7 G.
+    // G-suit inflation hiss from 4 G (scaled by G load), re-armed below 3.7 G.
+    const suitLoad = sm(gl, 4.0, 9.0);
+    const hissTarget = 0.22 + 0.16 * suitLoad;
+    if (N.hissHP) set(N.hissHP.frequency, 2400 + 1200 * suitLoad, 0.08);
     if (gl >= 4.0 && N.gSuitArm && live) {
       N.gSuitArm = false;
       const he = N.hissEnv.gain;
       he.cancelScheduledValues(tNow); he.setValueAtTime(0, tNow);
       he.linearRampToValueAtTime(1, tNow + 0.03);
-      he.setTargetAtTime(0, tNow + 0.03, 0.2);
-      set(N.hissG.gain, 0.28, 0.05);
+      he.setTargetAtTime(0, tNow + 0.03, 0.22);
+      set(N.hissG.gain, hissTarget, 0.05);
+    } else if (gl >= 4.0 && !N.gSuitArm && live) {
+      set(N.hissG.gain, hissTarget * 0.35, 0.12);
     } else if (gl < 3.7) {
       if (!N.gSuitArm) { set(N.hissG.gain, 0, 0.25); }
       N.gSuitArm = true;
@@ -2534,11 +2556,13 @@ export function createAudio(opts = {}) {
     N.gmix.tNow = +tNow.toFixed(2); N.gmix.whiteOK = !!N.whiteBuf;
     N.gmix.tin = tin; N.gmix.beatPhase = N.beatPhase || 0; N.gmix.neg = gNeg;
     N.gmix.hyd = N.hydG.gain.value; N.gmix.rumble = buffet; N.gmix.heart = heartK; N.gmix.warble = warbleK;
+    N.gmix.hiss = N.hissG ? N.hissG.gain.value : 0; N.gmix.grunt = strainK;
     N.dbg.groanK = +groanK.toFixed(2); N.dbg.lugK = +lugK.toFixed(2); N.dbg.buffK = +buffK.toFixed(2);
     N.dbg.breathK = +breathK.toFixed(2); N.dbg.heartK = +heartK.toFixed(2);
     N.dbg.tunnel = Math.round(N.tunnel.frequency.value); N.dbg.bpm = Math.round(bpm); N.dbg.neg = +gNeg.toFixed(2);
     N.dbg.rumble = +buffet.toFixed(2); N.dbg.breath = +breathK.toFixed(2);
     N.dbg.heart = +heartK.toFixed(2); N.dbg.warble = +warbleK.toFixed(2);
+    N.dbg.hiss = +(N.hissG ? N.hissG.gain.value : 0).toFixed(2); N.dbg.grunt = +strainK.toFixed(2);
     if (p.glocWarn && (!N.chimeT || ctx.currentTime - N.chimeT > 2.4)) { glocChime(); N.chimeT = ctx.currentTime; }
     if (!p.glocWarn) N.chimeT = 0;
 

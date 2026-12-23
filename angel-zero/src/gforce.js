@@ -21,7 +21,7 @@ export function createGForce(THREE, env) {
   };
   const GLOC_T = 3.0, GLOC_WAKE_S = 0.8, GLOC_EXTRA = 0;
   const AGSM_RAMP = 0.20, AGSM_DECAY = 1.0;
-  const STAMINA_DRAIN = 0.0055, PERFUSION_DRAIN = 0.022, ONSET_CAP = 1.10;
+  const STAMINA_DRAIN = 0.028, PERFUSION_DRAIN = 0.055, ONSET_CAP = 1.25;
 
   const gf = {
     gX: 0, gY: 0, gZ: 1, gZRaw: 1, gFelt: 1, onset: 0,
@@ -137,9 +137,9 @@ export function createGForce(THREE, env) {
     // Push-pull: gentle penalty only after strong negative G (< -2.0 G).
     if (gz < -2.0) gf.pushPull = clamp(gf.pushPull + 0.25 * (-gz - 2.0) * dt, 0, 1.25);
     else gf.pushPull = Math.max(0, gf.pushPull - dt / 5);
-    // Arcade-friendly tolerance (~9.6 G fresh, ~8.6 G tired, ~7.8 G pre-AGSM):
-    // normal dogfight turns & consecutive rolls never grey out.
-    gf.tolerance = 6.2 + 1.6 * gf.suit + 1.8 * gf.agsm * (0.45 + 0.55 * gf.stamina) - 0.6 * smooth(gf.pushPull, 1.0, 1.25);
+    // Tightened high-G tolerance (~7.6 G fresh, ~6.55 G fatigued, ~6.2 G pre-AGSM):
+    // normal 4-6 G turns stay clean, while sustained 7-9 G progressively drains into GLOC.
+    gf.tolerance = 5.0 + 1.2 * gf.suit + 1.4 * gf.agsm * (0.25 + 0.75 * gf.stamina) - 0.6 * smooth(gf.pushPull, 1.0, 1.25);
 
     // Perfusion.
     const onsetK = 1 + (ONSET_CAP - 1) * smooth(Math.abs(gf.onset), 1.5, 6);
@@ -175,10 +175,13 @@ export function createGForce(THREE, env) {
     else if (gf.perfusion < 0.70) gf.phase = 'GREYOUT';
     else gf.phase = 'NORMAL';
 
-    gf.greyout = 1 - smooth(gf.perfusion, 0.40, 0.70);
-    gf.tunnel = 1 - smooth(gf.perfusion, 0.27, 0.70);
+    // Staged progression aligned with gforceShader.js:
+    // greyout (0.72 -> 0.35) leads radial tunnel (0.55 -> 0.24), which leads GLOC blackout (< 0.25).
+    gf.greyout = 1 - smooth(gf.perfusion, 0.35, 0.72);
+    gf.tunnel = 1 - smooth(gf.perfusion, 0.24, 0.55);
     gf.redout = smooth(gf.perfusion, 1.10, 1.45);
-    if (gf.phase !== 'GLOC') gf.blackout = 0;
+    if (gf.phase === 'GLOC') { gf.greyout = 1; gf.tunnel = 1; }
+    else gf.blackout = 0;
     if (gf.wakeT > 0) gf.blackout = Math.min(gf.blackout, Math.max(0, gf.wakeT / 0.35 - 1.43));
 
     // Control authority / free look.

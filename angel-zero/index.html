@@ -22,7 +22,7 @@
 <link rel="modulepreload" href="./src/ace_bfm.js?v=705d4a6e" />
 <link rel="modulepreload" href="./src/ambient.js?v=f4c6f065" />
 <link rel="modulepreload" href="./src/atmosphere.js?v=31623852" />
-<link rel="modulepreload" href="./src/audio.js?v=7a67483d" />
+<link rel="modulepreload" href="./src/audio.js?v=2fbb735f" />
 <link rel="modulepreload" href="./src/blastfx.js?v=f7e88022" />
 <link rel="modulepreload" href="./src/canopy.js?v=de16f9c9" />
 <link rel="modulepreload" href="./src/canopyglass.js?v=e73b0b8a" />
@@ -45,7 +45,7 @@
 <link rel="modulepreload" href="./src/freelook.js?v=da67982c" />
 <link rel="modulepreload" href="./src/gear.js?v=5385f168" />
 <link rel="modulepreload" href="./src/geography.js?v=ccb72a91" />
-<link rel="modulepreload" href="./src/gforce.js?v=0c7e9202" />
+<link rel="modulepreload" href="./src/gforce.js?v=bba32d55" />
 <link rel="modulepreload" href="./src/gforceShader.js?v=6ff56f10" />
 <link rel="modulepreload" href="./src/gorgesites.js?v=c2391a7e" />
 <link rel="modulepreload" href="./src/headlook.js?v=cec5bacd" />
@@ -54,11 +54,13 @@
 <link rel="modulepreload" href="./src/input_ext.js?v=6e5693ea" />
 <link rel="modulepreload" href="./src/input_math.js?v=41309f3b" />
 <link rel="modulepreload" href="./src/leaderboard.js?v=c0ea034c" />
+<link rel="modulepreload" href="./src/lex_vapor.js?v=a37633cc" />
 <link rel="modulepreload" href="./src/livery.js?v=6e706f85" />
 <link rel="modulepreload" href="./src/loadout.js?v=aed9a954" />
 <link rel="modulepreload" href="./src/maps.js?v=50bd2671" />
 <link rel="modulepreload" href="./src/mem.js?v=e8174d32" />
 <link rel="modulepreload" href="./src/missile_guidance.js?v=611ef951" />
+<link rel="modulepreload" href="./src/missile_launch.js?v=aa2320ea" />
 <link rel="modulepreload" href="./src/missions.js?v=918e9479" />
 <link rel="modulepreload" href="./src/noise.js?v=76ecbbfc" />
 <link rel="modulepreload" href="./src/nvg.js?v=8256d998" />
@@ -83,7 +85,7 @@
 <link rel="modulepreload" href="./src/ui_radio.js?v=daaa2693" />
 <link rel="modulepreload" href="./src/ui_social.js?v=8c067480" />
 <link rel="modulepreload" href="./src/version.js?v=597cffb1" />
-<link rel="modulepreload" href="./src/vfx.js?v=57c3d556" />
+<link rel="modulepreload" href="./src/vfx.js?v=46dc2553" />
 <link rel="modulepreload" href="./src/weather.js?v=069ec5a8" />
 <link rel="modulepreload" href="./src/wetdeck.js?v=c2618b70" />
 <link rel="modulepreload" href="./src/wingmen.js?v=cd49d5e1" />
@@ -492,17 +494,15 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // Bump the ?v= build tag on every release so CDN edges never mix module versions.
-import { createVFX } from './src/vfx.js?v=57c3d556';
-import { createGfxQuality } from './src/gfx_quality.js';
-import { createPhotoMode } from './src/photo_mode.js';
-import { createAmbient } from './src/ambient.js?v=f4c6f065';
-import { createStormFX } from './src/stormfx.js?v=db3c8e4b';
+import { createVFX } from './src/vfx.js?v=46dc2553';
+import { createGfxQuality } from './src/gfx_quality.js'; import { createPhotoMode } from './src/photo_mode.js';
+import { createAmbient } from './src/ambient.js?v=f4c6f065'; import { createStormFX } from './src/stormfx.js?v=db3c8e4b';
 import { createWetDeck } from './src/wetdeck.js?v=c2618b70';
 import { createBlastFX } from './src/blastfx.js?v=f7e88022';
 import { createHUD } from './src/hud.js?v=2f10212d';
-import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=9f9e6738';
+import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=99456037';
 import { shaped } from './src/input_math.js'; import { createGameState } from './src/state.js?v=9c4db3a9';
-import { createEjection } from './src/eject.js?v=f2d380d3'; import { createAudio } from './src/audio.js?v=7a67483d';
+import { createEjection } from './src/eject.js?v=f2d380d3'; import { createAudio } from './src/audio.js?v=2fbb735f';
 import { createYouTubeMusic } from './src/ytmusic.js?v=6f3ec414';
 import { createRadio } from './src/radio.js?v=87a947fc';
 import { createProfile, createCampaign, LIVERIES, liveryById, BW_KEY } from './src/profile.js?v=1bc0a230';
@@ -539,7 +539,7 @@ import { createInputExt } from './src/input_ext.js?v=6e5693ea';
 import { createOcean } from './src/ocean.js?v=f642037c';
 import { createWingmenFlight } from './src/wingmen.js?v=cd49d5e1';
 import { createFlightPhysics } from './src/flight.js?v=c2405669';
-import { createGForce } from './src/gforce.js?v=0c7e9202';
+import { createGForce } from './src/gforce.js?v=bba32d55';
 import { detectHardwareTier } from './src/hw_profile.js?v=460b44b9';
 import { createCloudMoisture } from './src/cloud_moisture.js?v=1ea4564d';
 import { disposeObject3D } from './src/mem.js?v=e8174d32';
@@ -5085,7 +5085,7 @@ async function hotSwapCockpit() {
 function ensureCockpit() {
   if (!cockpitReady) cockpitReady = (async () => {
     const famF22 = AC.cockpitFamily === 'f22' || AC.id === 'F22A';
-    const m = famF22 ? await import('./src/cockpit_f22.js?v=44fd633d') : await import('./src/cockpit3d.js?v=d0b39c36');
+    const m = famF22 ? await import('./src/cockpit_f22.js?v=641b9b93') : await import('./src/cockpit3d.js?v=d0b39c36');
     cockpit = famF22 ? m.createCockpitF22(THREE, cockpitOpts) : m.createCockpit3D(THREE, cockpitOpts);
     cockpit.setFreeLook(freeLook.view);
     canopyGlass = createCanopyGlass(THREE, { parent: cockpit.rig, sunDir: SUN_DIR, fogColor: scene.fog.color, distortScene: nvg.distortScene });
