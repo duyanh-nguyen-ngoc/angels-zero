@@ -239,7 +239,7 @@ export function createOcean(THREE, env) {
     uDetail: { value: baked ? baked.detailTex : null },
     uSpectral: { value: baked ? baked.spectralTex : null },
     uDepth: { value: buildDepthTexture() },          // size owned by index.html (DEPTH_N over the 40 km core)
-    uDeep: { value: new THREE.Color(0x0d2133) },       // abyssal sapphire-navy
+    uDeep: { value: new THREE.Color(0x09192b) },       // deep abyssal slate-navy
     uShallow: { value: new THREE.Color(0x168a84) },    // luminous turquoise-emerald over coastal shelves
     uTerr: { value: new THREE.Vector3(terrainCenter.x, terrainCenter.y, terrainSize) },
     uSun: { value: sunDir },
@@ -552,9 +552,10 @@ export function createOcean(THREE, env) {
           }
         }
 
-        // Normal detail: mid / far octaves (unchanged look from altitude) + baked micro tile.
-        float nearK = 1.0 - smoothstep(350.0, 4000.0, dist);
-        float midK = 1.0 - smoothstep(2500.0, 22000.0, dist);
+        // Normal detail: mid / far octaves + baked micro tile, with Nyquist footprint damping on fine chop.
+        float nearK = 1.0 - smoothstep(420.0, 4600.0, dist);
+        float midK = 1.0 - smoothstep(3200.0, 26000.0, dist);
+        float n2Foot = 1.0 - smoothstep(18.0, 85.0, foot);
         vec2 wCross = vec2(-uWindDir.y, uWindDir.x);
         vec3 nB = texture2D(uN1, p * 0.00031 - uWindDir * tw * 0.00045).rgb * 2.0 - 1.0;
         vec3 n1 = vec3(0.0); vec3 n2 = vec3(0.0);
@@ -564,10 +565,10 @@ export function createOcean(THREE, env) {
         }
         vec2 dA = texture2D(uDetail, q / 19.0 + uDetOffA).xy * 2.0 - 1.0;
         vec2 dB = texture2D(uDetail, vec2(q.y, -q.x) / 7.3 + uDetOffB).xy * 2.0 - 1.0;
-        float dStr = (0.55 * exp(-dist / 500.0) + 0.12) * (1.0 + 1.8 * uChop) * (1.0 - 0.6 * wk.b);
-        vec2 dn = (dA * 0.65 + vec2(-dB.y, dB.x) * 0.45) * dStr;
+        float dStr = (0.68 * exp(-dist / 780.0) + 0.14 * (1.0 - smoothstep(6000.0, 22000.0, dist))) * (1.0 + 1.85 * uChop) * (1.0 - 0.6 * wk.b);
+        vec2 dn = (dA * 0.68 + vec2(-dB.y, dB.x) * 0.50) * dStr;
         float rough = 1.0 + 2.6 * uChop;
-        vec2 slope = nB.xy * 0.055 + (n1.xy + n2.xy) * 0.14 * midK * rough * (0.65 + 0.35 * max(1.0 - nearK, stormK)) + specSlope * 1.45;
+        vec2 slope = nB.xy * 0.068 + (n1.xy * 0.18 + n2.xy * 0.17 * n2Foot) * midK * rough * (0.76 + 0.24 * max(1.0 - nearK, stormK)) + specSlope * 1.60;
         vec3 N = normalize(Ng + vec3(-slope.x + dn.x - kg.x * 0.9, 0.0, -slope.y + dn.y - kg.y * 0.9));
         vec3 V = normalize(uCam - vWorldPos);
         vec3 L = normalize(uSun);
@@ -592,18 +593,21 @@ export function createOcean(THREE, env) {
         float face = clamp(1.0 - N.y, 0.0, 1.0);
         float waveLit = smoothstep(-0.45, 0.95, mix(hgt, vWaveH, 0.45));
         float slopeSun = clamp(NdL * 1.55 - 0.22, 0.0, 1.0);
-        vec3 calmTrough = uDeep * 0.14 + vec3(0.001, 0.003, 0.010);
-        vec3 calmCrest = uDeep * 0.55 + vec3(0.006, 0.025, 0.055);
-        vec3 troughCol = mix(calmTrough, vec3(0.010, 0.028, 0.032), stormK);
-        vec3 crestCol = mix(calmCrest, vec3(0.032, 0.068, 0.068), stormK);
-        vec3 deepC = mix(troughCol, crestCol, clamp(waveLit * 0.55 + slopeSun * 0.55, 0.0, 1.0)) * (0.68 + 0.48 * NdV);
+        vec3 navyDeep = uDeep * vec3(0.76, 0.62, 1.06);
+        vec3 calmTrough = navyDeep * 0.11 + vec3(0.0008, 0.0024, 0.0105);
+        vec3 calmCrest = navyDeep * 0.42 + vec3(0.004, 0.018, 0.048);
+        vec3 troughCol = mix(calmTrough, vec3(0.008, 0.022, 0.030), stormK);
+        vec3 crestCol = mix(calmCrest, vec3(0.024, 0.054, 0.064), stormK);
+        // Steep downward views (NdV -> 1) stay rich abyssal slate-navy instead of brightening troughs.
+        float viewDarken = mix(1.02, 0.72, smoothstep(0.25, 0.95, NdV));
+        vec3 deepC = mix(troughCol, crestCol, clamp(waveLit * 0.56 + slopeSun * 0.50, 0.0, 1.0)) * viewDarken;
         deepC *= cShad * mix(0.42, 1.0, smoothstep(0.04, 0.24, L.y));
         vec2 lh = normalize(L.xz + vec2(1e-5));
         float toward = pow(max(dot(-V.xz / max(length(V.xz), 1e-4), lh), 0.0), 2.4);
         float sharpCrest = smoothstep(0.45, 1.35, mix(hgt, vWaveH, 0.45) - (sp0.r - 0.5) * 1.6);
         float hk = smoothstep(0.15, 1.25, mix(hgt, vWaveH, 0.55));
         float sssK = (0.15 + 0.85 * toward) * pow(sharpCrest, 2.2) * (0.15 + pow(face, 1.45) * 6.5) * smoothstep(0.04, 0.22, L.y);
-        vec3 sssCol = mix(vec3(0.005, 0.05, 0.10), vec3(0.010, 0.024, 0.026), stormK);
+        vec3 sssCol = mix(vec3(0.004, 0.042, 0.095), vec3(0.009, 0.022, 0.028), stormK);
         deepC += sssCol * sssK * (0.35 + 0.65 * NdL + toward * 0.4) * (1.05 + 0.20 * stormK) * cShad;
         deepC += mix(vec3(0.03, 0.50, 0.52), vec3(0.10, 0.14, 0.16), stormK * 0.85) * 0.42 * wk.g * (1.0 - stormK * 0.45); // aerated wake water is lighter
         float coastFade = 1.0 - stormK;
@@ -650,31 +654,41 @@ export function createOcean(THREE, env) {
             }
           }
         }
-        float fres = (0.08 + 0.92 * pow(1.0 - NdV, 3.8)) * (1.0 - 0.34 * clamp(shoalTurq + seabedVis * 0.5, 0.0, 1.0));
+        // Physical Schlick water Fresnel (F0 = 0.022): steep views stay dark navy, grazing views mirror sky.
+        float fres = (0.022 + 0.978 * pow(1.0 - NdV, 4.8)) * (1.0 - 0.34 * clamp(shoalTurq + seabedVis * 0.5, 0.0, 1.0));
         float nearObjRefl = reflAlpha * smoothstep(140.0, 25.0, dist) * 0.26;
-        float maxRefl = mix(0.26, 0.48, smoothstep(0.05, 0.25, L.y));
-        float reflMix = clamp(fres * 0.54 + nearObjRefl, 0.0, mix(maxRefl, 0.70, smoothstep(5000.0, 24000.0, dist))) * mix(1.0, 0.54, stormK);
+        float maxRefl = mix(0.68, 0.82, smoothstep(0.05, 0.25, L.y));
+        float reflMix = clamp(fres * 0.92 + nearObjRefl, 0.0, mix(maxRefl, 0.82, smoothstep(5000.0, 24000.0, dist))) * mix(1.0, 0.58, stormK);
         float reflLum = dot(refl, vec3(0.299, 0.587, 0.114));
         refl = mix(refl, vec3(reflLum) * 0.92 + vec3(0.03, 0.05, 0.06) * uLevel, stormK * 0.82);
         vec3 col = mix(body, refl * 0.94, reflMix);
 
-        // Distance-filtered GGX sun specular + close-range capillary diamond glints.
+        // Dual-lobe swell-broken sun specular path + sunlit-ridge capillary diamond glints.
         vec3 H = normalize(L + V);
         float NdH = max(dot(N, H), 0.0);
-        float widen = smoothstep(400.0, 18000.0, dist);
-        float ggxAlpha = clamp(0.032 + 0.145 * uChop + widen * 0.14, 0.032, 0.38);
+        float lowSun = 1.0 - smoothstep(0.10, 0.48, L.y);
+        float widen = smoothstep(500.0, 24000.0, dist);
+        float ggxAlpha = clamp(0.028 + 0.140 * uChop + widen * 0.13, 0.028, 0.36);
         float a2 = ggxAlpha * ggxAlpha;
         float denom = NdH * NdH * (a2 - 1.0) + 1.0;
         float ggxD = a2 / (3.14159 * denom * denom + 1e-5);
         float rl = max(dot(R, L), 0.0);
-        float sheen = (ggxD * 0.45 + pow(rl, 16.0) * 0.25) * mix(3.2, 0.28, stormK);
+        float pathReach = 1.0 - smoothstep(mix(12000.0, 24000.0, lowSun), mix(18000.0, 29000.0, lowSun), dist);
+        float slopeGate = smoothstep(0.08, 0.58, NdL + 0.22 * waveLit);
+        float crestBreak = mix(mix(0.12, 1.45, pow(hk, 1.35) * (0.45 + 0.55 * slopeGate)), 1.0, smoothstep(4500.0, 20000.0, dist));
+        float coreLobe = ggxD * 0.38 * crestBreak;
+        float colExp = mix(22.0, 12.0, lowSun);
+        float pathLobe = pow(rl, colExp) * mix(0.32, 0.95, lowSun) * pathReach * mix(0.28, 1.25, crestBreak * 0.72);
+        float sheen = (coreLobe + pathLobe) * mix(3.1, 0.28, stormK);
         vec2 spA = texture2D(uDetail, q / 4.1 + uDetOffB * 2.3).xy * 2.0 - 1.0;
         vec2 spB = texture2D(uDetail, vec2(q.y, -q.x) / 2.4 - uDetOffA * 3.1).xy * 2.0 - 1.0;
         vec3 Ns = normalize(N + vec3((spA.x - spB.y) * 0.28, 0.0, (spA.y + spB.x) * 0.28) * (1.0 - widen));
         float rls = max(dot(reflect(-V, Ns), L), 0.0);
-        float diamond = (pow(rls, 380.0) * 11.0 + smoothstep(0.985, 0.998, rls) * 32.0) * (1.0 - smoothstep(450.0, 9500.0, dist)) * (0.65 + 0.55 * hk) * (1.0 - stormK * 0.96);
+        float diamond = (pow(rls, 380.0) * 11.5 + smoothstep(0.985, 0.998, rls) * 30.0) * (1.0 - smoothstep(450.0, 11500.0, dist)) * (0.40 + 0.90 * hk) * (1.0 - stormK * 0.96);
         float sunShadowK = mix(0.24, 1.0, mix(1.0, cMask, uCloudShadowK));
-        vec3 spec = uSunColor * (sheen + diamond) * sunShadowK * clamp(uGlitter, 0.0, 1.3) * step(0.0, L.y) * mix(1.0, 0.45, wk.g);
+        float glitterRaw = clamp(uGlitter, 0.0, 2.8);
+        float glitterGain = glitterRaw * mix(0.88, 0.62, clamp((glitterRaw - 1.3) / 1.5, 0.0, 1.0));
+        vec3 spec = uSunColor * (sheen + diamond) * sunShadowK * glitterGain * step(0.0, L.y) * mix(1.0, 0.45, wk.g);
 
         // Foam: soft two-layer ocean foam (submerged bubble veil + feathered breaking-crest tips) & advected Kelvin wake.
         vec2 wperp = vec2(-uWindDir.y, uWindDir.x);
