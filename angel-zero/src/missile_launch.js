@@ -5,6 +5,33 @@
 export const LAUNCH_GRAVITY = 9.81;
 
 /**
+ * F-22A internal bay spawn offsets (model space: x right, y up, z aft), aligned with
+ * Bay_Main_L/R and Bay_Side_L/R pivots in assets/f22_prep_report.json.
+ * @type {Readonly<{ main: ReadonlyArray<ReadonlyArray<number>>, side: ReadonlyArray<ReadonlyArray<number>> }>}
+ */
+export const F22_BAY_OFFSETS = Object.freeze({
+  main: Object.freeze([Object.freeze([-0.42, -1.85, -1.95]), Object.freeze([0.42, -1.85, -1.95])]),
+  side: Object.freeze([Object.freeze([-1.55, -1.58, -2.10]), Object.freeze([1.55, -1.58, -2.10])]),
+});
+
+/**
+ * Write the aircraft-local missile spawn offset into outVec (zero allocations).
+ * @param {{ set: (x: number, y: number, z: number) => any, copy: (v: any) => any }} outVec
+ * @param {boolean} isF22
+ * @param {'main' | 'side'} bayKind
+ * @param {number} slotIdx
+ * @param {any[]} fallbackRails
+ */
+export function baySpawnOffset(outVec, isF22, bayKind, slotIdx, fallbackRails) {
+  if (isF22) {
+    const arr = bayKind === 'main' ? F22_BAY_OFFSETS.main : F22_BAY_OFFSETS.side;
+    const p = arr[slotIdx & 1];
+    return outVec.set(p[0], p[1], p[2]);
+  }
+  return outVec.copy(fallbackRails[slotIdx & 1]);
+}
+
+/**
  * @typedef {Object} LaunchProfile
  * @property {'eject' | 'rail' | 'sam'} kind
  * @property {number} motorDelay

@@ -1,334 +1,1152 @@
 {
-  "source": "f22_raptor_free.glb",
-  "license": "CC-BY-4.0, NLM-Group (sketchfab.com/3d-models/f22-raptor-free-2a64abf0866a405c865466c7642ca689)",
-  "rest_frame": 1,
-  "gear_down_frame": 176,
-  "removed": [
-    "Object_11",
-    "Object_113",
-    "Object_13",
-    "Object_15",
-    "Object_17",
-    "Object_19",
-    "Object_21",
-    "Object_23",
-    "Object_24",
-    "Object_26",
-    "Object_28",
-    "Object_31",
-    "Object_33",
-    "Object_35",
-    "Object_38",
-    "Object_47",
-    "Object_49",
-    "Object_5",
-    "Object_51",
-    "Object_53",
-    "Object_55",
-    "Object_57",
-    "Object_59",
-    "Object_61",
-    "Object_63",
-    "Object_65",
-    "Object_67",
-    "Object_7",
-    "Object_89",
-    "Object_9"
+ "source": "f22_raptor_free.glb",
+ "license": "CC-BY-4.0, NLM-Group (sketchfab.com/3d-models/f22-raptor-free-2a64abf0866a405c865466c7642ca689)",
+ "rest_frame": 1,
+ "gear_down_frame": 176,
+ "removed": [
+  "Object_11",
+  "Object_113",
+  "Object_13",
+  "Object_15",
+  "Object_17",
+  "Object_19",
+  "Object_21",
+  "Object_23",
+  "Object_24",
+  "Object_26",
+  "Object_28",
+  "Object_31",
+  "Object_33",
+  "Object_35",
+  "Object_38",
+  "Object_47",
+  "Object_49",
+  "Object_5",
+  "Object_51",
+  "Object_53",
+  "Object_55",
+  "Object_57",
+  "Object_59",
+  "Object_61",
+  "Object_63",
+  "Object_65",
+  "Object_67",
+  "Object_7",
+  "Object_89",
+  "Object_9"
+ ],
+ "scale": 6.849491,
+ "z_shift": -1.7366,
+ "dimensions_m": [
+  13.818,
+  3.968,
+  18.92
+ ],
+ "tris": 43386,
+ "bbox_min": [
+  -6.909,
+  -1.984,
+  -11.197
+ ],
+ "bbox_max": [
+  6.909,
+  1.984,
+  7.723
+ ],
+ "canopy_pilot_eye": [
+  0.0,
+  -0.054,
+  -7.334
+ ],
+ "gear": {
+  "Gear_Nose": [
+   0.0,
+   -2.555,
+   -5.542
   ],
-  "scale": 6.849491,
-  "z_shift": -1.7366,
-  "dimensions_m": [
-    13.818,
-    3.968,
-    18.92
+  "Gear_Main_L": [
+   -1.524,
+   -2.404,
+   0.7
   ],
-  "tris": 33113,
-  "bbox_min": [
-    -6.909,
-    -1.984,
-    -11.197
-  ],
-  "bbox_max": [
-    6.909,
-    1.984,
-    7.723
-  ],
-  "canopy_pilot_eye": [
+  "Gear_Main_R": [
+   1.524,
+   -2.404,
+   0.7
+  ]
+ },
+ "wheel_radius_m": {
+  "nose": 0.257,
+  "mainA": 0.323,
+  "mainB": 0.323
+ },
+ "controls": [
+  {
+   "name": "Ctrl_Stabilator_L",
+   "src": "Object_121",
+   "kind": "stabilator",
+   "hinge": [
+    -3.212,
+    -0.968,
+    5.473
+   ],
+   "axis": [
+    1.0,
     0.0,
-    -0.054,
-    -7.334
-  ],
-  "gear": {
-    "Gear_Nose": [
-      0.0,
-      -2.555,
-      -5.542
-    ],
-    "Gear_Main_L": [
-      -1.524,
-      -2.404,
-      0.7
-    ],
-    "Gear_Main_R": [
-      1.524,
-      -2.404,
-      0.7
+    0.0
+   ],
+   "size": [
+    2.634,
+    0.213,
+    4.092
+   ],
+   "faces": 26
+  },
+  {
+   "name": "Ctrl_Stabilator_R",
+   "src": "Object_151",
+   "kind": "stabilator",
+   "hinge": [
+    3.212,
+    -0.968,
+    5.473
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "size": [
+    2.634,
+    0.213,
+    4.092
+   ],
+   "faces": 26
+  },
+  {
+   "name": "Ctrl_Aileron_L",
+   "src": "Object_79",
+   "kind": "aileron",
+   "hinge": [
+    -5.321,
+    -1.204,
+    2.89
+   ],
+   "axis": [
+    0.9446,
+    0.03475,
+    0.32638
+   ],
+   "size": [
+    1.447,
+    0.21,
+    1.206
+   ],
+   "faces": 56
+  },
+  {
+   "name": "Ctrl_Aileron_R",
+   "src": "Object_85",
+   "kind": "aileron",
+   "hinge": [
+    5.321,
+    -1.204,
+    2.89
+   ],
+   "axis": [
+    0.9446,
+    -0.03475,
+    -0.32638
+   ],
+   "size": [
+    1.447,
+    0.21,
+    1.206
+   ],
+   "faces": 56
+  },
+  {
+   "name": "Ctrl_Flap_L",
+   "src": "Object_76",
+   "kind": "flap",
+   "hinge": [
+    -3.246,
+    -1.079,
+    3.076
+   ],
+   "axis": [
+    0.95232,
+    0.06916,
+    0.29716
+   ],
+   "size": [
+    2.717,
+    0.22,
+    1.784
+   ],
+   "faces": 92
+  },
+  {
+   "name": "Ctrl_Flap_R",
+   "src": "Object_82",
+   "kind": "flap",
+   "hinge": [
+    3.246,
+    -1.079,
+    3.076
+   ],
+   "axis": [
+    0.95232,
+    -0.06916,
+    -0.29716
+   ],
+   "size": [
+    2.717,
+    0.22,
+    1.784
+   ],
+   "faces": 92
+  },
+  {
+   "name": "Ctrl_Rudder_R",
+   "src": "Object_70",
+   "kind": "rudder",
+   "hinge": [
+    2.451,
+    0.716,
+    4.264
+   ],
+   "axis": [
+    0.45734,
+    0.78421,
+    -0.41935
+   ],
+   "size": [
+    1.479,
+    2.585,
+    2.287
+   ],
+   "faces": 80
+  },
+  {
+   "name": "Ctrl_Rudder_L",
+   "src": "Object_73",
+   "kind": "rudder",
+   "hinge": [
+    -2.499,
+    0.704,
+    4.264
+   ],
+   "axis": [
+    -0.43048,
+    0.79765,
+    -0.42243
+   ],
+   "size": [
+    1.479,
+    2.585,
+    2.287
+   ],
+   "faces": 80
+  }
+ ],
+ "nozzles": [
+  {
+   "name": "Nozzle_R",
+   "center": [
+    0.741,
+    -1.081,
+    3.955
+   ],
+   "faces": 2160
+  },
+  {
+   "name": "Nozzle_L",
+   "center": [
+    -0.741,
+    -1.081,
+    3.955
+   ],
+   "faces": 2160
+  }
+ ],
+ "ordnance": [
+  {
+   "name": "Pylon_MSL_1",
+   "center": [
+    -1.207,
+    -1.338,
+    -2.415
+   ],
+   "size": [
+    0.724,
+    0.538,
+    2.642
+   ],
+   "parts": 3
+  },
+  {
+   "name": "Pylon_MSL_2",
+   "center": [
+    1.207,
+    -1.338,
+    -2.415
+   ],
+   "size": [
+    0.724,
+    0.538,
+    2.642
+   ],
+   "parts": 3
+  },
+  {
+   "name": "Pylon_MSL_3",
+   "center": [
+    -0.543,
+    -1.338,
+    -1.815
+   ],
+   "size": [
+    0.724,
+    0.538,
+    2.642
+   ],
+   "parts": 3
+  },
+  {
+   "name": "Pylon_MSL_4",
+   "center": [
+    0.543,
+    -1.338,
+    -1.815
+   ],
+   "size": [
+    0.724,
+    0.538,
+    2.642
+   ],
+   "parts": 3
+  }
+ ],
+ "textures_downscaled": 0,
+ "meshes_sanitized": 1,
+ "glb_bytes": 1574396,
+ "builder": "scripts/build_f22_exterior.py",
+ "build_options": {
+  "detail": "full",
+  "static_rails": false
+ },
+ "mechanisms": {
+  "Gear_Nose": {
+   "kind": "gear",
+   "pivot": [
+    0.0,
+    -1.7674,
+    -5.507
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "open_deg": 103.5
+  },
+  "Wheel_Nose": {
+   "kind": "wheel",
+   "pivot": [
+    0.0,
+    -1.5491,
+    -6.265
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "open_deg": 360.0,
+   "parent": "Gear_Nose"
+  },
+  "Gear_Main_L": {
+   "kind": "gear",
+   "pivot": [
+    -1.0999,
+    -1.7603,
+    0.7037
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "open_deg": 120.74
+  },
+  "Wheel_Main_L": {
+   "kind": "wheel",
+   "pivot": [
+    -1.4357,
+    -1.0666,
+    0.7
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "open_deg": 360.0,
+   "parent": "Gear_Main_L"
+  },
+  "Gear_Main_R": {
+   "kind": "gear",
+   "pivot": [
+    1.0999,
+    -1.7603,
+    0.7037
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "open_deg": 120.75
+  },
+  "Wheel_Main_R": {
+   "kind": "wheel",
+   "pivot": [
+    1.4357,
+    -1.0666,
+    0.7
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "open_deg": 360.0,
+   "parent": "Gear_Main_R"
+  },
+  "Gear_Nose_Brace": {
+   "kind": "gear_link",
+   "pivot": [
+    0.0,
+    -1.6865,
+    -5.47
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "open_deg": 100.13
+  },
+  "Gear_Nose_Link": {
+   "kind": "gear_link",
+   "pivot": [
+    0.0,
+    -0.3001,
+    -4.1748
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "open_deg": 23.13
+  },
+  "Gear_Main_L_Link1": {
+   "kind": "gear_link",
+   "pivot": [
+    -1.2549,
+    -1.4153,
+    0.7112
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "open_deg": 80.38
+  },
+  "Gear_Main_L_Link2": {
+   "kind": "gear_link",
+   "pivot": [
+    -1.23,
+    -1.4022,
+    0.7105
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "open_deg": 83.68
+  },
+  "Gear_Main_R_Link1": {
+   "kind": "gear_link",
+   "pivot": [
+    1.2581,
+    -1.4181,
+    0.7112
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "open_deg": 80.76
+  },
+  "Gear_Main_R_Link2": {
+   "kind": "gear_link",
+   "pivot": [
+    1.2276,
+    -1.3991,
+    0.7105
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "open_deg": 79.61
+  },
+  "GearDoor_Main_R_Inner": {
+   "kind": "gear_door",
+   "pivot": [
+    1.1786,
+    -1.9185,
+    0.7666
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "open_deg": 130.0
+  },
+  "GearDoor_Main_R_Outer": {
+   "kind": "gear_door",
+   "pivot": [
+    2.0552,
+    -1.0812,
+    0.7066
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "open_deg": 65.0
+  },
+  "GearDoor_Main_L_Inner": {
+   "kind": "gear_door",
+   "pivot": [
+    -1.1786,
+    -1.9185,
+    0.7666
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "open_deg": 130.0
+  },
+  "GearDoor_Main_L_Outer": {
+   "kind": "gear_door",
+   "pivot": [
+    -2.0552,
+    -1.0812,
+    0.7066
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "open_deg": 65.0
+  },
+  "GearDoor_Nose_R": {
+   "kind": "gear_door",
+   "pivot": [
+    0.1879,
+    -1.7957,
+    -5.9918
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "open_deg": 55.76
+  },
+  "GearDoor_Nose_L": {
+   "kind": "gear_door",
+   "pivot": [
+    -0.1879,
+    -1.7957,
+    -5.9918
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "open_deg": 55.76
+  },
+  "Bay_Side_R": {
+   "kind": "bay_door",
+   "pivot": [
+    1.8917,
+    -1.2835,
+    -2.3674
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "open_deg": 90.0
+  },
+  "Bay_Side_R_Lower": {
+   "kind": "bay_door",
+   "pivot": [
+    1.2036,
+    -1.9186,
+    -2.3673
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "open_deg": 90.0
+  },
+  "Bay_Side_L": {
+   "kind": "bay_door",
+   "pivot": [
+    -1.8917,
+    -1.2835,
+    -2.3674
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "open_deg": 90.0
+  },
+  "Bay_Side_L_Lower": {
+   "kind": "bay_door",
+   "pivot": [
+    -1.2036,
+    -1.9186,
+    -2.3673
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "open_deg": 90.0
+  },
+  "Bay_Main_L": {
+   "kind": "bay_door",
+   "pivot": [
+    -0.876,
+    -1.9684,
+    -2.0
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "open_deg": 90.0
+  },
+  "Bay_Main_R": {
+   "kind": "bay_door",
+   "pivot": [
+    0.876,
+    -1.9684,
+    -2.0
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "open_deg": 90.0
+  },
+  "Nozzle_L_Upper": {
+   "kind": "tvc",
+   "pivot": [
+    -0.741,
+    -0.589,
+    4.42
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "open_deg": 20.0,
+   "parent": "Nozzle_L",
+   "range_deg": [
+    -20,
+    20
+   ]
+  },
+  "Nozzle_L_Lower": {
+   "kind": "tvc",
+   "pivot": [
+    -0.741,
+    -1.518,
+    4.36
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "open_deg": 20.0,
+   "parent": "Nozzle_L",
+   "range_deg": [
+    -20,
+    20
+   ]
+  },
+  "Nozzle_R_Upper": {
+   "kind": "tvc",
+   "pivot": [
+    0.741,
+    -0.589,
+    4.42
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "open_deg": 20.0,
+   "parent": "Nozzle_R",
+   "range_deg": [
+    -20,
+    20
+   ]
+  },
+  "Nozzle_R_Lower": {
+   "kind": "tvc",
+   "pivot": [
+    0.741,
+    -1.518,
+    4.36
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "open_deg": 20.0,
+   "parent": "Nozzle_R",
+   "range_deg": [
+    -20,
+    20
+   ]
+  }
+ },
+ "mechanism_convention": "node-local quaternion about hinge_axis; 0 = gear up / doors shut / paddles neutral, open_deg = fully open; tvc +-20 (positive = trailing edge down)",
+ "gear_contacts": {
+  "Gear_Nose": {
+   "wheel_centre_down": [
+    0.0,
+    -2.555,
+    -5.542
+   ],
+   "tyre_radius": 0.257,
+   "tyre_bottom_y": -2.812
+  },
+  "Gear_Main_L": {
+   "wheel_centre_down": [
+    -1.524,
+    -2.404,
+    0.7
+   ],
+   "tyre_radius": 0.323,
+   "tyre_bottom_y": -2.727
+  },
+  "Gear_Main_R": {
+   "wheel_centre_down": [
+    1.524,
+    -2.404,
+    0.7
+   ],
+   "tyre_radius": 0.323,
+   "tyre_bottom_y": -2.727
+  }
+ },
+ "clearance_tests": {
+  "gear_doors_open": {
+   "GearDoor_Main_L_Outer|F22_Object_93": [
+    0.072,
+    0.08,
+    [
+     -1.992,
+     -1.114,
+     1.089
     ]
+   ],
+   "GearDoor_Main_R_Outer|F22_Object_93": [
+    0.069,
+    0.08,
+    [
+     1.994,
+     -1.112,
+     1.088
+    ]
+   ],
+   "GearDoor_Main_R_Outer|F22_Object_133": [
+    0.025,
+    1.0,
+    [
+     2.068,
+     -1.06,
+     -0.028
+    ]
+   ],
+   "GearDoor_Main_L_Outer|F22_Object_133": [
+    0.025,
+    1.0,
+    [
+     -2.068,
+     -1.06,
+     -0.028
+    ]
+   ],
+   "GearDoor_Main_R_Outer|F22_Object_159": [
+    0.017,
+    0.67,
+    [
+     2.043,
+     -1.093,
+     0.764
+    ]
+   ],
+   "GearDoor_Main_L_Outer|F22_Object_159": [
+    0.017,
+    0.67,
+    [
+     -2.043,
+     -1.093,
+     0.765
+    ]
+   ],
+   "GearDoor_Main_R_Inner|F22_Object_93": [
+    0.013,
+    0.08,
+    [
+     1.191,
+     -1.92,
+     0.369
+    ]
+   ],
+   "GearDoor_Main_L_Inner|F22_Object_93": [
+    0.013,
+    0.08,
+    [
+     -1.191,
+     -1.92,
+     0.37
+    ]
+   ],
+   "GearDoor_Nose_R|F22_Object_175": [
+    0.0,
+    1.0,
+    [
+     0.188,
+     -1.796,
+     -6.469
+    ]
+   ],
+   "GearDoor_Nose_L|F22_Object_175": [
+    0.0,
+    1.0,
+    [
+     -0.188,
+     -1.796,
+     -5.284
+    ]
+   ],
+   "GearDoor_Nose_R|F22_Object_97": [
+    0.0,
+    1.0,
+    [
+     0.188,
+     -1.796,
+     -5.284
+    ]
+   ],
+   "GearDoor_Nose_L|F22_Object_99": [
+    0.0,
+    1.0,
+    [
+     -0.188,
+     -1.796,
+     -5.284
+    ]
+   ]
   },
-  "wheel_radius_m": {
-    "nose": 0.257,
-    "mainA": 0.323,
-    "mainB": 0.323
+  "gear_rest_contacts": {
+   "Gear_Nose|F22_Object_99": 8,
+   "Gear_Main_L|F22_Object_133": 4,
+   "Gear_Main_L|F22_GearWell_Fittings": 114,
+   "Wheel_Main_L|F22_Object_133": 43,
+   "Gear_Main_R|F22_Object_133": 4,
+   "Gear_Main_R|F22_GearWell_Fittings": 113,
+   "Wheel_Main_R|F22_Object_133": 41,
+   "Gear_Main_L_Link2|F22_GearWell_Fittings": 60,
+   "Gear_Main_R_Link2|F22_GearWell_Fittings": 43
   },
-  "controls": [
-    {
-      "name": "Ctrl_Stabilator_L",
-      "src": "Object_121",
-      "kind": "stabilator",
-      "hinge": [
-        -3.212,
-        -0.968,
-        5.473
-      ],
-      "axis": [
-        1.0,
-        0.0,
-        0.0
-      ],
-      "size": [
-        2.634,
-        0.213,
-        4.092
-      ],
-      "faces": 26
-    },
-    {
-      "name": "Ctrl_Stabilator_R",
-      "src": "Object_151",
-      "kind": "stabilator",
-      "hinge": [
-        3.212,
-        -0.968,
-        5.473
-      ],
-      "axis": [
-        1.0,
-        0.0,
-        0.0
-      ],
-      "size": [
-        2.634,
-        0.213,
-        4.092
-      ],
-      "faces": 26
-    },
-    {
-      "name": "Ctrl_Aileron_L",
-      "src": "Object_79",
-      "kind": "aileron",
-      "hinge": [
-        -5.321,
-        -1.204,
-        2.89
-      ],
-      "axis": [
-        0.9446,
-        0.03475,
-        0.32638
-      ],
-      "size": [
-        1.447,
-        0.21,
-        1.206
-      ],
-      "faces": 56
-    },
-    {
-      "name": "Ctrl_Aileron_R",
-      "src": "Object_85",
-      "kind": "aileron",
-      "hinge": [
-        5.321,
-        -1.204,
-        2.89
-      ],
-      "axis": [
-        0.9446,
-        -0.03475,
-        -0.32638
-      ],
-      "size": [
-        1.447,
-        0.21,
-        1.206
-      ],
-      "faces": 56
-    },
-    {
-      "name": "Ctrl_Flap_L",
-      "src": "Object_76",
-      "kind": "flap",
-      "hinge": [
-        -3.246,
-        -1.079,
-        3.076
-      ],
-      "axis": [
-        0.95232,
-        0.06916,
-        0.29716
-      ],
-      "size": [
-        2.717,
-        0.22,
-        1.784
-      ],
-      "faces": 92
-    },
-    {
-      "name": "Ctrl_Flap_R",
-      "src": "Object_82",
-      "kind": "flap",
-      "hinge": [
-        3.246,
-        -1.079,
-        3.076
-      ],
-      "axis": [
-        0.95232,
-        -0.06916,
-        -0.29716
-      ],
-      "size": [
-        2.717,
-        0.22,
-        1.784
-      ],
-      "faces": 92
-    },
-    {
-      "name": "Ctrl_Rudder_R",
-      "src": "Object_70",
-      "kind": "rudder",
-      "hinge": [
-        2.451,
-        0.716,
-        4.264
-      ],
-      "axis": [
-        0.45734,
-        0.78421,
-        -0.41935
-      ],
-      "size": [
-        1.479,
-        2.585,
-        2.287
-      ],
-      "faces": 80
-    },
-    {
-      "name": "Ctrl_Rudder_L",
-      "src": "Object_73",
-      "kind": "rudder",
-      "hinge": [
-        -2.499,
-        0.704,
-        4.264
-      ],
-      "axis": [
-        -0.43048,
-        0.79765,
-        -0.42243
-      ],
-      "size": [
-        1.479,
-        2.585,
-        2.287
-      ],
-      "faces": 80
-    }
+  "gear_down": {
+   "Gear_Main_L_Link2|F22_GearWell_Fittings": [
+    0.043,
+    0.08,
+    [
+     -1.195,
+     -1.378,
+     0.772
+    ]
+   ],
+   "Gear_Main_L|F22_GearWell_Fittings": [
+    0.037,
+    1.0,
+    [
+     -1.135,
+     -1.773,
+     0.328
+    ]
+   ],
+   "Gear_Main_R|F22_GearWell_Fittings": [
+    0.037,
+    1.0,
+    [
+     1.135,
+     -1.773,
+     0.328
+    ]
+   ],
+   "Gear_Main_R_Link2|F22_GearWell_Fittings": [
+    0.036,
+    0.17,
+    [
+     1.195,
+     -1.384,
+     0.671
+    ]
+   ]
+  },
+  "bay_doors_open": {
+   "Bay_Side_R|F22_Object_135": [
+    0.067,
+    0.08,
+    [
+     1.836,
+     -1.321,
+     -3.96
+    ]
+   ],
+   "Bay_Side_R_Lower|F22_Object_135": [
+    0.053,
+    0.08,
+    [
+     1.235,
+     -1.875,
+     -0.671
+    ]
+   ],
+   "Bay_Side_L_Lower|F22_Object_135": [
+    0.053,
+    0.08,
+    [
+     -1.235,
+     -1.875,
+     -0.67
+    ]
+   ],
+   "Bay_Side_L|F22_Object_135": [
+    0.048,
+    0.08,
+    [
+     -1.854,
+     -1.312,
+     -0.696
+    ]
+   ],
+   "Bay_Side_R_Lower|F22_Object_159": [
+    0.014,
+    0.08,
+    [
+     1.197,
+     -1.931,
+     -3.862
+    ]
+   ],
+   "Bay_Side_L_Lower|F22_Object_159": [
+    0.012,
+    0.83,
+    [
+     -1.192,
+     -1.917,
+     -3.054
+    ]
+   ]
+  },
+  "bay_and_gear_doors": {},
+  "tvc": {},
+  "tvc_split": {},
+  "max_converge_deg": 20.0,
+  "well_roof_to_upper_skin_m": [
+   0.04,
+   [
+    -1.57,
+    -0.66,
+    1.08
+   ]
   ],
-  "nozzles": [
-    {
-      "name": "Nozzle_R",
-      "center": [
-        0.741,
-        -1.081,
-        3.955
-      ],
-      "faces": 2160
-    },
-    {
-      "name": "Nozzle_L",
-      "center": [
-        -0.741,
-        -1.081,
-        3.955
-      ],
-      "faces": 2160
-    }
-  ],
-  "ordnance": [
-    {
-      "name": "Pylon_MSL_1",
-      "center": [
-        -1.207,
-        -1.338,
-        -2.415
-      ],
-      "size": [
-        0.724,
-        0.538,
-        2.642
-      ],
-      "parts": 3
-    },
-    {
-      "name": "Pylon_MSL_2",
-      "center": [
-        1.207,
-        -1.338,
-        -2.415
-      ],
-      "size": [
-        0.724,
-        0.538,
-        2.642
-      ],
-      "parts": 3
-    },
-    {
-      "name": "Pylon_MSL_3",
-      "center": [
-        -0.543,
-        -1.338,
-        -1.815
-      ],
-      "size": [
-        0.724,
-        0.538,
-        2.642
-      ],
-      "parts": 3
-    },
-    {
-      "name": "Pylon_MSL_4",
-      "center": [
-        0.543,
-        -1.338,
-        -1.815
-      ],
-      "size": [
-        0.724,
-        0.538,
-        2.642
-      ],
-      "parts": 3
-    }
-  ],
-  "textures_downscaled": 0,
-  "meshes_sanitized": 1,
-  "glb_bytes": 2434052
+  "closed_skin": {
+   "rays": 665210,
+   "interior_hits": {
+    "F22_Object_135:mat_bay_white": [
+     280,
+     [
+      1.552,
+      -1.553,
+      -0.66,
+      -0.97,
+      0.24,
+      0.0
+     ]
+    ],
+    "F22_Object_133:mat_bay_white": [
+     40,
+     [
+      0.843,
+      -1.401,
+      1.18,
+      -0.97,
+      0.24,
+      0.0
+     ]
+    ],
+    "F22_Object_97:mat_bay_white": [
+     24,
+     [
+      0.0,
+      -1.407,
+      -6.616,
+      0.0,
+      0.89,
+      -0.45
+     ]
+    ],
+    "Wheel_Nose:mat_tyre": [
+     69,
+     [
+      0.0,
+      -1.7,
+      -6.07,
+      0.0,
+      0.89,
+      -0.45
+     ]
+    ],
+    "Gear_Nose_Brace:mat_bay_white": [
+     95,
+     [
+      0.0,
+      -1.85,
+      -5.435,
+      0.0,
+      0.89,
+      -0.45
+     ]
+    ],
+    "Gear_Nose:mat_bay_white": [
+     20,
+     [
+      0.0,
+      -1.859,
+      -5.33,
+      0.0,
+      0.89,
+      -0.45
+     ]
+    ],
+    "F22_Object_137:mat_bay_white": [
+     254,
+     [
+      0.752,
+      -1.358,
+      -1.08,
+      -0.97,
+      0.24,
+      0.0
+     ]
+    ],
+    "F22_Bay_Main_Cavity:mat_bay_white": [
+     2,
+     [
+      0.823,
+      -1.666,
+      -1.62,
+      -0.33,
+      0.94,
+      0.0
+     ]
+    ],
+    "Wheel_Main_L:mat_tyre": [
+     3,
+     [
+      -1.52,
+      -1.142,
+      0.971,
+      0.0,
+      0.89,
+      -0.45
+     ]
+    ],
+    "Wheel_Main_R:mat_tyre": [
+     3,
+     [
+      1.52,
+      -1.142,
+      0.971,
+      0.0,
+      0.89,
+      -0.45
+     ]
+    ],
+    "Gear_Main_L:mat_bay_white": [
+     2,
+     [
+      -1.226,
+      -1.507,
+      0.54,
+      0.97,
+      0.24,
+      0.0
+     ]
+    ],
+    "Gear_Main_R:mat_bay_white": [
+     2,
+     [
+      1.226,
+      -1.507,
+      0.54,
+      -0.97,
+      0.24,
+      0.0
+     ]
+    ]
+   }
+  }
+ }
 }

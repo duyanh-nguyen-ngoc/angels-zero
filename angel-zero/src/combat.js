@@ -10,7 +10,7 @@
 
 // @ts-ignore - three/addons resolved by the importmap at runtime
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { sweptClosestSq, createInputBuffer } from './missile_guidance.js'; import { resolveLaunchProfile, applySeparationKick, ignitionPlumeScale } from './missile_launch.js';
+import { sweptClosestSq, createInputBuffer } from './missile_guidance.js'; import { resolveLaunchProfile, applySeparationKick, ignitionPlumeScale, baySpawnOffset } from './missile_launch.js';
 import { createDroneSwarm } from './drones.js'; import { createAceBFM } from './ace_bfm.js';
 import { DIFFICULTY_PRESETS } from './difficulty.js'; import { SPW } from './loadout.js';
 import { missionConfig } from './missions.js'; import { createCombatNaval } from './combat_naval.js';
@@ -458,8 +458,7 @@ const droneStats = droneSwarm.stats;
       jet.updateMatrixWorld(true);
       pos = store.node.getWorldPosition(_ms0);
     } else {
-      const rail = RAILS[railNext]; railNext = 1 - railNext;
-      pos = _ms0.copy(rail).applyQuaternion(S.quaternion).add(S.position);
+      pos = baySpawnOffset(_ms0, isF22, 'side', railNext, RAILS).applyQuaternion(S.quaternion).add(S.position); railNext = 1 - railNext;
     }
     // Guidance quality follows the lock state at the moment of launch.
     const st = C.lockState, tgt = st === 'NONE' ? null : C.designated;
@@ -2356,7 +2355,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     const store = stores.msl.find(st => !st.mslSpent && !st.aamHidden);
     let pos;
     if (store) { jet.updateMatrixWorld(true); store.node.visible = true; pos = store.node.getWorldPosition(_ms0); }
-    else { const rail = RAILS[railNext]; railNext = 1 - railNext; pos = _ms0.copy(rail).applyQuaternion(S.quaternion).add(S.position); }
+    else { pos = baySpawnOffset(_ms0, isF22, 'main', railNext, RAILS).applyQuaternion(S.quaternion).add(S.position); railNext = 1 - railNext; }
     const m = launch(pos, S.quaternion, S.velocity, target, false, MSL_FULL, store);
     if (!m) return;
     m.aam = true;
@@ -2368,7 +2367,7 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
     if ((C.mcfg && C.mcfg.freeFlight) || gunsOnly() || C.weaponsLock.spw) return false;
     if (!env.isReady() || C.dead || C.qaam <= 0 || C.qaamReload > 0 || mslCooldown > 0) return false;
     const tgt = C.lockState === 'LOCK' ? C.designated : null;
-    const pos = _ms0.copy(RAILS[railNext]).applyQuaternion(S.quaternion).add(S.position); railNext = 1 - railNext;
+    const pos = baySpawnOffset(_ms0, isF22, 'side', railNext, RAILS).applyQuaternion(S.quaternion).add(S.position); railNext = 1 - railNext;
     const m = launch(pos, S.quaternion, S.velocity, tgt, false, MSL_QAAM, null, 'IR');
     if (!m) return false;
     C.qaam--; mslCooldown = QAAM_INTERVAL; C.lastLaunch = C.lockState;
