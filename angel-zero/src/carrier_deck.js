@@ -83,7 +83,7 @@ export function createCarrierDeck(THREE, env) {
   crewGroup.add(hookCrew.root);
 
   const planeCap = buildCrewFigure(0x7c4a21); // Brown shirt — Plane Captain
-  planeCap.root.position.set(16.2, 0, -44);
+  planeCap.root.position.set(22, 0, -49);
   planeCap.root.rotation.y = 0.6;
   crewGroup.add(planeCap.root);
 
@@ -247,23 +247,27 @@ export function createCarrierDeck(THREE, env) {
   propsGroup.add(iccLight);
 
   /* ---- Hangar bay, deck-edge elevator, taxi chevrons & nose light pool ---- */
-  const ELEV_X = 24, ELEV_Z = -18, ELEV_DEPTH = 8.5;
+  // The carrier GLB models the elevator (node Carrier_Elevator_1) and the lit bay behind it; the boxes in
+  // bayFallback only show if that node is missing. SPOT_* = where the jet stands, start of the taxi path.
+  const ELEV_X = 34.35, ELEV_Z = -34.95, ELEV_DEPTH = 11.2, SPOT_X = 36.3, SPOT_Z = -34;
+  const bayFallback = new THREE.Group();
+  hangarGroup.add(bayFallback);
   const matHangar = new THREE.MeshStandardMaterial({ color: 0x1b2129, roughness: 0.78, metalness: 0.45 });
   const matHangarDark = new THREE.MeshStandardMaterial({ color: 0x11161d, roughness: 0.9, metalness: 0.3 });
   const hangarFloor = new THREE.Mesh(new THREE.BoxGeometry(22, 0.4, 20), matHangarDark);
   hangarFloor.position.set(ELEV_X, -ELEV_DEPTH - 0.2, ELEV_Z);
-  hangarGroup.add(hangarFloor);
+  bayFallback.add(hangarFloor);
   const wallSideGeo = new THREE.BoxGeometry(0.5, 8.4, 20);
   const wallEndGeo = new THREE.BoxGeometry(22, 8.4, 0.5);
   // Port interior wall only (starboard +X side stays open to the sunlit ocean horizon)
   // and tops sit at y = -0.20 m cleanly below flight-deck level so the jet never clips on taxi-out.
   const wallPort = new THREE.Mesh(wallSideGeo, matHangar);
   wallPort.position.set(ELEV_X - 10.75, -ELEV_DEPTH / 2 - 0.15, ELEV_Z);
-  hangarGroup.add(wallPort);
+  bayFallback.add(wallPort);
   for (const sz of [-1, 1]) {
     const w = new THREE.Mesh(wallEndGeo, matHangar);
     w.position.set(ELEV_X, -ELEV_DEPTH / 2 - 0.15, ELEV_Z + sz * 9.75);
-    hangarGroup.add(w);
+    bayFallback.add(w);
   }
   const ribVGeo = new THREE.BoxGeometry(0.55, 8.4, 0.55);
   const ribHGeo = new THREE.BoxGeometry(21.5, 0.45, 0.55);
@@ -271,15 +275,15 @@ export function createCarrierDeck(THREE, env) {
     const dz = -7 + i * 7;
     const rib = new THREE.Mesh(ribVGeo, matHangar);
     rib.position.set(ELEV_X - 10.2, -ELEV_DEPTH / 2 - 0.15, ELEV_Z + dz);
-    hangarGroup.add(rib);
+    bayFallback.add(rib);
     const beam = new THREE.Mesh(ribHGeo, matHangar);
     beam.position.set(ELEV_X, -0.55, ELEV_Z + dz);
-    hangarGroup.add(beam);
+    bayFallback.add(beam);
   }
   const stripMat = new THREE.MeshBasicMaterial({ color: 0x9fd8ff });
   const strip = new THREE.Mesh(new THREE.BoxGeometry(16, 0.12, 0.5), stripMat);
   strip.position.set(ELEV_X, -0.55, ELEV_Z);
-  hangarGroup.add(strip);
+  bayFallback.add(strip);
 
   // Hazard-striped elevator slab (top face carries the canvas texture).
   const hazardTex = (() => {
@@ -315,7 +319,7 @@ export function createCarrierDeck(THREE, env) {
   const elevBeaconMat = new THREE.MeshBasicMaterial({ color: 0xff2222 });
   const beaconGeo = new THREE.SphereGeometry(0.16, 8, 6);
   for (let i = 0; i < 8; i++) {
-    const bx = (i % 2 ? 8.6 : -8.6), bz = -6.8 + (i >> 1) * 4.55;
+    const bx = (i % 2 ? 7.95 : -7.95), bz = -10.6 + (i >> 1) * 7;
     const b = new THREE.Mesh(beaconGeo, elevBeaconMat);
     b.position.set(bx, 0.18, bz);
     elevGroup.add(b);
@@ -329,7 +333,7 @@ export function createCarrierDeck(THREE, env) {
     return new THREE.CanvasTexture(c);
   })();
   const elevWashMat = new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
-  const elevWash = new THREE.Mesh(new THREE.PlaneGeometry(21, 18), elevWashMat);
+  const elevWash = new THREE.Mesh(new THREE.PlaneGeometry(19, 25), elevWashMat);
   elevWash.rotation.x = -Math.PI / 2;
   elevWash.position.y = 0.16;
   elevGroup.add(elevWash);
@@ -338,14 +342,14 @@ export function createCarrierDeck(THREE, env) {
   // Cyan holographic taxi chevrons along the Bezier to Catapult 1.
   const taxiBezier = (u, out) => {
     const v = 1 - u;
-    out.x = v * v * v * ELEV_X + 3 * v * v * u * 8 + 3 * v * u * u * -6 + u * u * u * -6;
-    out.z = v * v * v * ELEV_Z + 3 * v * v * u * -22 + 3 * v * u * u * -42 + u * u * u * -72;
+    out.x = v * v * v * SPOT_X + 3 * v * v * u * 24.5 + 3 * v * u * u * -6 + u * u * u * -6;
+    out.z = v * v * v * SPOT_Z + 3 * v * v * u * -36.1 + 3 * v * u * u * -40 + u * u * u * -72;
     return out;
   };
   const taxiTangent = (u, out) => {
     const v = 1 - u;
-    out.x = 3 * v * v * (8 - ELEV_X) + 6 * v * u * (-6 - 8) + 3 * u * u * (-6 - -6);
-    out.z = 3 * v * v * (-22 - ELEV_Z) + 6 * v * u * (-42 - -22) + 3 * u * u * (-72 - -42);
+    out.x = 3 * v * v * (24.5 - SPOT_X) + 6 * v * u * (-6 - 24.5) + 3 * u * u * (-6 - -6);
+    out.z = 3 * v * v * (-36.1 - SPOT_Z) + 6 * v * u * (-40 - -36.1) + 3 * u * u * (-72 - -40);
     return out;
   };
   const chevTex = (() => {
@@ -389,7 +393,7 @@ export function createCarrierDeck(THREE, env) {
   lightPool.visible = false;
   deckGroup.add(lightPool);
 
-  let mountedAlly = null;
+  let mountedAlly = null, elevNode = null, elevHull = null;
   let ballErr = 0;
 
   // Scratch vectors (zero per-frame heap allocations)
@@ -430,6 +434,12 @@ export function createCarrierDeck(THREE, env) {
       const ph0 = cat0 ? cat0.ph : 'NONE';
       const elevK = cat0 && cat0.elevK !== undefined ? THREE.MathUtils.clamp(cat0.elevK, 0, 1) : 1;
       elevGroup.position.y = -ELEV_DEPTH * (1 - elevK);
+      if (elevHull !== mountedAlly.g) {                      // once per hull swap
+        elevHull = mountedAlly.g;
+        elevNode = (elevHull && elevHull.getObjectByName('Carrier_Elevator_1')) || null;
+        bayFallback.visible = elevSlab.visible = !elevNode;
+      }
+      if (elevNode) elevNode.position.y = elevGroup.position.y;
       const bp = ph0 === 'ELEVATOR' ? 0.55 + 0.45 * Math.sin(now * 21.99) : 0.18;
       elevBeaconMat.color.setRGB(bp, 0.13 * bp, 0.13 * bp);
       elevWashMat.opacity = ph0 === 'ELEVATOR' ? bp * 0.85 * (1 - elevK * 0.75) : 0;

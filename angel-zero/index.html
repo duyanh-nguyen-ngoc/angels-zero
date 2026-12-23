@@ -26,7 +26,7 @@
 <link rel="modulepreload" href="./src/blastfx.js?v=f7e88022" />
 <link rel="modulepreload" href="./src/canopy.js?v=de16f9c9" />
 <link rel="modulepreload" href="./src/canopyglass.js?v=e73b0b8a" />
-<link rel="modulepreload" href="./src/carrier_deck.js?v=ab7960b5" />
+<link rel="modulepreload" href="./src/carrier_deck.js?v=65e690cc" />
 <link rel="modulepreload" href="./src/chase_cam.js?v=6862fc94" />
 <link rel="modulepreload" href="./src/clipmap.js?v=a06dbceb" />
 <link rel="modulepreload" href="./src/cloud_moisture.js?v=1ea4564d" />
@@ -500,7 +500,7 @@ import { createAmbient } from './src/ambient.js?v=f4c6f065'; import { createStor
 import { createWetDeck } from './src/wetdeck.js?v=c2618b70';
 import { createBlastFX } from './src/blastfx.js?v=f7e88022';
 import { createHUD } from './src/hud.js?v=2f10212d';
-import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=372010d5';
+import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=cb7fa002';
 import { shaped } from './src/input_math.js'; import { createGameState } from './src/state.js?v=9c4db3a9';
 import { createEjection } from './src/eject.js?v=f2d380d3'; import { createAudio } from './src/audio.js?v=2fbb735f';
 import { createYouTubeMusic } from './src/ytmusic.js?v=6f3ec414';
@@ -1153,7 +1153,7 @@ const DECK_HALF_W = 26, DECK_HALF_L = 175;
 const carrier = { phase: null, t: 0, v0: 0, wire: 0, cool: 0, pitDone: false };
 // Bow catapult launch opening: HOLD -> LAUNCH -> AIRBORNE. Preallocated scratch: no per-frame allocations.
 const cat = { ph: 'NONE', t: 0, arm: 0, trackIdx: 0, grace: 0, forceAB: false, diagAt: 0, resnapLogged: false, seqT: 0, elevK: 1, taxiK: 1 };
-const CAT_ELEV_T = 3.5, CAT_TAXI_T = 4.5, CAT_ELEV_X = 24, CAT_ELEV_Z = -18, CAT_ELEV_DEPTH = 8.5;
+const CAT_ELEV_T = 3.5, CAT_TAXI_T = 4.5, CAT_ELEV_X = 36.3, CAT_ELEV_Z = -34, CAT_ELEV_DEPTH = 11.2;   // jet spot on the ship's own starboard elevator
 const CAT_SNAP_TOL = 0.5;
 // Hot scramble: inert raiders sweep the bow while the catapult is armed.
 const SCR_CHANCE = 0.30, SCR_RAIDERS = 2, SCR_PASS_T = 7, SCR_ALT = 180, SCR_V = 260, SCR_OFF_X = 220;
@@ -2200,15 +2200,15 @@ function catTrackQuat(track, out) {
 // Cubic Bezier hangar-elevator -> Catapult 1 taxi path (carrier-local XZ).
 function catTaxiPoint(u, out) {
   const v = 1 - u;
-  out.x = v * v * v * CAT_ELEV_X + 3 * v * v * u * 8 + 3 * v * u * u * -6 + u * u * u * -6;
-  out.z = v * v * v * CAT_ELEV_Z + 3 * v * v * u * -22 + 3 * v * u * u * -42 + u * u * u * -72;
+  out.x = v * v * v * CAT_ELEV_X + 3 * v * v * u * 24.5 + 3 * v * u * u * -6 + u * u * u * -6;
+  out.z = v * v * v * CAT_ELEV_Z + 3 * v * v * u * -36.1 + 3 * v * u * u * -40 + u * u * u * -72;
   out.y = 0;
   return out;
 }
 function catTaxiDerivative(u, out) {
   const v = 1 - u;
-  out.x = 3 * v * v * (8 - CAT_ELEV_X) + 6 * v * u * (-6 - 8) + 3 * u * u * (-6 - -6);
-  out.z = 3 * v * v * (-22 - CAT_ELEV_Z) + 6 * v * u * (-42 - -22) + 3 * u * u * (-72 - -42);
+  out.x = 3 * v * v * (24.5 - CAT_ELEV_X) + 6 * v * u * (-6 - 24.5) + 3 * u * u * (-6 - -6);
+  out.z = 3 * v * v * (-36.1 - CAT_ELEV_Z) + 6 * v * u * (-40 - -36.1) + 3 * u * u * (-72 - -40);
   out.y = 0;
   return out;
 }
@@ -2222,7 +2222,7 @@ function catOpenPose(outPos, outQuat) {
   if (cat.ph === 'ELEVATOR') {
     const y = deckY - CAT_ELEV_DEPTH * (1 - (cat.elevK || 0)) + JET_GEAR_DY;
     root.localToWorld(outPos.set(CAT_ELEV_X, y, CAT_ELEV_Z));
-    yaw = 75 * D2R;
+    yaw = 80 * D2R;
   } else {
     const u = THREE.MathUtils.clamp(cat.taxiK || 0, 0, 1);
     catTaxiPoint(u, _catTan);

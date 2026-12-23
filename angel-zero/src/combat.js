@@ -27,7 +27,7 @@ import { gorgeCentreX, gorgeSlope, gorgeHeading, gorgeDist, GORGE_GATE_Z, GORGE_
 
 const NM = 1852, FT = 0.3048, G0 = 9.81;
 // Allied CVN model: same 360 m deck as the procedural ship, re-anchored to the GLB.
-const CARRIER_GLB = 'assets/models/uss_enterprise.glb?v=667a55ec', CARRIER_RAW_LEN = 476.85, CARRIER_LEN = 360,
+const CARRIER_GLB = 'assets/models/uss_enterprise.glb?v=e6c377ad', CARRIER_RAW_LEN = 476.85, CARRIER_LEN = 360,
   CARRIER_SCALE = CARRIER_LEN / CARRIER_RAW_LEN, CARRIER_DECK_Y = 18, DECK_HALF_W = 26, DECK_HALF_L = 175;
 const CARRIER_DECK_ASL = 19, CARRIER_LEN_M = 360, CARRIER_MIN_FREEBOARD = 15;
 // Resolves only after the GLB is mounted, scaled, waterlined, ray-cast and matrix-updated.
