@@ -29,11 +29,12 @@ export const PRESETS = {
     // v1.2.1 Flyout look: a blazing low sun (20 deg) up-left of the opening heading (az 342),
     // crisp cobalt zenith -> vibrant azure -> luminous pale cyan horizon, strong creamy Mie.
     label: 'DAYLIGHT // CLOUD SEA', sunEl: 20, lightEl: 20, az: 342, moon: false, window: [10 * 60 + 30, 13 * 60 + 30],
-    horizon: 0xbad6ee, mid: 0x286ec8, zenith: 0x0c3478, mie: 0xffe4bc, mieK: 0.9,   // 1.25 milked out the sun-side sky in captures disc: 0xfff6e6, discK: 1.0, discSize: 0.99990,
+    horizon: 0xb4d0ea, mid: 0x2b6ec6, zenith: 0x0d3578, mie: 0xffdfad, mieK: 0.96,   // calibrated cloud-sea contrast without milking out sun side
+    disc: 0xfff6e6, discK: 1.0, discSize: 0.99990,
     light: 0xfff4e0, lightI: 3.90, hemiSky: 0x5f86b4, hemiGround: 0x0c131d, hemiI: 0.40, amb: 0x5c7596, ambI: 0.055,
     exposure: 1.02, fogK: 0.72, stars: 0, corona: 1.05,
-    oceanSun: 0xffe8c4, oceanSunK: 1.05, oceanSky: 0x4b709c, oceanLevel: 1.0, glitter: 1.05,
-    cloudTop: 0xf7faff, cloudBelly: 0x334966, env: 1.12, nvgGain: 2.1, nav: 0.0, exact: 1
+    oceanSun: 0xffe6be, oceanSunK: 1.12, oceanSky: 0x456a98, oceanLevel: 1.0, glitter: 1.18,
+    cloudTop: 0xf9fcff, cloudBelly: 0x2e425e, env: 1.12, nvgGain: 2.1, nav: 0.0, exact: 1, shafts: 0.34
   },
   DAWN: {
     label: 'DAWN BREAK', sunEl: 7, lightEl: 7, moon: false, window: [5 * 60 + 35, 6 * 60 + 25],
@@ -44,20 +45,20 @@ export const PRESETS = {
     cloudTop: 0xffd2be, cloudBelly: 0x5f6288, env: 0.90, nvgGain: 3.2, nav: 0.45, shafts: 0.4
   },
   DAYLIGHT: {
-    label: 'CLEAR DAYLIGHT', sunEl: 28, lightEl: 28, moon: false, window: [11 * 60 + 20, 14 * 60 + 10],   // raking, not flat noon (v1.2.1)
-    horizon: 0xa4d0f8, mid: 0x2670d8, zenith: 0x0b316b, mie: 0xffd69e, mieK: 1.15, disc: 0xfff3dc, discK: 1.0, discSize: 0.99990,
+    label: 'CLEAR DAYLIGHT', sunEl: 28, lightEl: 28, az: 338, moon: false, window: [11 * 60 + 20, 14 * 60 + 10],   // raking, not flat noon (v1.2.1)
+    horizon: 0xa8cef2, mid: 0x2a6fd2, zenith: 0x0d3672, mie: 0xffd8a2, mieK: 1.18, disc: 0xfff3dc, discK: 1.0, discSize: 0.99990,
     light: 0xfff0d4, lightI: 4.10, hemiSky: 0x8eb8e0, hemiGround: 0x0d141e, hemiI: 0.44, amb: 0x708ca8, ambI: 0.06,
     exposure: 1.02, fogK: 0.96, stars: 0, corona: 1.05,
-    oceanSun: 0xffe2b6, oceanSunK: 1.1, oceanSky: 0x456998, oceanLevel: 1.0, glitter: 1.1,
-    cloudTop: 0xffffff, cloudBelly: 0x3a5474, env: 1.22, nvgGain: 2.1, nav: 0.0
+    oceanSun: 0xffe2b4, oceanSunK: 1.15, oceanSky: 0x3e6392, oceanLevel: 1.0, glitter: 1.22,
+    cloudTop: 0xfffcf6, cloudBelly: 0x334966, env: 1.22, nvgGain: 2.1, nav: 0.0, shafts: 0.28
   },
   GOLDEN_HOUR: {
-    label: 'GOLDEN HOUR', sunEl: 10, lightEl: 10, moon: false, window: [17 * 60, 17 * 60 + 55],
-    horizon: 0xf2cf9c, mid: 0x7a96bd, zenith: 0x355a8c, mie: 0xffbc68, mieK: 1.85, disc: 0xffdca0, discK: 1.0, discSize: 0.99989,
+    label: 'GOLDEN HOUR', sunEl: 10, lightEl: 10, az: 346, moon: false, window: [17 * 60, 17 * 60 + 55],
+    horizon: 0xf0c58a, mid: 0x5e7fa8, zenith: 0x28476e, mie: 0xffb85c, mieK: 1.92, disc: 0xffdca0, discK: 1.0, discSize: 0.99989,
     light: 0xffc06a, lightI: 3.55, hemiSky: 0xbec4d4, hemiGround: 0x1a1d26, hemiI: 0.56, amb: 0x7f889e, ambI: 0.11,
     exposure: 1.02, fogK: 1.02, stars: 0, corona: 1.12,
-    oceanSun: 0xffc06a, oceanSunK: 1.35, oceanSky: 0x6d7c9c, oceanLevel: 0.9, glitter: 2.6,
-    cloudTop: 0xfff2d2, cloudBelly: 0x5b647d, env: 1.10, nvgGain: 2.4, nav: 0.2, shafts: 0.55
+    oceanSun: 0xffba5e, oceanSunK: 1.48, oceanSky: 0x566a8a, oceanLevel: 0.9, glitter: 2.75,
+    cloudTop: 0xffe3b4, cloudBelly: 0x3a465c, env: 1.10, nvgGain: 2.4, nav: 0.2, shafts: 0.55
   },
   DUSK: {
     label: 'CIVIL TWILIGHT', sunEl: -4, lightEl: 4, moon: false, window: [18 * 60 + 50, 19 * 60 + 30],
@@ -359,7 +360,7 @@ export function createAtmosphere(THREE, env) {
   }
   function randomize(opts = {}) {
     const name = PRESET_ORDER[Math.floor(Math.random() * PRESET_ORDER.length)];
-    return applyTimeOfDay(name, { ...opts, mode: 'RANDOM' });
+    return applyTimeOfDay(name, { ...opts, az: opts.az ?? Math.random() * 360, mode: 'RANDOM' });
   }
 
   let nvgOn = false;
@@ -484,7 +485,8 @@ export function createAtmosphere(THREE, env) {
       const moonShafts = moon && cur.shafts > 0.5;
       const srcUp = skyDir.y > -0.02 && (!moon || moonShafts) && !nvg && inFront;
       const lowSun = 0.55 + 0.45 * (1 - THREE.MathUtils.smoothstep(skyDir.y, 0.08, 0.6));
-      const baseK = moonShafts ? 0.42 : (cur.corona * (1 - wx.overcast * 0.85) * lowSun * 0.9);
+      const shaftMod = moonShafts ? 1 : (0.85 + 0.40 * cur.shafts);
+      const baseK = moonShafts ? 0.42 : (cur.corona * (1 - wx.overcast * 0.85) * lowSun * 0.9 * shaftMod);
       const rayK = srcUp ? (1 - Math.min(1, mist * 1.4)) * baseK : 0;
       const rayThresh = moonShafts ? 0.58 : (0.72 + 0.42 * THREE.MathUtils.smoothstep(skyDir.y, 0.05, 0.45));
       bound.setSkyRays(_n.x * 0.5 + 0.5, _n.y * 0.5 + 0.5, rayK, cur.mie.r, cur.mie.g, cur.mie.b, camera.far, rayThresh);
