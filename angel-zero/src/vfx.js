@@ -10,6 +10,7 @@
 // white-out / fog ramp / canopy fx.
 
 import { generateCloudVolumeData, createCloudVolumeTexture, buildCloudDeckFragmentGLSL } from './cloud_volume.js';
+import { createLexVapor } from './lex_vapor.js';
 
 const LOG_V = '#include <common>\n#include <logdepthbuf_pars_vertex>\n';
 const LOG_F = '#include <logdepthbuf_pars_fragment>\n';
@@ -586,107 +587,17 @@ export function createVFX(THREE, env) {
   buildVapor();
   let vaporLevel = 0;
 
-  /* ---------------- conformal 3D wing/LERX vapor shells & spiral LEX vortices */
-  function buildWingVaporGeo(sgn) {
-    const nx = 14, nz = 10, pos = [], uvs = [], idx = [];
-    for (let j = 0; j <= nz; j++) {
-      const v = j / nz;
-      for (let i = 0; i <= nx; i++) {
-        const u = i / nx;
-        const x = sgn * THREE.MathUtils.lerp(1.25, isF22 ? 4.85 : 4.35, u);
-        const leZ = (isF22 ? -3.4 : -2.3) + u * (isF22 ? 3.5 : 3.2);
-        const teZ = (isF22 ? 1.8 : 2.9) + u * (isF22 ? 1.5 : 1.1);
-        const z = THREE.MathUtils.lerp(leZ, teZ, v);
-        const arch = Math.sin(v * Math.PI) * (0.28 + 0.18 * (1 - u));
-        const y = (isF22 ? -0.92 : -0.18) - u * 0.18 + arch;
-        pos.push(x, y, z); uvs.push(u, v);
-      }
-    }
-    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-      const a = j * (nx + 1) + i, b = a + 1, c = a + (nx + 1), d = c + 1;
-      idx.push(a, c, b, b, c, d);
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    g.setIndex(idx); g.computeVertexNormals();
-    return g;
-  }
-  const vaporShellMat = new THREE.ShaderMaterial({
-    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
-      uTime: { value: 0 }, uLevel: { value: 0 }, uCol: { value: new THREE.Color(1, 1, 1) }
-    }]),
-    vertexShader: LOG_V + `#include <fog_pars_vertex>
-      varying vec2 vUv; varying vec3 vN; varying vec3 vV;
-      void main() { vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = -mv.xyz;
-        gl_Position = projectionMatrix * mv;
-        #include <logdepthbuf_vertex>
-        #include <fog_vertex>
-      }`,
-    fragmentShader: LOG_F + `#include <fog_pars_fragment>
-      uniform float uTime; uniform float uLevel; uniform vec3 uCol;
-      varying vec2 vUv; varying vec3 vN; varying vec3 vV;
-      float vh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(vh(i), vh(i + vec2(1.0, 0.0)), f.x), mix(vh(i + vec2(0.0, 1.0)), vh(i + vec2(1.0, 1.0)), f.x), f.y); }
-      void main() {
-        #include <logdepthbuf_fragment>
-        float edge = smoothstep(0.0, 0.22, vUv.x) * (1.0 - smoothstep(0.75, 1.0, vUv.x))
-          * smoothstep(0.0, 0.14, vUv.y) * (1.0 - smoothstep(0.45, 1.0, vUv.y));
-        float chord = 1.0 - smoothstep(0.25 + uLevel * 0.72, 1.0, vUv.y);
-        vec2 uvF = vec2(vUv.x * 5.0, vUv.y * 4.5 - uTime * (2.6 + 1.8 * uLevel));
-        float turb = vn(uvF) * 0.6 + vn(uvF * 2.3 + 4.1) * 0.4;
-        float facing = pow(abs(dot(normalize(vN), normalize(vV))), 0.85);
-        float a = uLevel * edge * chord * (0.35 + 0.85 * turb) * (0.55 + 0.45 * facing) * 0.72;
-        if (a < 0.005) discard;
-        gl_FragColor = vec4(uCol * (0.9 + 0.18 * turb), clamp(a, 0.0, 0.78));
-        #include <fog_fragment>
-      }`,
-    transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: true
+  /* ---------------- attached dual-wing LEX condensation & vortex ribbons */
+  const lexVapor = createLexVapor(THREE, {
+    jet,
+    isF22,
+    aircraft: env.aircraft,
+    forceVapor: !!force.vapor,
   });
-  const vaporShellL = new THREE.Mesh(buildWingVaporGeo(-1), vaporShellMat);
-  const vaporShellR = new THREE.Mesh(buildWingVaporGeo(1), vaporShellMat);
-  vaporShellL.frustumCulled = vaporShellR.frustumCulled = false;
-  vaporShellL.renderOrder = vaporShellR.renderOrder = 4;
-  vaporShellL.visible = vaporShellR.visible = false;
-  jet.add(vaporShellL, vaporShellR);
-
-  const lexVortexGeo = new THREE.ConeGeometry(0.42, 7.5, 16, 8, true);
-  lexVortexGeo.rotateX(-Math.PI / 2); lexVortexGeo.translate(0, 0, 3.75);
-  const lexVortexMat = new THREE.ShaderMaterial({
-    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
-      uTime: { value: 0 }, uLevel: { value: 0 }, uCol: { value: new THREE.Color(1, 1, 1) }
-    }]),
-    vertexShader: LOG_V + `#include <fog_pars_vertex>
-      varying vec2 vUv; varying vec3 vN; varying vec3 vV;
-      void main() { vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = -mv.xyz;
-        gl_Position = projectionMatrix * mv;
-        #include <logdepthbuf_vertex>
-        #include <fog_vertex>
-      }`,
-    fragmentShader: LOG_F + `#include <fog_pars_fragment>
-      uniform float uTime; uniform float uLevel; uniform vec3 uCol;
-      varying vec2 vUv; varying vec3 vN; varying vec3 vV;
-      void main() {
-        #include <logdepthbuf_fragment>
-        float along = smoothstep(0.0, 0.18, vUv.y) * (1.0 - smoothstep(0.45, 1.0, vUv.y));
-        float spiral = 0.5 + 0.5 * sin(vUv.x * 18.849 + vUv.y * 22.0 - uTime * 18.0);
-        float limb = pow(abs(dot(normalize(vN), normalize(vV))), 1.2);
-        float a = uLevel * along * (0.25 + 0.75 * spiral) * limb * 0.48;
-        if (a < 0.005) discard;
-        gl_FragColor = vec4(uCol, clamp(a, 0.0, 0.65));
-        #include <fog_fragment>
-      }`,
-    transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: true
-  });
-  const lexVortexL = new THREE.Mesh(lexVortexGeo, lexVortexMat);
-  const lexVortexR = new THREE.Mesh(lexVortexGeo, lexVortexMat);
-  lexVortexL.position.set(-1.35, isF22 ? -0.78 : -0.1, isF22 ? -2.2 : -1.4);
-  lexVortexR.position.set(1.35, isF22 ? -0.78 : -0.1, isF22 ? -2.2 : -1.4);
-  lexVortexL.frustumCulled = lexVortexR.frustumCulled = false;
-  lexVortexL.renderOrder = lexVortexR.renderOrder = 4;
-  lexVortexL.visible = lexVortexR.visible = false;
-  jet.add(lexVortexL, lexVortexR);
+  const _vaporInput = {
+    gLoad: 1, alpha: 0, speed: 0, altM: 0, rollRate: 0, highG: false,
+    coverage: 0, rain: 0, inCloud: 0, cloudVortexT: 0, machVaporSurge: 0, visible: true,
+  };
 
   const brakeWakeGeo = new THREE.PlaneGeometry(2.4, 4.8, 1, 6);
   brakeWakeGeo.rotateX(-Math.PI / 2); brakeWakeGeo.translate(0, 0, 2.4);
@@ -2571,27 +2482,25 @@ export function createVFX(THREE, env) {
     else cloudVortexT = Math.max(0, cloudVortexT - dt * 0.45);
     prevCloud = inCloud;
 
-    // Wingtip condensation: brisk pulls / banks (> 2 G, |AoA| > 7.5 deg, |roll| > 1.2 rad/s)
-    // above 160 kt; +40 % in humid / overcast / rain air or inside cloud; dries out above 22,000 ft.
-    const kts = s.speed * 1.94384, altFt = s.position.y / FT;
+    // Wingtip + LEX condensation driven by lex_vapor.js (zero per-frame alloc).
     const aoaDeg = Math.abs(s.alpha || 0) * 57.2958;
-    const pull = Math.max(smooth(s.gLoad, 2.0, 5.5), smooth(aoaDeg, 7.5, 15), 0.6 * smooth(Math.abs(s.rollRate), 1.2, 2.6));
-    const humid = Math.max(smooth(coverage, 0.6, 1.0), Math.min(1, opts.rain || 0), inCloud > 0.25 ? 1 : 0);
-    const dry = 1 - smooth(altFt, 18000, 26000);
-    let vT = opts.visible ? Math.min(1, Math.max(pull * (0.72 + 0.28 * (s.highG ? 1 : 0)), cloudVortexT * 0.85)) * smooth(kts, 160, 200) * (1 + 0.4 * humid) * (0.25 + 0.75 * dry) : 0;
-    if (force.vapor && opts.visible) vT = 1;
-    if (aoaDeg > 35 && opts.visible) vT = 1;                 // post-stall: dense wingtip vapor
-    vT = Math.min(1, vT);
-    vaporTarget += (vT - vaporTarget) * Math.min(1, dt * (vT > vaporTarget ? 6.0 : 2.5));
-    // LEX / root sheet: > 4.8 G or AoA > 14 deg, thick air only (or transonic surge).
-    let lT = opts.visible ? Math.max(smooth(s.gLoad, 4.8, 7.5), smooth(aoaDeg, 14, 24)) * smooth(kts, 140, 190) * (1 + 0.4 * humid) * (1 - smooth(altFt, 14000, 20000)) : 0;
-    if (opts.visible) lT = Math.max(lT, machVaporSurge * 0.75);
-    // Dual LERX strake ribbons intensify above 5.5 G in thick air below 12,000 ft.
-    if (opts.visible) lT = Math.max(lT, smooth(s.gLoad, 5.5, 8.0) * (1 - smooth(altFt, 9000, 12000)) * smooth(kts, 140, 190));
-    if (force.vapor && opts.visible) lT = 1;
-    if (aoaDeg > 35 && opts.visible) lT = 1;                 // post-stall: dense LEX sheet
-    lT = Math.min(1, lT);
-    lexTarget += (lT - lexTarget) * Math.min(1, dt * (lT > lexTarget ? 6.0 : 2.5));
+    _vaporInput.gLoad = s.gLoad;
+    _vaporInput.alpha = s.alpha || 0;
+    _vaporInput.speed = s.speed;
+    _vaporInput.altM = s.position.y;
+    _vaporInput.rollRate = s.rollRate;
+    _vaporInput.highG = !!s.highG;
+    _vaporInput.coverage = coverage;
+    _vaporInput.rain = opts.rain || 0;
+    _vaporInput.inCloud = inCloud;
+    _vaporInput.cloudVortexT = cloudVortexT;
+    _vaporInput.machVaporSurge = machVaporSurge;
+    _vaporInput.visible = !!opts.visible;
+    const vs = lexVapor.update(_vaporInput, now, dt, vaporTint);
+    vaporTarget = vs.wingtip;
+    lexTarget = vs.lex;
+    vaporLevel = vs.shell;
+    const humid = vs.humid;
     _ribCol.copy(RIB_DAY).lerp(RIB_OVC, humid).multiply(vaporTint);
     for (const r of ribbons) r.mat.uniforms.uCol.value.copy(_ribCol);
     trailL.emit(_w.copy(tipL).applyQuaternion(q).add(s.position), vaporTarget, now);
@@ -2599,29 +2508,7 @@ export function createVFX(THREE, env) {
     lexL.emit(_w.copy(lexPL).applyQuaternion(q).add(s.position), lexTarget, now);
     lexR.emit(_w.copy(lexPR).applyQuaternion(q).add(s.position), lexTarget, now);
     for (const r of ribbons) r.update(camera.position, now);
-
-    // Over-wing condensation: conformal 3D wing/LERX vapor shells + spiral LEX vortex tubes.
-    const rhoRatio = Math.exp(-s.position.y / 8500);
-    const gTrig = Math.max(smooth(s.gLoad, 4.8, 8.0), smooth(aoaDeg, 14, 26)) + (s.highG && s.gLoad > 4.8 ? 0.25 : 0);
-    const baseVTarget = opts.visible
-      ? Math.min(1, gTrig) * (1 - smooth(altFt, 10000, 12000)) * (0.55 + 0.45 * rhoRatio) * smooth(s.speed, 110, 190) : 0;
-    const vTarget = force.vapor ? 1 : opts.visible ? Math.max(baseVTarget, machVaporSurge * 0.85) : 0;
-    vaporLevel += (vTarget - vaporLevel) * Math.min(1, dt * (vTarget > vaporLevel ? 6 : 2.2));
     vaporPoints.visible = false;
-    const showShell = vaporLevel >= 0.008 && opts.visible;
-    vaporShellL.visible = vaporShellR.visible = showShell;
-    if (showShell) {
-      vaporShellMat.uniforms.uTime.value = now;
-      vaporShellMat.uniforms.uLevel.value = vaporLevel;
-      vaporShellMat.uniforms.uCol.value.copy(vaporTint);
-    }
-    const showLex = lexTarget >= 0.01 && opts.visible;
-    lexVortexL.visible = lexVortexR.visible = showLex;
-    if (showLex) {
-      lexVortexMat.uniforms.uTime.value = now;
-      lexVortexMat.uniforms.uLevel.value = lexTarget;
-      lexVortexMat.uniforms.uCol.value.copy(vaporTint);
-    }
     const brakeK = opts.visible ? Math.max((s.ctl && s.ctl.airbrake > 0.15) ? s.ctl.airbrake : 0, smooth(aoaDeg, 32, 55)) : 0;
     brakeWakeMesh.visible = brakeK > 0.05;
     if (brakeWakeMesh.visible) {
@@ -2647,7 +2534,7 @@ export function createVFX(THREE, env) {
   return {
     attachPlume,
     setWingtips(l, r) { tipL.copy(l); tipR.copy(r); buildVapor(); },
-    clearTrails() { for (const r of ribbons) r.clear(); for (const r of contrails) r.clear(); contrailStats.active = contrailStats.live = 0; vaporTarget = lexTarget = 0; machPulseK = 0; machVaporSurge = 0; machConeInner.visible = machConeOuter.visible = machShockDisc.visible = false; if (machDistortMesh) machDistortMesh.visible = false; for (const q of sprayP) q.on = false; for (const q of jbP) q.on = false; jbMesh.visible = false; for (const q of wsP) q.on = false; wsMesh.visible = false; vaporLevel = 0; vaporPoints.visible = false; vaporShellL.visible = vaporShellR.visible = false; lexVortexL.visible = lexVortexR.visible = false; brakeWakeMesh.visible = false; catSteam.reset(); resetCasings(); resetRicochet(); rooster.reset(); wake.reset(); samFx.clear(); dmgTrails.resetAll(); aaTracer.reset(); flagBeam.hide(); },
+    clearTrails() { for (const r of ribbons) r.clear(); for (const r of contrails) r.clear(); contrailStats.active = contrailStats.live = 0; vaporTarget = lexTarget = 0; machPulseK = 0; machVaporSurge = 0; machConeInner.visible = machConeOuter.visible = machShockDisc.visible = false; if (machDistortMesh) machDistortMesh.visible = false; for (const q of sprayP) q.on = false; for (const q of jbP) q.on = false; jbMesh.visible = false; for (const q of wsP) q.on = false; wsMesh.visible = false; vaporLevel = 0; vaporPoints.visible = false; lexVapor.reset(); brakeWakeMesh.visible = false; catSteam.reset(); resetCasings(); resetRicochet(); rooster.reset(); wake.reset(); samFx.clear(); dmgTrails.resetAll(); aaTracer.reset(); flagBeam.hide(); },
     catSteam, ejectCasing, ricochet, aaTracer, spray: rooster, wake, samFx, dmgTrails, flagBeam, launchPuff,
     burnerFlash(k) { burnerFlashK = Math.max(burnerFlashK, k || 1); },
     updateContrails,
@@ -2664,6 +2551,7 @@ export function createVFX(THREE, env) {
       if (cloudVolTex) cloudVolTex.dispose();
       noiseTex.dispose();
       deckMat.dispose();
+      lexVapor.dispose();
     },
     get cloudSteps() { return deckMat.uniforms.uCloudSteps.value; },
     get carveActiveCount() { let n = 0; for (let i = 0; i < CARVE_N; i++) if (carveMeta[i].x > 0.01) n++; return n; },

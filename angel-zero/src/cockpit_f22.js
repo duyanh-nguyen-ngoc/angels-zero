@@ -21,7 +21,7 @@ import { createHeadLook } from './headlook.js?v=cec5bacd';
 import { disposeObject3D } from './mem.js?v=e8174d32';
 import { createCockpitOptics } from './cockpit_optics.js';
 
-const COCKPIT_GLB = 'assets/f22_cockpit.glb?v=ce8a0e8a';
+const COCKPIT_GLB = 'assets/f22_cockpit.glb?v=682a9ae2';
 
 /**
  * @param {any} THREE
@@ -59,7 +59,7 @@ export function createCockpitF22(THREE, env) {
   const matFloor = new THREE.MeshStandardMaterial({ color: 0x11151b, roughness: 0.92, metalness: 0.15, side: THREE.DoubleSide });
   const floorPan = add(new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.04, 1.57), matFloor));
   floorPan.name = 'Cockpit_Footwell_Floor';
-  floorPan.position.set(0, -0.62, -0.265);
+  floorPan.position.set(0, -0.86, -0.265);   // below the GLB's own footwell floor (y = -0.80)
   for (const sx of [-1, 1]) {
     const skirt = add(new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.36, 1.45), matFloor));
     skirt.name = sx < 0 ? 'Cockpit_Console_Skirt_L' : 'Cockpit_Console_Skirt_R';
@@ -67,7 +67,7 @@ export function createCockpitF22(THREE, env) {
   }
   const fwdBulk = add(new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.44, 0.04), matFloor));
   fwdBulk.name = 'Cockpit_Forward_Bulkhead';
-  fwdBulk.position.set(0, -0.40, -1.05);
+  fwdBulk.position.set(0, -0.425, -1.05);   // top edge stays hidden behind the sill noses
   const aftBulk = add(new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.52, 0.04), matFloor));
   aftBulk.name = 'Cockpit_Aft_Bulkhead';
   aftBulk.position.set(0, -0.36, 0.52);
@@ -307,10 +307,11 @@ export function createCockpitF22(THREE, env) {
       if (envTex) {
         m.envMap = envTex;
         if (/^ckp_(metal|lens)/.test(m.name)) m.envMapIntensity = 1.25;
-        else if (/^ckp_(sill|shroud|rail|tubwall|hudframe)/.test(m.name)) m.envMapIntensity = 0.75;
-        else if (/^ckp_(bezel|panel|osb|key|black)/.test(m.name)) m.envMapIntensity = 0.65;
+        else if (/^ckp_(sill|rail|hudframe)/.test(m.name)) m.envMapIntensity = 0.55;
+        else if (/^ckp_(shroud|tubwall)/.test(m.name)) m.envMapIntensity = 0.28;
+        else if (/^ckp_(bezel|panel|osb|key|black)/.test(m.name)) m.envMapIntensity = 0.32;
         else if (/^ckp_(seat|floor)/.test(m.name)) m.envMapIntensity = 0.30;
-        else m.envMapIntensity = 0.55;
+        else m.envMapIntensity = 0.35;
       }
       if (/^ckp_shroud/.test(m.name)) matShroud = m;
       if (/^ckp_(shroud|panel|bezel|tubwall|console|stick|throttle)/.test(m.name)) {
@@ -323,6 +324,11 @@ export function createCockpitF22(THREE, env) {
       }
       if (m.name === 'ckp_green_emit') {
         m.emissive.setHex(0x22c55e);
+        m.emissiveIntensity = nvgMode ? 1.15 : 0.35;
+        emitMats.push(m);
+      }
+      // Baked backlit legends (mid-poly GLB): same day / NVG levels as the old emissive material.
+      if (m.emissiveMap && !/^ckp_(shroud|gearknob)/.test(m.name)) {
         m.emissiveIntensity = nvgMode ? 1.15 : 0.35;
         emitMats.push(m);
       }
@@ -352,6 +358,10 @@ export function createCockpitF22(THREE, env) {
      4. LIVE DISPLAY PAINTING (6 FULL-COLOR SCREENS)
      ================================================================= */
   const gaugeStats = { dials: 0, mfd: { page: 0, uploads: 0 } };
+  const _PITCH_TICKS = [-20, -10, 10, 20];
+  const _TSD_RINGS = [36, 72, 108];
+  const _RADAR_RINGS_L = [52, 104, 156];
+  const _RADAR_RINGS_R = [46, 92, 134];
   let nvgMode = false;
 
   // Glareshield annunciator pill: crisp beveled status chip on obsidian glass.
@@ -418,16 +428,27 @@ export function createCockpitF22(THREE, env) {
     ctx.beginPath(); ctx.rect(8, 44, W - 16, H - 84); ctx.clip();
     ctx.translate(cx, cy); ctx.rotate(-S.bank);
     const py = clamp(S.pitch / (45 * D2R), -1.2, 1.2) * 62;
-    ctx.fillStyle = '#0284c7'; ctx.fillRect(-240, -240 + py, 480, 240);
-    ctx.fillStyle = '#c26a28'; ctx.fillRect(-240, py, 480, 240);
-    ctx.strokeStyle = '#e2f1ff'; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(-220, py); ctx.lineTo(220, py); ctx.stroke();
-    ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 1.5;
-    for (const deg of [-20, -10, 10, 20]) {
+    // Dark-field pitch ladder (no solid cartoon sky/ground blocks)
+    ctx.fillStyle = '#04121d'; ctx.fillRect(-240, -240 + py, 480, 240);
+    ctx.fillStyle = '#060c0a'; ctx.fillRect(-240, py, 480, 240);
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(-110, py); ctx.lineTo(110, py); ctx.stroke();
+    ctx.lineWidth = 1.4;
+    for (let i = 0; i < _PITCH_TICKS.length; i++) {
+      const deg = _PITCH_TICKS[i];
       const yy = py - (deg / 45) * 62;
-      ctx.beginPath(); ctx.moveTo(-36, yy); ctx.lineTo(36, yy); ctx.stroke();
+      ctx.strokeStyle = deg > 0 ? '#67e8f9' : '#22c55e';
+      if (deg < 0) ctx.setLineDash([6, 4]); else ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(-36, yy); ctx.lineTo(-10, yy);
+      ctx.moveTo(10, yy); ctx.lineTo(36, yy);
+      ctx.stroke();
     }
+    ctx.setLineDash([]);
     ctx.restore();
+    // Subtle cyan bank arc around top of ladder
+    ctx.strokeStyle = 'rgba(56,189,248,0.45)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(cx, cy, 74, Math.PI * 1.25, Math.PI * 1.75); ctx.stroke();
     // Fixed aircraft datum
     ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(cx - 26, cy); ctx.lineTo(cx - 8, cy); ctx.lineTo(cx, cy + 8);
@@ -477,23 +498,46 @@ export function createCockpitF22(THREE, env) {
     ctx.strokeStyle = 'rgba(103,232,249,0.55)'; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.moveTo(256, 42); ctx.lineTo(256, 470); ctx.stroke();
 
-    // --- Left half: blue/orange ADI + digital block ---
-    const lx = 130, ly = 258, lw = 228, lh = 400;
+    // --- Left half: dark-field radar range rings + tactical symbology ---
+    const lx = 130, ly = 266, lw = 228, lh = 400;
     ctx.save();
     ctx.beginPath(); ctx.rect(16, 48, lw, lh); ctx.clip();
+    ctx.fillStyle = '#020b16'; ctx.fillRect(16, 48, lw, lh);
+    for (let i = 0; i < _TSD_RINGS.length; i++) {
+      const r = _TSD_RINGS[i];
+      ctx.strokeStyle = i === 1 ? '#0ea5e9' : '#1e3a8a';
+      ctx.lineWidth = i === 1 ? 1.5 : 1.1;
+      ctx.beginPath(); ctx.arc(lx, ly, r, 0, Math.PI * 2); ctx.stroke();
+    }
+    // Crosshair & scan sector cone
+    ctx.strokeStyle = 'rgba(56,189,248,0.28)'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(lx - 110, ly); ctx.lineTo(lx + 110, ly);
+    ctx.moveTo(lx, ly - 112); ctx.lineTo(lx, ly + 112);
+    ctx.stroke();
+    const sweepAng = -Math.PI / 2 + Math.sin(now * 1.9) * 0.72;
+    ctx.strokeStyle = 'rgba(103,232,249,0.55)'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx + Math.cos(sweepAng) * 108, ly + Math.sin(sweepAng) * 108); ctx.stroke();
+    // Minimal dark-field horizon & pitch ticks (no solid fills)
     ctx.translate(lx, ly); ctx.rotate(-S.bank);
-    const py = clamp(S.pitch / D2R, -45, 45) * 2.2;
-    ctx.fillStyle = '#0284c7'; ctx.fillRect(-260, -260 + py, 520, 260);
-    ctx.fillStyle = '#c26a28'; ctx.fillRect(-260, py, 520, 260);
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(-240, py); ctx.lineTo(240, py); ctx.stroke();
-    ctx.lineWidth = 1.4; ctx.strokeStyle = '#bae6fd';
-    for (let d = -20; d <= 20; d += 10) {
-      if (!d) continue;
-      const yy = py - d * 2.2;
-      ctx.beginPath(); ctx.moveTo(d < 0 ? -44 : -30, yy); ctx.lineTo(d < 0 ? 44 : 30, yy); ctx.stroke();
+    const py = clamp(S.pitch / D2R, -45, 45) * 1.8;
+    ctx.strokeStyle = 'rgba(103,232,249,0.75)'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(-78, py); ctx.lineTo(-18, py); ctx.moveTo(18, py); ctx.lineTo(78, py); ctx.stroke();
+    ctx.lineWidth = 1.1;
+    for (let i = 0; i < _PITCH_TICKS.length; i++) {
+      const d = _PITCH_TICKS[i];
+      const yy = py - d * 1.8;
+      ctx.strokeStyle = d > 0 ? 'rgba(103,232,249,0.55)' : 'rgba(74,222,128,0.45)';
+      ctx.beginPath();
+      ctx.moveTo(d < 0 ? -36 : -26, yy); ctx.lineTo(d < 0 ? -10 : -8, yy);
+      ctx.moveTo(d < 0 ? 10 : 8, yy); ctx.lineTo(d < 0 ? 36 : 26, yy);
+      ctx.stroke();
     }
     ctx.restore();
+    // Range ring labels
+    ctx.font = `11px ${FONT}`; ctx.fillStyle = '#38bdf8'; ctx.textBaseline = 'top';
+    ctx.fillText('40NM', lx + 4, ly - 106);
+    ctx.fillText('20NM', lx + 4, ly - 70);
     // Flight-path datum + fixed aircraft symbol
     const fpX = lx + clamp((S.beta || 0) / D2R, -8, 8) * 2, fpY = ly - clamp((S.alpha || 0) / D2R, -8, 12) * 2;
     ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 2;
@@ -580,13 +624,19 @@ export function createCockpitF22(THREE, env) {
     ctx.fillStyle = '#030a12'; ctx.fillRect(0, 0, W, H);
     ctx.strokeStyle = '#155e8a'; ctx.lineWidth = 2; ctx.strokeRect(4, 4, W - 8, H - 8);
     if (mfdPage === 1) {
-      for (const r of [52, 104, 156]) {
-        ctx.strokeStyle = r === 104 ? '#38bdf8' : '#1e40af';
-        ctx.lineWidth = 2;
+      for (let i = 0; i < _RADAR_RINGS_L.length; i++) {
+        const r = _RADAR_RINGS_L[i];
+        ctx.strokeStyle = r === 104 ? '#38bdf8' : '#1e3a8a';
+        ctx.lineWidth = r === 104 ? 2 : 1.4;
         ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
       }
+      ctx.strokeStyle = 'rgba(56,189,248,0.24)'; ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(cx - 160, cy); ctx.lineTo(cx + 160, cy);
+      ctx.moveTo(cx, cy - 160); ctx.lineTo(cx, cy + 160);
+      ctx.stroke();
       const ang = -Math.PI / 2 + Math.sin(now * 2.2) * 0.85;
-      ctx.strokeStyle = 'rgba(74, 222, 128, 0.55)'; ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(103, 232, 249, 0.72)'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(ang) * 156, cy + Math.sin(ang) * 156); ctx.stroke();
       ctx.font = `bold 18px ${FONT}`; ctx.fillStyle = '#7dd3fc'; ctx.textBaseline = 'top';
       ctx.fillText('APG-77 AESA', 14, 14);
@@ -645,11 +695,17 @@ export function createCockpitF22(THREE, env) {
     const ctx = smfdR.ctx, W = 384, H = 384, cx = W / 2, cy = H * 0.62;
     ctx.fillStyle = '#020810'; ctx.fillRect(0, 0, W, H);
     ctx.strokeStyle = '#1e3a8a'; ctx.lineWidth = 2; ctx.strokeRect(4, 4, W - 8, H - 8);
-    for (const r of [46, 92, 134]) {
-      ctx.strokeStyle = r === 92 ? '#38bdf8' : '#1e40af';
-      ctx.lineWidth = 2;
+    for (let i = 0; i < _RADAR_RINGS_R.length; i++) {
+      const r = _RADAR_RINGS_R[i];
+      ctx.strokeStyle = r === 92 ? '#38bdf8' : '#1e3a8a';
+      ctx.lineWidth = r === 92 ? 2 : 1.4;
       ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
     }
+    ctx.strokeStyle = 'rgba(56,189,248,0.22)'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(cx - 134, cy); ctx.lineTo(cx + 134, cy);
+    ctx.moveTo(cx, cy - 134); ctx.lineTo(cx, cy + 134);
+    ctx.stroke();
     ctx.fillStyle = '#4ade80'; ctx.beginPath(); ctx.arc(cx, cy, 4, 0, Math.PI * 2); ctx.fill();
     for (const r of (C.rwr || [])) {
       const dist = r.kind === 'msl' ? 42 : r.kind === 'lock' ? 78 : 112;
@@ -671,51 +727,95 @@ export function createCockpitF22(THREE, env) {
 
   function paintBottomStores(now) {
     const ctx = smfdC.ctx, W = 384, H = 384, cx = W / 2;
-    ctx.fillStyle = '#030a12'; ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = '#155e8a'; ctx.lineWidth = 2; ctx.strokeRect(4, 4, W - 8, H - 8);
-    // Upper 70%: angled pitch/roll wireframe attitude indicator over a bezel.
-    const ay = 150;
-    ctx.save();
-    ctx.beginPath(); ctx.rect(14, 36, W - 28, H * 0.70 - 28); ctx.clip();
-    ctx.translate(cx, ay); ctx.rotate(-S.bank);
-    const py = clamp(S.pitch / D2R, -45, 45) * 1.8;
-    ctx.fillStyle = 'rgba(2,132,199,0.55)'; ctx.fillRect(-260, -200 + py, 520, 200);
-    ctx.fillStyle = 'rgba(194,106,40,0.55)'; ctx.fillRect(-260, py, 520, 200);
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(-240, py); ctx.lineTo(240, py); ctx.stroke();
-    ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 1.2;
-    for (const d of [-20, -10, 10, 20]) {
-      const yy = py - d * 1.8;
-      ctx.beginPath(); ctx.moveTo(-40, yy); ctx.lineTo(40, yy); ctx.stroke();
-    }
-    ctx.restore();
-    // Fixed swept-wing datum + bank arc scale
-    ctx.strokeStyle = '#67e8f9'; ctx.lineWidth = 2.2;
+    ctx.fillStyle = '#020b07'; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#14532d'; ctx.lineWidth = 2; ctx.strokeRect(4, 4, W - 8, H - 8);
+    // Header & bay door status
+    const bayOpen = (C.bayOpen || 0) > 0.1;
+    const freeFlight = !!(C.mcfg && C.mcfg.freeFlight);
+    ctx.font = `bold 16px ${FONT}`; ctx.textBaseline = 'top';
+    ctx.fillStyle = '#4ade80'; ctx.textAlign = 'left';
+    ctx.fillText('SMS // WEAPONS BAY', 16, 14);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = bayOpen ? '#fbbf24' : '#22c55e';
+    ctx.fillText(bayOpen ? 'DOORS OPEN' : 'DOORS CLSD', W - 16, 14);
+
+    // Dark-green internal weapons-bay schematic
+    // Outer stealth fuselage frame
+    ctx.strokeStyle = 'rgba(34,197,94,0.45)'; ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.moveTo(cx - 74, ay + 10); ctx.lineTo(cx - 22, ay + 2); ctx.lineTo(cx - 8, ay + 8);
-    ctx.lineTo(cx, ay + 15); ctx.lineTo(cx + 8, ay + 8); ctx.lineTo(cx + 22, ay + 2); ctx.lineTo(cx + 74, ay + 10);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(103,232,249,0.65)'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.arc(cx, ay, 104, Math.PI * 1.25, Math.PI * 1.75); ctx.stroke();
-    for (const aDeg of [-45, -30, -15, 0, 15, 30, 45]) {
-      const a = (-90 + aDeg) * D2R, r1 = 96, r2 = aDeg % 30 === 0 ? 112 : 105;
-      ctx.beginPath();
-      ctx.moveTo(cx + Math.cos(a) * r1, ay + Math.sin(a) * r1);
-      ctx.lineTo(cx + Math.cos(a) * r2, ay + Math.sin(a) * r2);
-      ctx.stroke();
+    ctx.moveTo(cx, 54);
+    ctx.lineTo(cx + 126, 146); ctx.lineTo(cx + 144, 248);
+    ctx.lineTo(cx + 98, 294); ctx.lineTo(cx - 98, 294);
+    ctx.lineTo(cx - 144, 248); ctx.lineTo(cx - 126, 146);
+    ctx.closePath(); ctx.stroke();
+
+    // Main center bay (split port/starboard doors)
+    const mslCount = freeFlight ? 0 : (C.missiles || 0);
+    const spwCount = freeFlight ? 0 : (C.weapon === 'AAM4' ? (C.aam4 || 0) : C.weapon === 'QAAM' ? (C.qaam || 0) : (C.bombs || 0));
+    const gunCount = freeFlight ? 0 : (C.ammo || 0);
+
+    const drawBay = (x, y, w, h, label, active) => {
+      ctx.fillStyle = bayOpen ? 'rgba(20,83,45,0.42)' : 'rgba(6,28,18,0.85)';
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = active ? '#4ade80' : '#166534';
+      ctx.lineWidth = active ? 1.8 : 1.2;
+      ctx.strokeRect(x, y, w, h);
+      ctx.font = `11px ${FONT}`; ctx.fillStyle = '#86efac'; ctx.textAlign = 'center';
+      ctx.fillText(label, x + w / 2, y + h + 5);
+    };
+
+    // Side bays (AIM-9 / QAAM)
+    drawBay(cx - 122, 134, 34, 110, 'L-SIDE', spwCount > 0 && C.weapon === 'QAAM');
+    drawBay(cx + 88, 134, 34, 110, 'R-SIDE', spwCount > 1 && C.weapon === 'QAAM');
+    // Main bays (6x AIM-120 / SPW)
+    drawBay(cx - 72, 108, 66, 152, 'MAIN L', mslCount > 0);
+    drawBay(cx + 6, 108, 66, 152, 'MAIN R', mslCount > 1 || spwCount > 0);
+
+    // Individual missile rail bars inside Main L & Main R
+    for (let i = 0; i < 6; i++) {
+      const side = i < 3 ? -1 : 1;
+      const idx = i % 3;
+      const rx = side < 0 ? cx - 60 + idx * 18 : cx + 18 + idx * 18;
+      const ry = 122;
+      const loaded = i < Math.min(6, mslCount);
+      ctx.fillStyle = loaded ? '#4ade80' : '#0b2919';
+      ctx.strokeStyle = loaded ? '#86efac' : '#14532d';
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(rx, ry, 10, 120);
+      ctx.strokeRect(rx, ry, 10, 120);
     }
-    ctx.font = `bold 14px ${FONT}`; ctx.fillStyle = '#7dd3fc'; ctx.textBaseline = 'top'; ctx.textAlign = 'center';
-    ctx.fillText(`BANK ${Math.round(S.bank / D2R)}`, cx, 44);
-    ctx.fillText(`PITCH ${Math.round(S.pitch / D2R)}`, cx, 64);
+    // Side bay short-range rail bars
+    for (let s = 0; s < 2; s++) {
+      const sx = s === 0 ? cx - 110 : cx + 100;
+      const loaded = spwCount > s;
+      ctx.fillStyle = loaded ? '#22c55e' : '#0b2919';
+      ctx.strokeStyle = loaded ? '#86efac' : '#14532d';
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(sx, 146, 10, 84);
+      ctx.strokeRect(sx, 146, 10, 84);
+    }
+
+    // M61A2 Vulcan ammo bar across top of fuselage schematic
+    const gunK = clamp(gunCount / 480, 0, 1);
+    ctx.strokeStyle = '#166534'; ctx.strokeRect(cx - 56, 74, 112, 12);
+    ctx.fillStyle = gunK > 0.2 ? '#4ade80' : '#fbbf24';
+    ctx.fillRect(cx - 54, 76, 108 * gunK, 8);
+    ctx.font = `11px ${FONT}`; ctx.fillStyle = '#86efac'; ctx.textAlign = 'center';
+    ctx.fillText('M61A2 20MM', cx, 90);
+
+    // Subtle dark-green telemetry row (replaces solid orange/blue attitude block)
+    ctx.font = `bold 13px ${FONT}`; ctx.fillStyle = '#22c55e';
+    ctx.fillText(`BANK ${Math.round(S.bank / D2R)}  PITCH ${Math.round(S.pitch / D2R)}  SEL ${C.weapon || 'MSL'}`, cx, 298);
+
     // Bottom edge: compact stores readout.
-    ctx.strokeStyle = 'rgba(103,232,249,0.45)'; ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(74,222,128,0.40)'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(14, H - 58); ctx.lineTo(W - 14, H - 58); ctx.stroke();
     ctx.font = `bold 19px ${FONT}`;
-    if (C.mcfg && C.mcfg.freeFlight) {
+    if (freeFlight) {
       ctx.fillStyle = '#5eead4'; ctx.fillText('UNARMED', cx, H - 46);
     } else {
       ctx.fillStyle = '#4ade80';
-      ctx.fillText(`GUN ${C.ammo || 0}  MSL ${C.missiles || 0}  SPW ${C.weapon === 'AAM4' ? (C.aam4 || 0) : C.weapon === 'QAAM' ? (C.qaam || 0) : (C.bombs || 0)}`, cx, H - 46);
+      ctx.fillText(`GUN ${gunCount}  MSL ${mslCount}  SPW ${spwCount}`, cx, H - 46);
     }
     ctx.textAlign = 'left'; ctx.textBaseline = 'top';
     paintScreenGlitch(ctx, W, H, C.mfdGlitch || 0, now);

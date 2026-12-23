@@ -10,13 +10,10 @@
 
 // @ts-ignore - three/addons resolved by the importmap at runtime
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { sweptClosestSq, createInputBuffer } from './missile_guidance.js';
-import { createDroneSwarm } from './drones.js';
-import { createAceBFM } from './ace_bfm.js';
-import { DIFFICULTY_PRESETS } from './difficulty.js';
-import { SPW } from './loadout.js';
-import { missionConfig } from './missions.js';
-import { createCombatNaval } from './combat_naval.js';
+import { sweptClosestSq, createInputBuffer } from './missile_guidance.js'; import { resolveLaunchProfile, applySeparationKick, ignitionPlumeScale } from './missile_launch.js';
+import { createDroneSwarm } from './drones.js'; import { createAceBFM } from './ace_bfm.js';
+import { DIFFICULTY_PRESETS } from './difficulty.js'; import { SPW } from './loadout.js';
+import { missionConfig } from './missions.js'; import { createCombatNaval } from './combat_naval.js';
 import { disposeObject3D } from './mem.js';
 import { createCountermeasures } from './combat_countermeasures.js';
 import { createScoring } from './combat_scoring.js';
@@ -428,27 +425,24 @@ const droneStats = droneSwarm.stats;
     m.mesh.position.copy(fromPos); m.mesh.quaternion.copy(fromQuat); m.mesh.visible = true; m.plume.visible = false;
     if (m.visual) { m.mesh.remove(m.visual); m.visual = null; }
     for (const p of m.parts) p.visible = !visual;
-    m.plume.position.z = 0; m.motorDelay = isSam ? 0.04 : 0.18;
+    m.plume.position.z = 0; m.plume.scale.setScalar(1);
     if (visual) {
-      const v = cloneStore(visual.node);
-      v.position.set(0, 0, 0);
+      const v = cloneStore(visual.node); v.position.set(0, 0, 0);
       v.quaternion.copy(fromQuat).invert().multiply(visual.node.getWorldQuaternion(_msQ));
-      m.mesh.add(v); m.visual = v;
-      m.plume.position.z = visual.halfLen - 1.45;           // flame at the real missile's tail
-      m.motorDelay = 0.06;                                     // 0.06 s rail drop, then ignition
+      m.mesh.add(v); m.visual = v; m.plume.position.z = visual.halfLen - 1.45;
     }
-    const down = _msDown.set(0, -1, 0).applyQuaternion(fromQuat);
-    m.vel.copy(fromVel);
-    if (!isSam) m.vel.addScaledVector(down, visual ? 4 : 9);
+    const _lp = resolveLaunchProfile({ isSam, isAam: m.guidance === 'RADAR' && !isSam, hasVisualStore: !!visual, isF22: !!env.isF22 || env.aircraft === 'F22A' });
+    m.motorDelay = _lp.motorDelay; m.homingDelay = Math.max(m.homingDelay || 0, _lp.homingDelay); m.flashS = _lp.flashS; m.flashPeak = _lp.flashPeak;
+    applySeparationKick(m.vel, fromVel, fromQuat, _lp, _msDown, _msAx);
     m.jit.set(0, 0, 0);
-    if (m.q.err) {                                     // soft lock: seeker not settled, launch with a heading error
+    if (m.q.err) {
       const ax = _msAx.set(rand() - 0.5, rand() - 0.5, rand() - 0.5).cross(m.vel).normalize();
       if (ax.lengthSq() > 0.5) m.vel.applyAxisAngle(ax, m.q.err * (0.7 + 0.5 * rand()));
     }
     if (target) m.losPrev.copy(target.pos).sub(fromPos).normalize();
-    if (!enemy) C.lastPlayerMsl = m;                    // missile cam tracks the most recent player shot
+    if (!enemy) C.lastPlayerMsl = m;
     if (hostileAtPlayer && !isSam) director.noteLaunch();
-    if (env.onSfx) env.onSfx('launch', fromPos, 1);
+    if (env.onSfx) env.onSfx('launch', fromPos, isSam ? 1 : 0.35);
     // Player launches only (wingman / base-defence shots are also !enemy but use their own
     // quaternion): cockpit glare, motor puff and the reactive-radio FOX callout counter.
     if (!enemy && fromQuat === S.quaternion) { C.playerLaunches = (C.playerLaunches || 0) + 1; if (env.onPlayerLaunch) env.onPlayerLaunch(fromPos, fromQuat, fromVel); }
@@ -3409,11 +3403,17 @@ const _bfmOut = aceBFM.bfmOut, _bfmLos = aceBFM.los, _bfmUp = aceBFM.up, _bfmMat
           }
         }
       }
-      if (!m.motor && m.age > (m.motorDelay || 0.18)) { m.motor = true; m.plume.visible = true; }
+      if (!m.motor && m.age >= (m.motorDelay || 0.18)) {
+        m.motor = true; m.plume.visible = true;
+        if (env.onSfx && !m.sam) env.onSfx('launch', pos, 1);
+        _mTail.copy(pos).addScaledVector(_mFwd.copy(m.vel).normalize(), 1.8);
+        for (let k = 0; k < 3; k++) smoke.spawn(spo(_mTail.x, _mTail.y, _mTail.z, (rand() - 0.5) * 6, (rand() - 0.5) * 6, (rand() - 0.5) * 6, 4.6 + rand() * 2, 7.2, 22 + rand() * 8, 0.96, 0.95, 0.92, 0.88, 1.1, 0.7));
+      }
       const speed = m.vel.length();
       if (m.motor) {
         if (m.homingDelay > 0) m.homingDelay = Math.max(0, m.homingDelay - dt);
         const burning = m.age < 3.2;
+        if (burning) m.plume.scale.setScalar(ignitionPlumeScale(m.age, m.motorDelay || 0.18, m.flashS || 0.14, m.flashPeak || 1.9));
         const fwd = _mFwd.copy(m.vel).normalize();
         m.vel.addScaledVector(fwd, (burning ? 320 : -40) * dt);
         if (m.vel.length() > 940) m.vel.setLength(940);
