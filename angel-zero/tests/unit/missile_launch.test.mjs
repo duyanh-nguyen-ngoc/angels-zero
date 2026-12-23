@@ -6,6 +6,8 @@ import {
   applySeparationKick,
   ignitionPlumeScale,
   measureDropClearance,
+  F22_BAY_OFFSETS,
+  baySpawnOffset,
 } from '../../src/missile_launch.js';
 
 function makeVec(x = 0, y = 0, z = 0) {
@@ -85,4 +87,26 @@ test('ignitionPlumeScale stays 0 before delay, peaks at ignition, and settles to
   assert.ok(mid > 1.0 && mid < p.flashPeak);
   assert.equal(ignitionPlumeScale(p.motorDelay + p.flashS, p.motorDelay, p.flashS, p.flashPeak), 1.0);
   assert.equal(ignitionPlumeScale(p.motorDelay + 1.0, p.motorDelay, p.flashS, p.flashPeak), 1.0);
+});
+
+test('baySpawnOffset returns F-22A internal bay points and falls back to RAILS for F-15C', () => {
+  const out = makeVec();
+  const rails = [makeVec(-2.7, -0.95, 0.9), makeVec(2.7, -0.95, 0.9)];
+
+  // F-22A main ventral bay (AMRAAM)
+  const rMain = baySpawnOffset(out, true, 'main', 0, rails);
+  assert.equal(rMain, out);
+  assert.ok(Math.abs(out.x) < 1.7 && out.y < -1.5 && out.z < -1.8);
+  assert.equal(out.x, F22_BAY_OFFSETS.main[0][0]);
+
+  // F-22A side cheek bay (AIM-9)
+  baySpawnOffset(out, true, 'side', 1, rails);
+  assert.ok(Math.abs(out.x) < 1.7 && out.y < -1.5 && out.z < -1.8);
+  assert.equal(out.x, F22_BAY_OFFSETS.side[1][0]);
+
+  // F-15C fallback to wing rails
+  baySpawnOffset(out, false, 'side', 1, rails);
+  assert.equal(out.x, 2.7);
+  assert.equal(out.y, -0.95);
+  assert.equal(out.z, 0.9);
 });

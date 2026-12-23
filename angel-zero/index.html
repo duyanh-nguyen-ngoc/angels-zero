@@ -43,7 +43,7 @@
 <link rel="modulepreload" href="./src/flight.js?v=c2405669" />
 <link rel="modulepreload" href="./src/freeflight.js?v=15122841" />
 <link rel="modulepreload" href="./src/freelook.js?v=da67982c" />
-<link rel="modulepreload" href="./src/gear.js?v=5385f168" />
+<link rel="modulepreload" href="./src/gear.js?v=e8e2b21f" />
 <link rel="modulepreload" href="./src/geography.js?v=ccb72a91" />
 <link rel="modulepreload" href="./src/gforce.js?v=bba32d55" />
 <link rel="modulepreload" href="./src/gforceShader.js?v=6ff56f10" />
@@ -60,7 +60,7 @@
 <link rel="modulepreload" href="./src/maps.js?v=50bd2671" />
 <link rel="modulepreload" href="./src/mem.js?v=e8174d32" />
 <link rel="modulepreload" href="./src/missile_guidance.js?v=611ef951" />
-<link rel="modulepreload" href="./src/missile_launch.js?v=aa2320ea" />
+<link rel="modulepreload" href="./src/missile_launch.js?v=ab3ff901" />
 <link rel="modulepreload" href="./src/missions.js?v=918e9479" />
 <link rel="modulepreload" href="./src/noise.js?v=76ecbbfc" />
 <link rel="modulepreload" href="./src/nvg.js?v=8256d998" />
@@ -74,7 +74,7 @@
 <link rel="modulepreload" href="./src/replay_share.js?v=afe76c26" />
 <link rel="modulepreload" href="./src/state.js?v=9c4db3a9" />
 <link rel="modulepreload" href="./src/stormfx.js?v=db3c8e4b" />
-<link rel="modulepreload" href="./src/surfaces.js?v=c2e0a01b" />
+<link rel="modulepreload" href="./src/surfaces.js?v=b90f77e6" />
 <link rel="modulepreload" href="./src/telemetry.js?v=b83e25e6" />
 <link rel="modulepreload" href="./src/terrainpack.js?v=638f7eb7" />
 <link rel="modulepreload" href="./src/theatres/archipelago.js?v=00dd164b" />
@@ -84,7 +84,7 @@
 <link rel="modulepreload" href="./src/ui_debrief_replay.js?v=36e03737" />
 <link rel="modulepreload" href="./src/ui_radio.js?v=daaa2693" />
 <link rel="modulepreload" href="./src/ui_social.js?v=8c067480" />
-<link rel="modulepreload" href="./src/version.js?v=4b4fe76f" />
+<link rel="modulepreload" href="./src/version.js?v=e66a9c11" />
 <link rel="modulepreload" href="./src/vfx.js?v=46dc2553" />
 <link rel="modulepreload" href="./src/weather.js?v=069ec5a8" />
 <link rel="modulepreload" href="./src/wetdeck.js?v=c2618b70" />
@@ -101,7 +101,7 @@
   }
   if (ac && ac !== 'F15C' && ac !== 'F22A') ac = 'F22A';       // saved-but-removed airframe: land on the Raptor
   else if (ac !== 'F15C' && ac !== 'F22A') ac = 'F15C';        // nothing saved: default Eagle
-  var glbUrl = ac === 'F15C' ? 'assets/angels_zero_jet.glb?v=7be10d8e' : 'assets/angels_zero_f22.glb?v=fa7c479b';
+  var glbUrl = ac === 'F15C' ? 'assets/angels_zero_jet.glb?v=7be10d8e' : 'assets/angels_zero_f22.glb?v=b5e50b55';
   var boot = window.__azBoot = { ac: ac, glbUrl: glbUrl, loaded: 0, total: 0, onProgress: null, airframe: null, terrain: null };
   boot.airframe = fetch(glbUrl).then(function (r) {
     if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -500,21 +500,21 @@ import { createAmbient } from './src/ambient.js?v=f4c6f065'; import { createStor
 import { createWetDeck } from './src/wetdeck.js?v=c2618b70';
 import { createBlastFX } from './src/blastfx.js?v=f7e88022';
 import { createHUD } from './src/hud.js?v=2f10212d';
-import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=99456037';
+import { createCombat, carrierReady, CAT_VEND, CAT_T, CAT_ACC, CAT_LEN, CAT_ARM_T, CAT_ROT_DEG, CAT_BOW, CAT_WAIST, WING_CAT_DT } from './src/combat.js?v=372010d5';
 import { shaped } from './src/input_math.js'; import { createGameState } from './src/state.js?v=9c4db3a9';
 import { createEjection } from './src/eject.js?v=f2d380d3'; import { createAudio } from './src/audio.js?v=2fbb735f';
 import { createYouTubeMusic } from './src/ytmusic.js?v=6f3ec414';
 import { createRadio } from './src/radio.js?v=87a947fc';
 import { createProfile, createCampaign, LIVERIES, liveryById, BW_KEY } from './src/profile.js?v=1bc0a230';
 import { createLivery } from './src/livery.js?v=6e706f85'; import { applyF22RamFinish } from './src/f22_ram_material.js?v=11fdbd55'; import { createChaseCam } from './src/chase_cam.js?v=6862fc94';
-import { createGear, GEAR_H, GEAR_PTS, GEAR_UNITS, setGearPoints } from './src/gear.js?v=5385f168';
+import { createGear, GEAR_H, GEAR_HEIGHT, GEAR_PTS, GEAR_UNITS, isStowedPart, setGearPoints } from './src/gear.js?v=e8e2b21f';
 import { createAtmosphere, PRESETS } from './src/atmosphere.js?v=31623852';
 import { createCanopyFX } from './src/canopy.js?v=de16f9c9';
 import { createNVG } from './src/nvg.js?v=8256d998';
 import { createWorld, WORLD, CORE } from './src/world.js?v=a6d305fa';
 import { mulberry32, createNoise2D, fbm } from './src/noise.js?v=76ecbbfc';
 import { loadTerrainPack, loadTerrainMeta } from './src/terrainpack.js?v=638f7eb7';
-import { createSurfaces } from './src/surfaces.js?v=c2e0a01b';
+import { createSurfaces } from './src/surfaces.js?v=b90f77e6';
 import { createWeather, WEATHER, WEATHER_ORDER } from './src/weather.js?v=069ec5a8';
 import { createFreeLook } from './src/freelook.js?v=da67982c';
 import { createCanopyGlass } from './src/canopyglass.js?v=e73b0b8a';
@@ -525,7 +525,7 @@ import { createDebriefReplay } from './src/ui_debrief_replay.js';
 import { createRadioUI } from './src/ui_radio.js';
 import { DIFFICULTY_PRESETS, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from './src/difficulty.js?v=fbfad3d4';
 import { SPW, SQUADRON, MODES, ROLES, ROLE_LABELS, LOADOUTS, LOADOUT_ORDER, loadLoadout, saveLoadout, loadSPW, saveSPW, loadLivery, saveLivery, loadMode, saveMode, loadRoles, saveRoles } from './src/loadout.js?v=aed9a954';
-import { BUILD_VERSION } from './src/version.js?v=4b4fe76f';
+import { BUILD_VERSION } from './src/version.js?v=e66a9c11';
 import { RADIO_LINES, RADIO_BY_EVENT, RADIO_SPEAKERS, RADIO_HERO, RADIO_EVENTS } from './src/radioScript.js?v=04d74f77';
 import { createTelemetry, EV, EV_MAX } from './src/telemetry.js?v=b83e25e6';
 import { createRadioQueue } from './src/radioQueue.js?v=35651b65';
@@ -873,7 +873,7 @@ const AIRCRAFT_DEFAULTS = {
     livery: true, interiorMat: /^(cock|seats|poly_27)/i, bellyHideY: -0.95, tipY: [-1.2, 1.2], nav: null,
     gMaxClean: 9.0, gMaxHeavy: 7.0, gMin: -3.0, headBox: { x: 0.07, yMin: -0.10, yMax: 0.05, zMin: -0.06, zMax: 0.08 },
     thrustDryK: 1, thrustAbK: 1, pitchK: 1, rollK: 1, dragK: 1, stallAoaAdd: 0, stealthK: 1, radarLockK: 1, tvc: false },
-  F22A: { id: 'F22A', name: 'F-22A RAPTOR', short: 'F-22A', glb: 'assets/angels_zero_f22.glb?v=fa7c479b', eye: [0, -0.054, -7.334],
+  F22A: { id: 'F22A', name: 'F-22A RAPTOR', short: 'F-22A', glb: 'assets/angels_zero_f22.glb?v=b5e50b55', eye: [0, -0.054, -7.334],
     livery: false, interiorMat: /^Cabin_black/i, bellyHideY: -1.97, tipY: [-1.6, -0.6],
     gMaxClean: 9.0, gMaxHeavy: 9.0, gMin: -3.0, headBox: { x: 0.06, yMin: -0.08, yMax: 0.04, zMin: -0.05, zMax: 0.07 },
     nav: { finL: [-3.19, 1.98, 3.57], finR: [3.19, 1.98, 3.57], belly: [0, -1.96, 1.2], dorsal: [0, -0.27, 1.0], bellyBeacon: [0, -1.96, -0.6] },
@@ -908,7 +908,7 @@ function applyLoadoutPreset() {
   return p;
 }
 applyLoadoutPreset();
-setGearPoints(GEAR_UNITS[AC.id] || GEAR_UNITS.F15C);
+setGearPoints(GEAR_UNITS[AC.id] || GEAR_UNITS.F15C, GEAR_HEIGHT[AC.id]);
 const EYE_F15 = new THREE.Vector3(0, 0.42, -4.75);
 const EYE = AC.eye ? new THREE.Vector3(AC.eye[0], AC.eye[1], AC.eye[2]) : EYE_F15.clone();
 
@@ -5379,7 +5379,7 @@ async function onAirframeGltf(gltf) {
     const inv = new THREE.Matrix4().copy(srcModel.matrixWorld).invert(), m4 = new THREE.Matrix4();
     const byMat = new Map(), root = new THREE.Group();
     srcModel.traverse(o => {
-      if (!o.isMesh || Array.isArray(o.material)) return;
+      if (!o.isMesh || Array.isArray(o.material) || isStowedPart(o, srcModel)) return;
       const matName = (o.material && o.material.name) || '';
       if (o.name === 'Canopy_Glass' || INTERIOR_MAT.test(matName) || PLACEHOLDER_NAME.test(o.name)) return;
       if (!o.geometry || !o.geometry.attributes || !o.geometry.attributes.position) return;
@@ -5402,8 +5402,8 @@ async function onAirframeGltf(gltf) {
       for (const g of geos) g.dispose();
       if (!merged) continue;
       merged.computeBoundingSphere();
-      const mm = new THREE.Mesh(merged, mat);
-      root.add(mm);
+      const wm = mat.vertexColors ? Object.assign(mat.clone(), { vertexColors: false }) : mat;   // the merge drops COLOR_0; reading it would render black
+      root.add(new THREE.Mesh(merged, wm));
     }
     return root;
   }
@@ -5503,7 +5503,7 @@ async function onAirframeGltf(gltf) {
   landingGear = createGear(THREE, model, GEAR_UNITS[AC.id] || GEAR_UNITS.F15C);   // procedural tricycle gear (after the fleet clone)
   landingGear.pose(1, 0, 0);
   const jetPos = jet.position.clone(); jet.position.set(0, 0, 0); jet.updateMatrixWorld(true);
-  JET_GEAR_DY = -new THREE.Box3().setFromObject(landingGear.root).min.y;  // jet-local gear contact offset, once
+  JET_GEAR_DY = landingGear.contactDY || -new THREE.Box3().setFromObject(landingGear.root).min.y;  // jet-local gear contact offset, once
   jet.position.copy(jetPos); jet.updateMatrixWorld(true);
   // Squadron paint is authored for the F-15 materials; other airframes keep their own scheme.
   livery = AC.livery ? createLivery(THREE, model, LIVERIES, wingmen.map(w => w.mesh)) : null;  // after the fleet clone: bandits keep their own paint
