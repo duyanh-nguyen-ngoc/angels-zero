@@ -21,7 +21,7 @@
 <link rel="modulepreload" href="./vendor/three/build/three.module.min.js" />
 <link rel="modulepreload" href="./src/ace_bfm.js?v=705d4a6e" />
 <link rel="modulepreload" href="./src/ambient.js?v=f4c6f065" />
-<link rel="modulepreload" href="./src/atmosphere.js?v=31623852" />
+<link rel="modulepreload" href="./src/atmosphere.js?v=b20210b8" />
 <link rel="modulepreload" href="./src/audio.js?v=2fbb735f" />
 <link rel="modulepreload" href="./src/blastfx.js?v=f7e88022" />
 <link rel="modulepreload" href="./src/canopy.js?v=de16f9c9" />
@@ -64,7 +64,7 @@
 <link rel="modulepreload" href="./src/missions.js?v=918e9479" />
 <link rel="modulepreload" href="./src/noise.js?v=76ecbbfc" />
 <link rel="modulepreload" href="./src/nvg.js?v=8256d998" />
-<link rel="modulepreload" href="./src/ocean.js?v=f642037c" />
+<link rel="modulepreload" href="./src/ocean.js?v=0c456346" />
 <link rel="modulepreload" href="./src/ocean_bow_spray.js?v=51b37093" />
 <link rel="modulepreload" href="./src/profile.js?v=1bc0a230" />
 <link rel="modulepreload" href="./src/profile_sync.js?v=e8261cf0" />
@@ -73,7 +73,7 @@
 <link rel="modulepreload" href="./src/radioScript.js?v=04d74f77" />
 <link rel="modulepreload" href="./src/replay_share.js?v=afe76c26" />
 <link rel="modulepreload" href="./src/state.js?v=9c4db3a9" />
-<link rel="modulepreload" href="./src/stormfx.js?v=db3c8e4b" />
+<link rel="modulepreload" href="./src/stormfx.js?v=e05a2db5" />
 <link rel="modulepreload" href="./src/surfaces.js?v=b90f77e6" />
 <link rel="modulepreload" href="./src/telemetry.js?v=b83e25e6" />
 <link rel="modulepreload" href="./src/terrainpack.js?v=638f7eb7" />
@@ -496,7 +496,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // Bump the ?v= build tag on every release so CDN edges never mix module versions.
 import { createVFX } from './src/vfx.js?v=46dc2553';
 import { createGfxQuality } from './src/gfx_quality.js'; import { createPhotoMode } from './src/photo_mode.js';
-import { createAmbient } from './src/ambient.js?v=f4c6f065'; import { createStormFX } from './src/stormfx.js?v=db3c8e4b';
+import { createAmbient } from './src/ambient.js?v=f4c6f065'; import { createStormFX } from './src/stormfx.js?v=e05a2db5';
 import { createWetDeck } from './src/wetdeck.js?v=c2618b70';
 import { createBlastFX } from './src/blastfx.js?v=f7e88022';
 import { createHUD } from './src/hud.js?v=2f10212d';
@@ -508,7 +508,7 @@ import { createRadio } from './src/radio.js?v=87a947fc';
 import { createProfile, createCampaign, LIVERIES, liveryById, BW_KEY } from './src/profile.js?v=1bc0a230';
 import { createLivery } from './src/livery.js?v=6e706f85'; import { applyF22RamFinish } from './src/f22_ram_material.js?v=11fdbd55'; import { createChaseCam } from './src/chase_cam.js?v=6862fc94';
 import { createGear, GEAR_H, GEAR_HEIGHT, GEAR_PTS, GEAR_UNITS, isStowedPart, setGearPoints } from './src/gear.js?v=e8e2b21f';
-import { createAtmosphere, PRESETS } from './src/atmosphere.js?v=31623852';
+import { createAtmosphere, PRESETS } from './src/atmosphere.js?v=b20210b8';
 import { createCanopyFX } from './src/canopy.js?v=de16f9c9';
 import { createNVG } from './src/nvg.js?v=8256d998';
 import { createWorld, WORLD, CORE } from './src/world.js?v=a6d305fa';
@@ -536,7 +536,7 @@ import { encodeReplay, decodeReplay, buildReplayUrl, createSortieRecorder, REC_S
 import { fetchLeaderboard, submitScore } from './src/leaderboard.js?v=c0ea034c';
 import { collectPilotSnapshot, applyPilotSnapshot, exportPilotCode, importPilotCode, generateSyncId, getSyncId, setSyncId, isSyncEnabled, setSyncEnabled, pushCloudProfile, pullCloudProfile, syncNow, setRefreshCallback } from './src/profile_sync.js?v=e8261cf0';
 import { createInputExt } from './src/input_ext.js?v=6e5693ea';
-import { createOcean } from './src/ocean.js?v=f642037c';
+import { createOcean } from './src/ocean.js?v=0c456346';
 import { createWingmenFlight } from './src/wingmen.js?v=cd49d5e1';
 import { createFlightPhysics } from './src/flight.js?v=c2405669';
 import { createGForce } from './src/gforce.js?v=bba32d55';
